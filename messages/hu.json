@@ -706,10 +706,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "A starton vagy. Indulás!",
-      "offTrail": "Letértél az útról.",
+      "offTrail": "Letértél az útról. Menj vissza az útra.",
       "backOnTrail": "Újra az úton vagy.",
       "turnaround": "Elérted a fordulópontot. Most visszafelé jössz.",
-      "wrongWay": "Az ellenkező irányba mész.",
+      "wrongWay": "Rossz irányba mész. Fordulj meg.",
       "arrived": "Megvan! Megérkeztél."
     }
   }

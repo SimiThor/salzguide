@@ -216,7 +216,7 @@
       "keepLeft": "Links halten",
       "keepRight": "Rechts halten",
       "straight": "Geradeaus weiter",
-      "uturn": "Wenden",
+      "uturn": "Umdrehen",
       "roundabout": "Im Kreisverkehr die {exit}. Ausfahrt nehmen",
       "arrive": "Ziel erreicht"
     },
@@ -749,10 +749,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "Du bist am Start. Los geht's!",
-      "offTrail": "Du bist vom Weg abgekommen.",
-      "backOnTrail": "Wieder auf dem Weg.",
+      "offTrail": "Du bist vom Weg abgekommen. Geh zurück zum Weg.",
+      "backOnTrail": "Du bist wieder auf dem Weg.",
       "turnaround": "Umkehrpunkt erreicht. Jetzt geht's zurück.",
-      "wrongWay": "Du gehst in die andere Richtung.",
+      "wrongWay": "Du gehst in die falsche Richtung. Dreh bitte um.",
       "arrived": "Geschafft! Du bist am Ziel."
     }
   }

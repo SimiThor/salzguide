@@ -706,10 +706,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "Jsi na startu. Jdeme!",
-      "offTrail": "Sešel jsi z cesty.",
-      "backOnTrail": "Zpátky na cestě.",
+      "offTrail": "Sešel jsi z cesty. Vrať se na cestu.",
+      "backOnTrail": "Jsi zpátky na cestě.",
       "turnaround": "Obrátka dosažena. Teď jde cesta zpátky.",
-      "wrongWay": "Jdeš opačným směrem.",
+      "wrongWay": "Jdeš špatným směrem. Otoč se.",
       "arrived": "Zvládnuto! Jsi v cíli."
     }
   }

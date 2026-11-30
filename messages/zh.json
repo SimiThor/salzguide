@@ -706,10 +706,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "你已到起点，出发吧！",
-      "offTrail": "你已偏离路径。",
-      "backOnTrail": "又回到路径上了。",
+      "offTrail": "你已偏离路径。请回到路径上。",
+      "backOnTrail": "你又回到路径上了。",
       "turnaround": "已到折返点，现在往回走。",
-      "wrongWay": "你走的是相反方向。",
+      "wrongWay": "你走错方向了。请掉头。",
       "arrived": "完成啦！你到了。"
     }
   }
