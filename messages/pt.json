@@ -706,10 +706,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "Chegaste ao início. Vamos!",
-      "offTrail": "Saíste do caminho.",
-      "backOnTrail": "De volta ao caminho.",
+      "offTrail": "Saíste do caminho. Volta ao caminho.",
+      "backOnTrail": "Estás de novo no caminho.",
       "turnaround": "Ponto de retorno alcançado. Agora é voltar.",
-      "wrongWay": "Estás a ir no sentido contrário.",
+      "wrongWay": "Estás a ir no sentido errado. Dá a volta.",
       "arrived": "Conseguiste! Chegaste ao destino."
     }
   }

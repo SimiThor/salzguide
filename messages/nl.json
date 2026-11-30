@@ -706,10 +706,10 @@
   "NavVoice": {
     "hike": {
       "startReached": "Je bent bij de start. Daar gaan we!",
-      "offTrail": "Je bent van het pad af.",
-      "backOnTrail": "Weer op het pad.",
+      "offTrail": "Je bent van het pad af. Ga terug naar het pad.",
+      "backOnTrail": "Je bent weer op het pad.",
       "turnaround": "Keerpunt bereikt. Nu gaat het terug.",
-      "wrongWay": "Je gaat de andere kant op.",
+      "wrongWay": "Je loopt de verkeerde kant op. Draai om.",
       "arrived": "Gelukt! Je bent er."
     }
   }
