@@ -711,6 +711,44 @@
       "turnaround": "Turnaround point reached. Now it goes back.",
       "wrongWay": "You are going the wrong way. Please turn around.",
       "arrived": "You made it! You have arrived."
+    },
+    "tour": {
+      "soon": {
+        "left": "Prepare to turn left.",
+        "right": "Prepare to turn right.",
+        "slightLeft": "Prepare to bear left.",
+        "slightRight": "Prepare to bear right.",
+        "sharpLeft": "Prepare to turn sharp left.",
+        "sharpRight": "Prepare to turn sharp right.",
+        "keepLeft": "Prepare to keep left.",
+        "keepRight": "Prepare to keep right.",
+        "straight": "Prepare to continue straight.",
+        "uturn": "Prepare to turn around.",
+        "roundabout1": "Prepare to at the roundabout, take the first exit.",
+        "roundabout2": "Prepare to at the roundabout, take the second exit.",
+        "roundabout3": "Prepare to at the roundabout, take the third exit.",
+        "roundabout4": "Prepare to at the roundabout, take the fourth exit."
+      },
+      "now": {
+        "left": "Turn left now.",
+        "right": "Turn right now.",
+        "slightLeft": "Bear left now.",
+        "slightRight": "Bear right now.",
+        "sharpLeft": "Turn sharp left now.",
+        "sharpRight": "Turn sharp right now.",
+        "keepLeft": "Keep left now.",
+        "keepRight": "Keep right now.",
+        "straight": "Continue straight now.",
+        "uturn": "Turn around now.",
+        "roundabout1": "At the roundabout, take the first exit now.",
+        "roundabout2": "At the roundabout, take the second exit now.",
+        "roundabout3": "At the roundabout, take the third exit now.",
+        "roundabout4": "At the roundabout, take the fourth exit now."
+      },
+      "wrongWay": "Please turn around.",
+      "rerouting": "Recalculating the route.",
+      "backToRoute": "Head back to the route.",
+      "arrived": "You have arrived."
     }
   }
 }

@@ -711,6 +711,44 @@
       "turnaround": "Dosiahol si obrátku. Teraz ide cesta späť.",
       "wrongWay": "Ideš nesprávnym smerom. Otoč sa.",
       "arrived": "Zvládnuté! Si v cieli."
+    },
+    "tour": {
+      "soon": {
+        "left": "O chvíľu odboč doľava.",
+        "right": "O chvíľu odboč doprava.",
+        "slightLeft": "O chvíľu odboč mierne doľava.",
+        "slightRight": "O chvíľu odboč mierne doprava.",
+        "sharpLeft": "O chvíľu odboč ostro doľava.",
+        "sharpRight": "O chvíľu odboč ostro doprava.",
+        "keepLeft": "O chvíľu drž sa vľavo.",
+        "keepRight": "O chvíľu drž sa vpravo.",
+        "straight": "O chvíľu pokračuj rovno.",
+        "uturn": "O chvíľu otoč sa.",
+        "roundabout1": "O chvíľu na kruhovom objazde vyjdi prvým výjazdom.",
+        "roundabout2": "O chvíľu na kruhovom objazde vyjdi druhým výjazdom.",
+        "roundabout3": "O chvíľu na kruhovom objazde vyjdi tretím výjazdom.",
+        "roundabout4": "O chvíľu na kruhovom objazde vyjdi štvrtým výjazdom."
+      },
+      "now": {
+        "left": "Teraz odboč doľava.",
+        "right": "Teraz odboč doprava.",
+        "slightLeft": "Teraz odboč mierne doľava.",
+        "slightRight": "Teraz odboč mierne doprava.",
+        "sharpLeft": "Teraz odboč ostro doľava.",
+        "sharpRight": "Teraz odboč ostro doprava.",
+        "keepLeft": "Teraz drž sa vľavo.",
+        "keepRight": "Teraz drž sa vpravo.",
+        "straight": "Teraz pokračuj rovno.",
+        "uturn": "Teraz otoč sa.",
+        "roundabout1": "Teraz na kruhovom objazde vyjdi prvým výjazdom.",
+        "roundabout2": "Teraz na kruhovom objazde vyjdi druhým výjazdom.",
+        "roundabout3": "Teraz na kruhovom objazde vyjdi tretím výjazdom.",
+        "roundabout4": "Teraz na kruhovom objazde vyjdi štvrtým výjazdom."
+      },
+      "wrongWay": "Otoč sa, prosím.",
+      "rerouting": "Prepočítavam trasu.",
+      "backToRoute": "Vráť sa na trasu.",
+      "arrived": "Si v cieli."
     }
   }
 }

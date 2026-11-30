@@ -711,6 +711,44 @@
       "turnaround": "Punto de retorno alcanzado. Ahora toca volver.",
       "wrongWay": "Vas en la dirección equivocada. Da la vuelta.",
       "arrived": "¡Lo lograste! Has llegado."
+    },
+    "tour": {
+      "soon": {
+        "left": "En breve, gira a la izquierda.",
+        "right": "En breve, gira a la derecha.",
+        "slightLeft": "En breve, gira ligeramente a la izquierda.",
+        "slightRight": "En breve, gira ligeramente a la derecha.",
+        "sharpLeft": "En breve, gira bruscamente a la izquierda.",
+        "sharpRight": "En breve, gira bruscamente a la derecha.",
+        "keepLeft": "En breve, mantente a la izquierda.",
+        "keepRight": "En breve, mantente a la derecha.",
+        "straight": "En breve, sigue recto.",
+        "uturn": "En breve, da la vuelta.",
+        "roundabout1": "En breve, en la rotonda, toma la primera salida.",
+        "roundabout2": "En breve, en la rotonda, toma la segunda salida.",
+        "roundabout3": "En breve, en la rotonda, toma la tercera salida.",
+        "roundabout4": "En breve, en la rotonda, toma la cuarta salida."
+      },
+      "now": {
+        "left": "Ahora, gira a la izquierda.",
+        "right": "Ahora, gira a la derecha.",
+        "slightLeft": "Ahora, gira ligeramente a la izquierda.",
+        "slightRight": "Ahora, gira ligeramente a la derecha.",
+        "sharpLeft": "Ahora, gira bruscamente a la izquierda.",
+        "sharpRight": "Ahora, gira bruscamente a la derecha.",
+        "keepLeft": "Ahora, mantente a la izquierda.",
+        "keepRight": "Ahora, mantente a la derecha.",
+        "straight": "Ahora, sigue recto.",
+        "uturn": "Ahora, da la vuelta.",
+        "roundabout1": "Ahora, en la rotonda, toma la primera salida.",
+        "roundabout2": "Ahora, en la rotonda, toma la segunda salida.",
+        "roundabout3": "Ahora, en la rotonda, toma la tercera salida.",
+        "roundabout4": "Ahora, en la rotonda, toma la cuarta salida."
+      },
+      "wrongWay": "Da la vuelta, por favor.",
+      "rerouting": "Recalculando la ruta.",
+      "backToRoute": "Vuelve a la ruta.",
+      "arrived": "Has llegado."
     }
   }
 }

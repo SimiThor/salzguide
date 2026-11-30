@@ -67,7 +67,8 @@ for (const l of langs) for (const k of NAV_PROMPT_KEYS) full.push(row(k, l, T[l 
 const allPaths = new Set(full.map((f) => f.audioPath));
 
 const empty = navPromptPlan({ langs, texts: T, files: [], exists: new Set() });
-expect("ohne Dateien: alle fehlen", [empty.items.length, empty.wanted, empty.items[0].state], [12, 12, "missing"]);
+const all = langs.length * NAV_PROMPT_KEYS.length;
+expect("ohne Dateien: alle fehlen", [empty.items.length, empty.wanted, empty.items[0].state], [all, all, "missing"]);
 expect("ohne Dateien: Zeichen = Summe der Texte", empty.chars, langs.reduce((n, l) => n + NAV_PROMPT_KEYS.reduce((m, k) => m + T[l as "de"][k]!.length, 0), 0));
 expect("ohne Dateien: Gate zu", navVoiceGate(empty), false);
 
@@ -86,7 +87,7 @@ expect("Objekt fehlt im Bucket: object_missing", [pGone.items.length, pGone.item
 const noText = navPromptPlan({ langs, texts: { ...T, en: { ...T.en, "hike.arrived": null } }, files: full, exists: allPaths });
 expect("Text fehlt: missing_text, nicht erzeugbar, Gate zu", [noText.missingText, noText.items.length, navVoiceGate(noText)], [1, 0, false]);
 
-const partial = navPromptPlan({ langs, texts: T, files: full.slice(0, 11), exists: allPaths });
+const partial = navPromptPlan({ langs, texts: T, files: full.slice(0, full.length - 1), exists: allPaths });
 expect("eine fehlt: genau eine offen", [partial.items.length, partial.items[0].state], [1, "missing"]);
 
 // ── 3. Version ────────────────────────────────────────────────────────────────────────

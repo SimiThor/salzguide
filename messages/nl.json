@@ -711,6 +711,44 @@
       "turnaround": "Keerpunt bereikt. Nu gaat het terug.",
       "wrongWay": "Je loopt de verkeerde kant op. Draai om.",
       "arrived": "Gelukt! Je bent er."
+    },
+    "tour": {
+      "soon": {
+        "left": "Zo meteen linksaf slaan.",
+        "right": "Zo meteen rechtsaf slaan.",
+        "slightLeft": "Zo meteen licht linksaf slaan.",
+        "slightRight": "Zo meteen licht rechtsaf slaan.",
+        "sharpLeft": "Zo meteen scherp linksaf slaan.",
+        "sharpRight": "Zo meteen scherp rechtsaf slaan.",
+        "keepLeft": "Zo meteen links aanhouden.",
+        "keepRight": "Zo meteen rechts aanhouden.",
+        "straight": "Zo meteen rechtdoor gaan.",
+        "uturn": "Zo meteen omkeren.",
+        "roundabout1": "Zo meteen op de rotonde de eerste afslag nemen.",
+        "roundabout2": "Zo meteen op de rotonde de tweede afslag nemen.",
+        "roundabout3": "Zo meteen op de rotonde de derde afslag nemen.",
+        "roundabout4": "Zo meteen op de rotonde de vierde afslag nemen."
+      },
+      "now": {
+        "left": "Nu linksaf slaan.",
+        "right": "Nu rechtsaf slaan.",
+        "slightLeft": "Nu licht linksaf slaan.",
+        "slightRight": "Nu licht rechtsaf slaan.",
+        "sharpLeft": "Nu scherp linksaf slaan.",
+        "sharpRight": "Nu scherp rechtsaf slaan.",
+        "keepLeft": "Nu links aanhouden.",
+        "keepRight": "Nu rechts aanhouden.",
+        "straight": "Nu rechtdoor gaan.",
+        "uturn": "Nu omkeren.",
+        "roundabout1": "Nu op de rotonde de eerste afslag nemen.",
+        "roundabout2": "Nu op de rotonde de tweede afslag nemen.",
+        "roundabout3": "Nu op de rotonde de derde afslag nemen.",
+        "roundabout4": "Nu op de rotonde de vierde afslag nemen."
+      },
+      "wrongWay": "Keer alsjeblieft om.",
+      "rerouting": "De route wordt opnieuw berekend.",
+      "backToRoute": "Terug naar de route.",
+      "arrived": "Je bent er."
     }
   }
 }
