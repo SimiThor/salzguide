@@ -1,3 +1,4 @@
+import { streueGesperrtePins } from "./locked-pins";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "./supabase/server";
@@ -30,10 +31,6 @@ export const viewerCanSeePro = cache(async function viewerCanSeePro(): Promise<b
   return Boolean(data?.is_pro) || data?.role === "admin";
 });
 
-// Koordinate grob runden (~1 km) für Teaser-Pins gesperrter Pro-Spots.
-function fuzzCoord(n: number | null): number | null {
-  return n == null ? null : Math.round(n * 100) / 100;
-}
 
 // Bild-Zeilen eines Spots ordnen (Hero zuerst, dann sort_order). EINE Sortierung für
 // Bild-URLs und Blur-Vorschau – sonst zeigt der Teaser irgendwann ein anderes Motiv
@@ -362,7 +359,7 @@ async function queryExploreData(locale: string, canSeePro: boolean): Promise<Exp
         // 20 KB und würde bei 100-200 Spots rund 1 MB PRO Seitenaufruf bedeuten.
         // Postgres rechnet die Box beim Schreiben (Migration 0042).
         // sort_weight + created_at: Zutaten der Regal-Reihenfolge (explore-ranking.ts).
-        "slug, emoji, is_pro, type, lat, lng, seasons, route_bbox, sort_weight, created_at, spot_translations!inner(title, short_desc, lang), spot_categories(categories(key, season)), media(url, role, sort_order, blur_url, ai_origin)",
+        "id, slug, emoji, is_pro, type, lat, lng, seasons, route_bbox, sort_weight, created_at, spot_translations!inner(title, short_desc, lang), spot_categories(categories(key, season)), media(url, role, sort_order, blur_url, ai_origin)",
       )
       .eq("status", "published")
       .in("spot_translations.lang", localeWithFallback(locale))
@@ -409,14 +406,26 @@ async function queryExploreData(locale: string, canSeePro: boolean): Promise<Exp
       type: s.type,
       title: locked ? lockedSpotName : (t?.title ?? s.slug),
       shortDesc: locked ? null : (t?.short_desc ?? null),
-      // Gesperrte Pro-Spots: Koordinaten grob runden (~1 km Raster) -> Teaser-Pin zeigt
-      // die GEGEND, nicht den exakten geheimen Punkt (die exakte Lage ist Premium-Info).
-      lat: locked ? fuzzCoord(s.lat) : s.lat,
-      lng: locked ? fuzzCoord(s.lng) : s.lng,
+      // Gesperrte Pro-Spots: hier noch null, die Lage setzt streueGesperrtePins() unten für alle
+      // gemeinsam (~1-km-Zelle, fester Versatz je Spot). Die echte Koordinate geht nie hinaus.
+      lat: locked ? null : s.lat,
+      lng: locked ? null : s.lng,
       seasons: s.seasons ?? [],
       categoryKeys,
       routeBounds,
     };
+  });
+
+  // Teaser-Pins der gesperrten Spots: zufällig wirkend in ihrer ~1-km-Zelle verteilt, statt alle auf
+  // dem Zellmittelpunkt (Stapel im Web, Kreis in der App). Siehe locked-pins.ts.
+  const roh = spotsRes.data ?? [];
+  const gesperrt = spots.map((x, i) => (x.locked ? i : -1)).filter((i) => i >= 0);
+  const lagen = streueGesperrtePins(
+    gesperrt.map((i) => ({ id: String(roh[i].id), lat: roh[i].lat as number | null, lng: roh[i].lng as number | null })),
+  );
+  gesperrt.forEach((i, k) => {
+    spots[i].lat = lagen[k].lat;
+    spots[i].lng = lagen[k].lng;
   });
 
   // Fertige Regal-Reihenfolge (Stufen + Abwechslungs-Regel, docs/38) — EINMAL hier im
