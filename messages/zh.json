@@ -711,6 +711,44 @@
       "turnaround": "已到折返点，现在往回走。",
       "wrongWay": "你走错方向了。请掉头。",
       "arrived": "完成啦！你到了。"
+    },
+    "tour": {
+      "soon": {
+        "left": "即将左转。",
+        "right": "即将右转。",
+        "slightLeft": "即将稍向左转。",
+        "slightRight": "即将稍向右转。",
+        "sharpLeft": "即将向左急转。",
+        "sharpRight": "即将向右急转。",
+        "keepLeft": "即将靠左走。",
+        "keepRight": "即将靠右走。",
+        "straight": "即将直行。",
+        "uturn": "即将掉头。",
+        "roundabout1": "即将在环岛走第一个出口。",
+        "roundabout2": "即将在环岛走第二个出口。",
+        "roundabout3": "即将在环岛走第三个出口。",
+        "roundabout4": "即将在环岛走第四个出口。"
+      },
+      "now": {
+        "left": "现在左转。",
+        "right": "现在右转。",
+        "slightLeft": "现在稍向左转。",
+        "slightRight": "现在稍向右转。",
+        "sharpLeft": "现在向左急转。",
+        "sharpRight": "现在向右急转。",
+        "keepLeft": "现在靠左走。",
+        "keepRight": "现在靠右走。",
+        "straight": "现在直行。",
+        "uturn": "现在掉头。",
+        "roundabout1": "现在在环岛走第一个出口。",
+        "roundabout2": "现在在环岛走第二个出口。",
+        "roundabout3": "现在在环岛走第三个出口。",
+        "roundabout4": "现在在环岛走第四个出口。"
+      },
+      "wrongWay": "请掉头。",
+      "rerouting": "正在重新计算路线。",
+      "backToRoute": "请回到路线上。",
+      "arrived": "已到达目的地。"
     }
   }
 }

@@ -711,6 +711,44 @@
       "turnaround": "Punto di inversione raggiunto. Ora si torna indietro.",
       "wrongWay": "Stai andando nella direzione sbagliata. Torna indietro.",
       "arrived": "Fatto! Sei arrivato."
+    },
+    "tour": {
+      "soon": {
+        "left": "Tra poco svolta a sinistra.",
+        "right": "Tra poco svolta a destra.",
+        "slightLeft": "Tra poco svolta leggermente a sinistra.",
+        "slightRight": "Tra poco svolta leggermente a destra.",
+        "sharpLeft": "Tra poco svolta decisamente a sinistra.",
+        "sharpRight": "Tra poco svolta decisamente a destra.",
+        "keepLeft": "Tra poco mantieni la sinistra.",
+        "keepRight": "Tra poco mantieni la destra.",
+        "straight": "Tra poco prosegui dritto.",
+        "uturn": "Tra poco torna indietro.",
+        "roundabout1": "Tra poco alla rotonda prendi la prima uscita.",
+        "roundabout2": "Tra poco alla rotonda prendi la seconda uscita.",
+        "roundabout3": "Tra poco alla rotonda prendi la terza uscita.",
+        "roundabout4": "Tra poco alla rotonda prendi la quarta uscita."
+      },
+      "now": {
+        "left": "Ora svolta a sinistra.",
+        "right": "Ora svolta a destra.",
+        "slightLeft": "Ora svolta leggermente a sinistra.",
+        "slightRight": "Ora svolta leggermente a destra.",
+        "sharpLeft": "Ora svolta decisamente a sinistra.",
+        "sharpRight": "Ora svolta decisamente a destra.",
+        "keepLeft": "Ora mantieni la sinistra.",
+        "keepRight": "Ora mantieni la destra.",
+        "straight": "Ora prosegui dritto.",
+        "uturn": "Ora torna indietro.",
+        "roundabout1": "Ora alla rotonda prendi la prima uscita.",
+        "roundabout2": "Ora alla rotonda prendi la seconda uscita.",
+        "roundabout3": "Ora alla rotonda prendi la terza uscita.",
+        "roundabout4": "Ora alla rotonda prendi la quarta uscita."
+      },
+      "wrongWay": "Torna indietro, per favore.",
+      "rerouting": "Ricalcolo del percorso.",
+      "backToRoute": "Torna sul percorso.",
+      "arrived": "Sei arrivato."
     }
   }
 }

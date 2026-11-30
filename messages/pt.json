@@ -711,6 +711,44 @@
       "turnaround": "Ponto de retorno alcançado. Agora é voltar.",
       "wrongWay": "Estás a ir no sentido errado. Dá a volta.",
       "arrived": "Conseguiste! Chegaste ao destino."
+    },
+    "tour": {
+      "soon": {
+        "left": "Daqui a pouco, vira à esquerda.",
+        "right": "Daqui a pouco, vira à direita.",
+        "slightLeft": "Daqui a pouco, vira ligeiramente à esquerda.",
+        "slightRight": "Daqui a pouco, vira ligeiramente à direita.",
+        "sharpLeft": "Daqui a pouco, vira acentuadamente à esquerda.",
+        "sharpRight": "Daqui a pouco, vira acentuadamente à direita.",
+        "keepLeft": "Daqui a pouco, mantém-te à esquerda.",
+        "keepRight": "Daqui a pouco, mantém-te à direita.",
+        "straight": "Daqui a pouco, segue em frente.",
+        "uturn": "Daqui a pouco, dá a volta.",
+        "roundabout1": "Daqui a pouco, na rotunda, toma a primeira saída.",
+        "roundabout2": "Daqui a pouco, na rotunda, toma a segunda saída.",
+        "roundabout3": "Daqui a pouco, na rotunda, toma a terceira saída.",
+        "roundabout4": "Daqui a pouco, na rotunda, toma a quarta saída."
+      },
+      "now": {
+        "left": "Agora, vira à esquerda.",
+        "right": "Agora, vira à direita.",
+        "slightLeft": "Agora, vira ligeiramente à esquerda.",
+        "slightRight": "Agora, vira ligeiramente à direita.",
+        "sharpLeft": "Agora, vira acentuadamente à esquerda.",
+        "sharpRight": "Agora, vira acentuadamente à direita.",
+        "keepLeft": "Agora, mantém-te à esquerda.",
+        "keepRight": "Agora, mantém-te à direita.",
+        "straight": "Agora, segue em frente.",
+        "uturn": "Agora, dá a volta.",
+        "roundabout1": "Agora, na rotunda, toma a primeira saída.",
+        "roundabout2": "Agora, na rotunda, toma a segunda saída.",
+        "roundabout3": "Agora, na rotunda, toma a terceira saída.",
+        "roundabout4": "Agora, na rotunda, toma a quarta saída."
+      },
+      "wrongWay": "Dá a volta, por favor.",
+      "rerouting": "A recalcular a rota.",
+      "backToRoute": "Volta à rota.",
+      "arrived": "Chegaste."
     }
   }
 }

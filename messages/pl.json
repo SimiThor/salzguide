@@ -711,6 +711,44 @@
       "turnaround": "Dotarłeś do punktu zwrotnego. Teraz wracasz.",
       "wrongWay": "Idziesz w złym kierunku. Zawróć.",
       "arrived": "Udało się! Jesteś u celu."
+    },
+    "tour": {
+      "soon": {
+        "left": "Za chwilę skręć w lewo.",
+        "right": "Za chwilę skręć w prawo.",
+        "slightLeft": "Za chwilę skręć lekko w lewo.",
+        "slightRight": "Za chwilę skręć lekko w prawo.",
+        "sharpLeft": "Za chwilę skręć ostro w lewo.",
+        "sharpRight": "Za chwilę skręć ostro w prawo.",
+        "keepLeft": "Za chwilę trzymaj się lewej.",
+        "keepRight": "Za chwilę trzymaj się prawej.",
+        "straight": "Za chwilę kontynuuj prosto.",
+        "uturn": "Za chwilę zawróć.",
+        "roundabout1": "Za chwilę na rondzie wybierz pierwszy wyjazd.",
+        "roundabout2": "Za chwilę na rondzie wybierz drugi wyjazd.",
+        "roundabout3": "Za chwilę na rondzie wybierz trzeci wyjazd.",
+        "roundabout4": "Za chwilę na rondzie wybierz czwarty wyjazd."
+      },
+      "now": {
+        "left": "Teraz skręć w lewo.",
+        "right": "Teraz skręć w prawo.",
+        "slightLeft": "Teraz skręć lekko w lewo.",
+        "slightRight": "Teraz skręć lekko w prawo.",
+        "sharpLeft": "Teraz skręć ostro w lewo.",
+        "sharpRight": "Teraz skręć ostro w prawo.",
+        "keepLeft": "Teraz trzymaj się lewej.",
+        "keepRight": "Teraz trzymaj się prawej.",
+        "straight": "Teraz kontynuuj prosto.",
+        "uturn": "Teraz zawróć.",
+        "roundabout1": "Teraz na rondzie wybierz pierwszy wyjazd.",
+        "roundabout2": "Teraz na rondzie wybierz drugi wyjazd.",
+        "roundabout3": "Teraz na rondzie wybierz trzeci wyjazd.",
+        "roundabout4": "Teraz na rondzie wybierz czwarty wyjazd."
+      },
+      "wrongWay": "Zawróć, proszę.",
+      "rerouting": "Wyznaczam trasę ponownie.",
+      "backToRoute": "Wróć na trasę.",
+      "arrived": "Jesteś na miejscu."
     }
   }
 }

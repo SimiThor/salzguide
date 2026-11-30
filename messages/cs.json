@@ -711,6 +711,44 @@
       "turnaround": "Obrátka dosažena. Teď jde cesta zpátky.",
       "wrongWay": "Jdeš špatným směrem. Otoč se.",
       "arrived": "Zvládnuto! Jsi v cíli."
+    },
+    "tour": {
+      "soon": {
+        "left": "Za chvíli odboč vlevo.",
+        "right": "Za chvíli odboč vpravo.",
+        "slightLeft": "Za chvíli odboč mírně vlevo.",
+        "slightRight": "Za chvíli odboč mírně vpravo.",
+        "sharpLeft": "Za chvíli odboč ostře vlevo.",
+        "sharpRight": "Za chvíli odboč ostře vpravo.",
+        "keepLeft": "Za chvíli drž se vlevo.",
+        "keepRight": "Za chvíli drž se vpravo.",
+        "straight": "Za chvíli pokračuj rovně.",
+        "uturn": "Za chvíli otoč se.",
+        "roundabout1": "Za chvíli na kruhovém objezdu vyjeď prvním výjezdem.",
+        "roundabout2": "Za chvíli na kruhovém objezdu vyjeď druhým výjezdem.",
+        "roundabout3": "Za chvíli na kruhovém objezdu vyjeď třetím výjezdem.",
+        "roundabout4": "Za chvíli na kruhovém objezdu vyjeď čtvrtým výjezdem."
+      },
+      "now": {
+        "left": "Teď odboč vlevo.",
+        "right": "Teď odboč vpravo.",
+        "slightLeft": "Teď odboč mírně vlevo.",
+        "slightRight": "Teď odboč mírně vpravo.",
+        "sharpLeft": "Teď odboč ostře vlevo.",
+        "sharpRight": "Teď odboč ostře vpravo.",
+        "keepLeft": "Teď drž se vlevo.",
+        "keepRight": "Teď drž se vpravo.",
+        "straight": "Teď pokračuj rovně.",
+        "uturn": "Teď otoč se.",
+        "roundabout1": "Teď na kruhovém objezdu vyjeď prvním výjezdem.",
+        "roundabout2": "Teď na kruhovém objezdu vyjeď druhým výjezdem.",
+        "roundabout3": "Teď na kruhovém objezdu vyjeď třetím výjezdem.",
+        "roundabout4": "Teď na kruhovém objezdu vyjeď čtvrtým výjezdem."
+      },
+      "wrongWay": "Otoč se, prosím.",
+      "rerouting": "Přepočítávám trasu.",
+      "backToRoute": "Vrať se na trasu.",
+      "arrived": "Jsi v cíli."
     }
   }
 }

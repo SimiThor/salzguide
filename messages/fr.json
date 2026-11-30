@@ -711,6 +711,44 @@
       "turnaround": "Point de demi-tour atteint. On revient maintenant.",
       "wrongWay": "Tu vas dans la mauvaise direction. Fais demi-tour.",
       "arrived": "Bravo ! Tu es arrivé."
+    },
+    "tour": {
+      "soon": {
+        "left": "Bientôt, tourne à gauche.",
+        "right": "Bientôt, tourne à droite.",
+        "slightLeft": "Bientôt, tourne légèrement à gauche.",
+        "slightRight": "Bientôt, tourne légèrement à droite.",
+        "sharpLeft": "Bientôt, tourne franchement à gauche.",
+        "sharpRight": "Bientôt, tourne franchement à droite.",
+        "keepLeft": "Bientôt, garde ta gauche.",
+        "keepRight": "Bientôt, garde ta droite.",
+        "straight": "Bientôt, continue tout droit.",
+        "uturn": "Bientôt, fais demi-tour.",
+        "roundabout1": "Bientôt, au rond-point, prends la première sortie.",
+        "roundabout2": "Bientôt, au rond-point, prends la deuxième sortie.",
+        "roundabout3": "Bientôt, au rond-point, prends la troisième sortie.",
+        "roundabout4": "Bientôt, au rond-point, prends la quatrième sortie."
+      },
+      "now": {
+        "left": "Maintenant, tourne à gauche.",
+        "right": "Maintenant, tourne à droite.",
+        "slightLeft": "Maintenant, tourne légèrement à gauche.",
+        "slightRight": "Maintenant, tourne légèrement à droite.",
+        "sharpLeft": "Maintenant, tourne franchement à gauche.",
+        "sharpRight": "Maintenant, tourne franchement à droite.",
+        "keepLeft": "Maintenant, garde ta gauche.",
+        "keepRight": "Maintenant, garde ta droite.",
+        "straight": "Maintenant, continue tout droit.",
+        "uturn": "Maintenant, fais demi-tour.",
+        "roundabout1": "Maintenant, au rond-point, prends la première sortie.",
+        "roundabout2": "Maintenant, au rond-point, prends la deuxième sortie.",
+        "roundabout3": "Maintenant, au rond-point, prends la troisième sortie.",
+        "roundabout4": "Maintenant, au rond-point, prends la quatrième sortie."
+      },
+      "wrongWay": "Fais demi-tour, s’il te plaît.",
+      "rerouting": "Recalcul de l’itinéraire.",
+      "backToRoute": "Reviens sur l’itinéraire.",
+      "arrived": "Tu es arrivé."
     }
   }
 }

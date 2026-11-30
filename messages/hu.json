@@ -711,6 +711,44 @@
       "turnaround": "Elérted a fordulópontot. Most visszafelé jössz.",
       "wrongWay": "Rossz irányba mész. Fordulj meg.",
       "arrived": "Megvan! Megérkeztél."
+    },
+    "tour": {
+      "soon": {
+        "left": "Hamarosan fordulj balra.",
+        "right": "Hamarosan fordulj jobbra.",
+        "slightLeft": "Hamarosan fordulj enyhén balra.",
+        "slightRight": "Hamarosan fordulj enyhén jobbra.",
+        "sharpLeft": "Hamarosan fordulj élesen balra.",
+        "sharpRight": "Hamarosan fordulj élesen jobbra.",
+        "keepLeft": "Hamarosan tarts balra.",
+        "keepRight": "Hamarosan tarts jobbra.",
+        "straight": "Hamarosan haladj egyenesen.",
+        "uturn": "Hamarosan fordulj vissza.",
+        "roundabout1": "Hamarosan a körforgalomban a első kijáraton hajts ki.",
+        "roundabout2": "Hamarosan a körforgalomban a második kijáraton hajts ki.",
+        "roundabout3": "Hamarosan a körforgalomban a harmadik kijáraton hajts ki.",
+        "roundabout4": "Hamarosan a körforgalomban a negyedik kijáraton hajts ki."
+      },
+      "now": {
+        "left": "Most fordulj balra.",
+        "right": "Most fordulj jobbra.",
+        "slightLeft": "Most fordulj enyhén balra.",
+        "slightRight": "Most fordulj enyhén jobbra.",
+        "sharpLeft": "Most fordulj élesen balra.",
+        "sharpRight": "Most fordulj élesen jobbra.",
+        "keepLeft": "Most tarts balra.",
+        "keepRight": "Most tarts jobbra.",
+        "straight": "Most haladj egyenesen.",
+        "uturn": "Most fordulj vissza.",
+        "roundabout1": "Most a körforgalomban a első kijáraton hajts ki.",
+        "roundabout2": "Most a körforgalomban a második kijáraton hajts ki.",
+        "roundabout3": "Most a körforgalomban a harmadik kijáraton hajts ki.",
+        "roundabout4": "Most a körforgalomban a negyedik kijáraton hajts ki."
+      },
+      "wrongWay": "Kérlek, fordulj vissza.",
+      "rerouting": "Újratervezem az útvonalat.",
+      "backToRoute": "Térj vissza az útvonalra.",
+      "arrived": "Megérkeztél."
     }
   }
 }

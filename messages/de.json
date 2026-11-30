@@ -754,6 +754,44 @@
       "turnaround": "Umkehrpunkt erreicht. Jetzt geht's zurück.",
       "wrongWay": "Du gehst in die falsche Richtung. Dreh bitte um.",
       "arrived": "Geschafft! Du bist am Ziel."
+    },
+    "tour": {
+      "soon": {
+        "left": "Gleich links abbiegen.",
+        "right": "Gleich rechts abbiegen.",
+        "slightLeft": "Gleich leicht links abbiegen.",
+        "slightRight": "Gleich leicht rechts abbiegen.",
+        "sharpLeft": "Gleich scharf links abbiegen.",
+        "sharpRight": "Gleich scharf rechts abbiegen.",
+        "keepLeft": "Gleich links halten.",
+        "keepRight": "Gleich rechts halten.",
+        "straight": "Gleich geradeaus weiter.",
+        "uturn": "Gleich umdrehen.",
+        "roundabout1": "Gleich im Kreisverkehr die erste Ausfahrt nehmen.",
+        "roundabout2": "Gleich im Kreisverkehr die zweite Ausfahrt nehmen.",
+        "roundabout3": "Gleich im Kreisverkehr die dritte Ausfahrt nehmen.",
+        "roundabout4": "Gleich im Kreisverkehr die vierte Ausfahrt nehmen."
+      },
+      "now": {
+        "left": "Jetzt links abbiegen.",
+        "right": "Jetzt rechts abbiegen.",
+        "slightLeft": "Jetzt leicht links abbiegen.",
+        "slightRight": "Jetzt leicht rechts abbiegen.",
+        "sharpLeft": "Jetzt scharf links abbiegen.",
+        "sharpRight": "Jetzt scharf rechts abbiegen.",
+        "keepLeft": "Jetzt links halten.",
+        "keepRight": "Jetzt rechts halten.",
+        "straight": "Jetzt geradeaus weiter.",
+        "uturn": "Jetzt umdrehen.",
+        "roundabout1": "Jetzt im Kreisverkehr die erste Ausfahrt nehmen.",
+        "roundabout2": "Jetzt im Kreisverkehr die zweite Ausfahrt nehmen.",
+        "roundabout3": "Jetzt im Kreisverkehr die dritte Ausfahrt nehmen.",
+        "roundabout4": "Jetzt im Kreisverkehr die vierte Ausfahrt nehmen."
+      },
+      "wrongWay": "Bitte umdrehen.",
+      "rerouting": "Die Route wird neu berechnet.",
+      "backToRoute": "Zurück zur Route.",
+      "arrived": "Ziel erreicht."
     }
   }
 }

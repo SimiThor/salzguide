@@ -9,7 +9,7 @@ import { fileCurrent, fileState, ttsTextHash, type FileState } from "./tts-rules
 // getrennt von den Bildschirmtexten der App: Wer ein Banner umformuliert, soll nicht still
 // einen Clip veralten lassen.
 
-/** Alle Ansagen. Neue (z. B. bike.left.200m) kommen hier dazu und in messages/*.json. */
+/** Alle Ansagen. Neue kommen hier dazu und in messages/*.json (NavVoice.<Schlüssel>). */
 export const NAV_PROMPT_KEYS = [
   "hike.startReached",
   "hike.offTrail",
@@ -17,6 +17,41 @@ export const NAV_PROMPT_KEYS = [
   "hike.turnaround",
   "hike.wrongWay",
   "hike.arrived",
+  // Abbiegeansagen der Runden als ganze Sätze ("Gleich links abbiegen.", "Jetzt links abbiegen."),
+  // ohne Meterzahlen: Die Entfernung zeigt das Banner. Kreisverkehr bis zur 4. Ausfahrt, darüber
+  // spricht die App mit der Systemstimme.
+  "tour.soon.left",
+  "tour.soon.right",
+  "tour.soon.slightLeft",
+  "tour.soon.slightRight",
+  "tour.soon.sharpLeft",
+  "tour.soon.sharpRight",
+  "tour.soon.keepLeft",
+  "tour.soon.keepRight",
+  "tour.soon.straight",
+  "tour.soon.uturn",
+  "tour.soon.roundabout1",
+  "tour.soon.roundabout2",
+  "tour.soon.roundabout3",
+  "tour.soon.roundabout4",
+  "tour.now.left",
+  "tour.now.right",
+  "tour.now.slightLeft",
+  "tour.now.slightRight",
+  "tour.now.sharpLeft",
+  "tour.now.sharpRight",
+  "tour.now.keepLeft",
+  "tour.now.keepRight",
+  "tour.now.straight",
+  "tour.now.uturn",
+  "tour.now.roundabout1",
+  "tour.now.roundabout2",
+  "tour.now.roundabout3",
+  "tour.now.roundabout4",
+  "tour.wrongWay",
+  "tour.rerouting",
+  "tour.backToRoute",
+  "tour.arrived",
 ] as const;
 export type NavPromptKey = (typeof NAV_PROMPT_KEYS)[number];
 
