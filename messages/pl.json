@@ -673,6 +673,10 @@
       "saved": "Zapisane",
       "profile": "Profil"
     },
+    "panel": {
+      "hide": "Ukryj pasek boczny",
+      "show": "Pokaż pasek boczny"
+    },
     "login": {
       "title": "Zaloguj się",
       "intro": "Kod dostajesz mailem. Hasła nie potrzebujesz.",

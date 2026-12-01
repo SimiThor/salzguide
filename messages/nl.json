@@ -673,6 +673,10 @@
       "saved": "Bewaard",
       "profile": "Profiel"
     },
+    "panel": {
+      "hide": "Verberg navigatiekolom",
+      "show": "Toon navigatiekolom"
+    },
     "login": {
       "title": "Inloggen",
       "intro": "Je krijgt een code per mail. Een wachtwoord heb je niet nodig.",

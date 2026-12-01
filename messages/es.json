@@ -673,6 +673,10 @@
       "saved": "Guardados",
       "profile": "Perfil"
     },
+    "panel": {
+      "hide": "Ocultar barra lateral",
+      "show": "Mostrar barra lateral"
+    },
     "login": {
       "title": "Iniciar sesión",
       "intro": "Recibes un código por correo. No necesitas contraseña.",

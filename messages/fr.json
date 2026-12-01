@@ -673,6 +673,10 @@
       "saved": "Enregistrés",
       "profile": "Profil"
     },
+    "panel": {
+      "hide": "Masquer la barre latérale",
+      "show": "Afficher la barre latérale"
+    },
     "login": {
       "title": "Se connecter",
       "intro": "Tu reçois un code par mail. Pas besoin de mot de passe.",
