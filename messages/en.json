@@ -673,6 +673,10 @@
       "saved": "Saved",
       "profile": "Profile"
     },
+    "panel": {
+      "hide": "Hide Sidebar",
+      "show": "Show Sidebar"
+    },
     "login": {
       "title": "Sign in",
       "intro": "You get a code by email. No password needed.",

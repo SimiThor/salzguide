@@ -673,6 +673,10 @@
       "saved": "Salvati",
       "profile": "Profilo"
     },
+    "panel": {
+      "hide": "Nascondi barra laterale",
+      "show": "Mostra barra laterale"
+    },
     "login": {
       "title": "Accedi",
       "intro": "Ricevi un codice per email. Password non serve.",

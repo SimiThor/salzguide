@@ -673,6 +673,10 @@
       "saved": "Mentések",
       "profile": "Profil"
     },
+    "panel": {
+      "hide": "Oldalsáv elrejtése",
+      "show": "Oldalsáv megjelenítése"
+    },
     "login": {
       "title": "Bejelentkezés",
       "intro": "A kódot e-mailben kapod. Jelszó nem kell.",

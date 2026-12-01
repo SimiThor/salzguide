@@ -673,6 +673,10 @@
       "saved": "Uložené",
       "profile": "Profil"
     },
+    "panel": {
+      "hide": "Skrýt boční panel",
+      "show": "Zobrazit boční panel"
+    },
     "login": {
       "title": "Přihlášení",
       "intro": "Kód dostaneš e-mailem. Heslo nepotřebuješ.",

@@ -716,6 +716,10 @@
       "saved": "Gespeichert",
       "profile": "Profil"
     },
+    "panel": {
+      "hide": "Seitenleiste ausblenden",
+      "show": "Seitenleiste einblenden"
+    },
     "login": {
       "title": "Anmelden",
       "intro": "Du bekommst einen Code per Mail. Ein Passwort brauchst du nicht.",
