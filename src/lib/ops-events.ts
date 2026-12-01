@@ -843,8 +843,15 @@ export function isChunkLoadError(message: string): boolean {
  * Katalog-Eintrag — auch für Meldungen aus Builds von VOR dem Abfangen.
  * „Failed to initialize WebGL." ist Mapbox' Wortlaut; das breitere Muster fängt
  * auch die Kontext-Varianten der Browser („Error creating WebGL context").
+ *
+ * „UBO size 16384 exceeds device limit 0" ist dieselbe Geräte-Wirklichkeit ohne das Wort
+ * WebGL: Mapbox braucht Uniform-Puffer, ein Renderer ohne echte Grafik meldet 0 davon.
+ * Nachgemessen am 01.12.2026: seit Oktober drei Läufe, alle desktop, je 3 bis 11 Meldungen
+ * in einer Sekunde, am 01.12. /de und /en desselben Spots in derselben Sekunde. Maschinen,
+ * kein Besucher; bisher liefen sie als client_error mit Mail.
  */
 export function isWebglInitError(message: string): boolean {
+  if (/\bUBO size \d+ exceeds device limit\b/i.test(message)) return true;
   return /webgl/i.test(message) && /initiali[sz]|creat|unsupported|not supported/i.test(message);
 }
 
