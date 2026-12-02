@@ -25,6 +25,7 @@ import { LAKES, findLake } from "./lakes";
 import { getWeatherFromToday } from "./weather";
 import { buildMapsLink } from "./maps";
 import { getSpotOpeningWeek, getSpotOpeningWeekWith } from "./opening-hours-server";
+import { trackHoursViewLater } from "./analytics";
 import { stripEmDash, stripPauseDashes } from "./em-dash";
 import { stripMarkdownExtras } from "./ai-markdown";
 import { stripUnvouchedLinks } from "./ai-links";
@@ -995,6 +996,9 @@ export async function runAssistant(
                         (sp.google_place_id as string | null) ?? null,
                       );
                   if (res) {
+                    // Zählung „Google-Öffnungszeiten angezeigt" (lib/hours-track.ts). Toni kennt den
+                    // Betreiber hier nicht: dessen Fragen zählen mit (lieber zu hoch geschätzt).
+                    if (res.source === "google") trackHoursViewLater("toni", slug, { locale: ctx.locale });
                     const now = new Date();
                     const st = computeStatus(res.week, viennaNowWM(now));
                     const td = viennaToday(now).weekday;

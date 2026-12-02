@@ -39,6 +39,7 @@ import {
   isBotUserAgent,
 } from "@/lib/analytics";
 import { isProGateSurface } from "@/lib/pro-gate-track";
+import { isHoursSlug } from "@/lib/hours-track";
 
 export const runtime = "nodejs";
 
@@ -170,6 +171,18 @@ export async function POST(req: Request) {
     after(async () => {
       if (!(await withinTrackLimit(ip))) return;
       await trackEvent({ type: "pro_gate", kind: "pro", target, device, locale, country });
+    });
+    return new NextResponse(null, { status: 204 });
+  }
+
+  // ── Google-Öffnungszeiten angezeigt (lib/hours-track.ts) ────────────────────
+  // Eine Anzahl wie der Pro-Hinweis, ohne Besucher-Hash. Nur ein gültiger Slug kommt durch.
+  if (body.type === "hours_view") {
+    const target = isHoursSlug(body.target) ? body.target : null;
+    if (!target) return new NextResponse(null, { status: 204 });
+    after(async () => {
+      if (!(await withinTrackLimit(ip))) return;
+      await trackEvent({ type: "hours_view", kind: "web", target, device, locale, country });
     });
     return new NextResponse(null, { status: 204 });
   }
