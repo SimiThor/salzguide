@@ -3,6 +3,7 @@ import type { AppSpotLive } from "@/lib/app-api-types";
 import { appCanSeePro, createBearerClient, createGuestClient } from "@/lib/app-auth";
 import { loadSpotLive } from "@/lib/spot-live";
 import { loadSpotDetail } from "@/lib/spots";
+import { clientCountry, isBotUserAgent, isOperatorUser, trackHoursViewLater } from "@/lib/analytics";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     // Öffnungszeiten lesen mit der Sicht des Betrachters (RLS wie im Web).
     const client = ctx.token ? createBearerClient(ctx.token) : createGuestClient();
     const body: AppSpotLive = await loadSpotLive(spot, client, ctx.lang);
+    // Zählung „Google-Öffnungszeiten angezeigt" (lib/hours-track.ts), nach der Antwort.
+    if (body.opening?.source === "google" && !isBotUserAgent(req.headers.get("user-agent"))) {
+      const { userId, token } = ctx;
+      trackHoursViewLater("app", slug, {
+        locale: ctx.lang,
+        country: clientCountry(req),
+        skip: userId && token ? () => isOperatorUser(createBearerClient(token), userId) : undefined,
+      });
+    }
     return appJson(body, "private-5min");
   } catch (e) {
     return appFailure(req, e);

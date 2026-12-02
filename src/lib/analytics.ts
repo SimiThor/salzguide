@@ -3,6 +3,7 @@
 // gesalzenen Visitor-Hash), nur Aggregate. Reines Server-Util (kein "use server").
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "./supabase/service";
 import { LOCALE_CODES, LOCALE_PREFIX_RE } from "@/i18n/locales";
@@ -15,6 +16,7 @@ export type AnalyticsType =
   | "ai_query"
   | "pro_gate" // Pro-Hinweis gesehen, target = Stelle (lib/pro-gate-track.ts)
   | "checkout_start" // Stripe-Kasse geöffnet (lib/stripe-actions.ts)
+  | "hours_view" // Google-Öffnungszeiten angezeigt, kind = web|app|toni, target = Slug (lib/hours-track.ts)
   | "conversion";
 
 export type TrackInput = {
@@ -273,6 +275,35 @@ export async function trackEvent(input: TrackInput): Promise<void> {
       });
   } catch {
     /* Analytics ist unkritisch -> Fehler schlucken */
+  }
+}
+
+/**
+ * Zählt eine Anzeige von Google-Öffnungszeiten in App oder Toni (Begründung: lib/hours-track.ts).
+ * Läuft NACH der Antwort (`after`), kostet also keine Wartezeit; ausserhalb einer Anfrage wird
+ * still nicht gezählt. `skip` liefert true für den Betreiber, er zählt nicht mit.
+ */
+export function trackHoursViewLater(
+  channel: "app" | "toni",
+  slug: string,
+  fields: { locale?: string | null; country?: string | null; skip?: () => Promise<boolean> },
+): void {
+  if (process.env.NODE_ENV !== "production") return;
+  try {
+    after(async () => {
+      if (fields.skip && (await fields.skip().catch(() => false))) return;
+      await trackEvent({
+        type: "hours_view",
+        kind: channel,
+        target: slug.slice(0, 128),
+        // Der Standard-User-Agent von URLSession enthält kein "iPhone": wie bei ai_query "other".
+        device: "other",
+        locale: fields.locale ?? null,
+        country: fields.country ?? null,
+      });
+    });
+  } catch {
+    /* ausserhalb einer Anfrage: nicht zählen */
   }
 }
 

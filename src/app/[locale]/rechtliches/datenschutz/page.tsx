@@ -181,8 +181,9 @@ export default async function DatenschutzPage({
         <li>
           welche Spots und Events gemerkt, welche Event-Links angeklickt, wie viele Fragen an
           den KI-Assistenten gestellt, wie oft ein Hinweis auf SalzGuide Pro angezeigt (und
-          an welcher Stelle der Seite), wie oft der Bezahlvorgang gestartet und wie viele
-          Käufe abgeschlossen wurden, jeweils nur als Anzahl.
+          an welcher Stelle der Seite), wie oft Öffnungszeiten von Google angezeigt wurden (und
+          bei welchem Spot), wie oft der Bezahlvorgang gestartet und wie viele Käufe
+          abgeschlossen wurden, jeweils nur als Anzahl.
         </li>
       </ul>
       <p>
@@ -443,8 +444,12 @@ export default async function DatenschutzPage({
         </li>
         <li>
           <strong>Kein Tracking:</strong> Die App enthält keine Werbung und kein Tracking, liest
-          die Werbe-ID deines iPhones nicht aus und gibt keine Daten an Werbenetzwerke weiter. Die
-          Reichweitenmessung aus Punkt h) läuft in der App nicht.
+          die Werbe-ID deines iPhones nicht aus und gibt keine Daten an Werbenetzwerke weiter.
+          Seitenaufrufe zählt die App nicht. Unser Server zählt wie in Punkt h) nur, wie oft
+          Spots gemerkt, Fragen an Toni gestellt und Öffnungszeiten von Google angezeigt werden,
+          jeweils als Anzahl mit Land und Sprache, beim Merken und bei Öffnungszeiten mit dem
+          Spot. Bei Fragen an Toni gehört der täglich wechselnde Hashwert aus Punkt h) dazu.
+          Rechtsgrundlage, Speicherdauer und dein Widerspruchsrecht sind dieselben wie dort.
         </li>
       </ul>
 
@@ -490,7 +495,8 @@ export default async function DatenschutzPage({
           <strong>Anthropic</strong> – KI-Assistent und KI-gestützte Inhalte, USA.
         </li>
         <li>
-          <strong>Google</strong> – „Anmelden mit Google“ sowie Öffnungszeiten (Google Places), Irland/USA.
+          <strong>Google</strong> – „Anmelden mit Google“, Irland/USA. Öffnungszeiten (Google
+          Places) fragt unser Server bei Google ab, ohne Daten von dir zu übermitteln.
         </li>
         <li>
           <strong>Apple</strong> (Apple Distribution International Ltd.) – „Mit Apple anmelden“ sowie

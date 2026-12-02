@@ -9,6 +9,7 @@ import {
   type DayHours,
 } from "@/lib/opening-hours";
 import { austrianHoliday } from "@/lib/holidays-at";
+import HoursBeacon from "@/components/HoursBeacon";
 
 const CARD =
   "rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-20px_rgba(0,0,0,0.28)]";
@@ -81,6 +82,7 @@ export default async function SpotOpeningHours({
 
   return (
     <section className={`${CARD} p-5`}>
+      {source === "google" ? <HoursBeacon slug={spot.slug} /> : null}
       <h2 className="mb-3 text-[17px] font-semibold text-ink">{t("title")}</h2>
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[15px]">

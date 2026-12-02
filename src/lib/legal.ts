@@ -22,9 +22,10 @@ export const LEGAL = {
   editorialLine:
     "SalzGuide ist ein unabhängiger digitaler Reise- und Freizeitführer für das Salzburger Land mit kuratierten Orten, Audio-Touren und einem KI-Assistenten.",
   // Muss mitwandern, sobald sich der Inhalt der Rechtstexte ändert: Ein "Stand" von gestern
-  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: App-Standort
-  // (Datenschutz o) im Hintergrund nur während einer laufenden Tour oder Wanderung (15.11.2026).
-  updated: "15. November 2026",
+  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Zählung der
+  // Google-Öffnungszeiten (Datenschutz h, o), App-Zählungen richtig benannt, Google Places
+  // ohne Nutzerdaten (Datenschutz 5) (02.12.2026).
+  updated: "2. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.
