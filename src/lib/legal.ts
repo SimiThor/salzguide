@@ -12,10 +12,8 @@ export const LEGAL = {
   zip: "5020",
   city: "Salzburg",
   country: "Österreich",
+  // EINE Adresse für alle Rechtstexte, auch das Impressum (Anton 03.12.2026: SalzGuide-Adresse statt Steiner Media).
   email: "anton@salzguide.com",
-  // Kontakt des Unternehmens selbst (Impressum, Anbieter der Mediendienste). `email` oben bleibt die
-  // Adresse für SalzGuide (Datenschutz, AGB, Widerruf, Antworten auf Mails der App).
-  ownerEmail: "anton@steinermedia.at",
   phone: "+43 664 5279354",
   vatId: "ATU77969058",
   // GISA-Zahl (Gewerbeinformationssystem Austria) – für Einzelunternehmer statt Firmenbuch.
