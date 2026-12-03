@@ -5,27 +5,37 @@ export const LEGAL = {
   brand: "SalzGuide",
   company: "Anton Steiner",
   owner: "Anton Steiner",
+  // Unter dieser Bezeichnung tritt das Einzelunternehmen auf (nicht im Firmenbuch eingetragen).
+  businessName: "Steiner Media",
   legalForm: "Einzelunternehmen",
   street: "Funkestraße 5",
   zip: "5020",
   city: "Salzburg",
   country: "Österreich",
   email: "anton@salzguide.com",
+  // Kontakt des Unternehmens selbst (Impressum, Anbieter der Mediendienste). `email` oben bleibt die
+  // Adresse für SalzGuide (Datenschutz, AGB, Widerruf, Antworten auf Mails der App).
+  ownerEmail: "anton@steinermedia.at",
   phone: "+43 664 5279354",
   vatId: "ATU77969058",
   // GISA-Zahl (Gewerbeinformationssystem Austria) – für Einzelunternehmer statt Firmenbuch.
   gisa: "34773253",
-  trade: "Filmproduktion",
-  authority: "Magistrat der Stadt Salzburg – Gewerbebehörde",
-  chamber: "Wirtschaftskammer Salzburg (WKS)",
+  trade: "Filmproduktion sowie Betrieb des digitalen Reiseführers SalzGuide",
+  authority: "Magistrat der Stadt Salzburg",
+  chamber: "Wirtschaftskammer Salzburg",
+  // Gewerbeordnung im RIS (geltende Fassung), Pflichtangabe nach § 5 ECG.
+  tradeLawUrl:
+    "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10007517",
   // Grundlegende Richtung / Blattlinie nach §25 MedienG.
   editorialLine:
-    "SalzGuide ist ein unabhängiger digitaler Reise- und Freizeitführer für das Salzburger Land mit kuratierten Orten, Audio-Touren und einem KI-Assistenten.",
+    "Unabhängiger, redaktionell kuratierter Reiseführer mit Empfehlungen zu Ausflugszielen, Lokalen und Veranstaltungen in Salzburg.",
+  // Kanäle, die als audiovisuelle Mediendienste auf Abruf gelten (AMD-G), und ihre Aufsicht.
+  mediaChannels: "„anton_steiner“ und „salzguide“ (Instagram und TikTok)",
+  mediaAuthority: "Kommunikationsbehörde Austria (KommAustria), Mariahilfer Straße 77 bis 79, 1060 Wien",
   // Muss mitwandern, sobald sich der Inhalt der Rechtstexte ändert: Ein "Stand" von gestern
-  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Zählung der
-  // Google-Öffnungszeiten (Datenschutz h, o), App-Zählungen richtig benannt, Google Places
-  // ohne Nutzerdaten (Datenschutz 5) (02.12.2026).
-  updated: "2. Dezember 2026",
+  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum nach
+  // Rechtsstand Dezember 2026 (Steiner Media, Mediendienste auf Abruf, ohne OS-Plattform) (03.12.2026).
+  updated: "3. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.
