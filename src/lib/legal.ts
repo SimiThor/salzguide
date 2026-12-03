@@ -18,7 +18,8 @@ export const LEGAL = {
   vatId: "ATU77969058",
   // GISA-Zahl (Gewerbeinformationssystem Austria) – für Einzelunternehmer statt Firmenbuch.
   gisa: "34773253",
-  trade: "Filmproduktion sowie Betrieb des digitalen Reiseführers SalzGuide",
+  // Genau wie im GISA bzw. bei der WKO eingetragen (Anton 03.12.2026).
+  trade: "Filmproduktion",
   authority: "Magistrat der Stadt Salzburg",
   chamber: "Wirtschaftskammer Salzburg",
   // Gewerbeordnung im RIS (geltende Fassung), Pflichtangabe nach § 5 ECG.
