@@ -12,14 +12,16 @@ export const LEGAL = {
   zip: "5020",
   city: "Salzburg",
   country: "Österreich",
-  // EINE Adresse für alle Rechtstexte, auch das Impressum (Anton 03.12.2026: SalzGuide-Adresse statt Steiner Media).
+  // Adresse für SalzGuide: Datenschutz, AGB, Widerruf, Antworten auf Mails der App.
   email: "anton@salzguide.com",
+  // Kontakt des Unternehmens im Impressum (Medieninhaber, Anbieter der Mediendienste), Antons Vorgabe vom 04.12.2026.
+  ownerEmail: "anton@steinermedia.at",
   phone: "+43 664 5279354",
   vatId: "ATU77969058",
   // GISA-Zahl (Gewerbeinformationssystem Austria) – für Einzelunternehmer statt Firmenbuch.
   gisa: "34773253",
-  // Genau wie im GISA bzw. bei der WKO eingetragen (Anton 03.12.2026).
-  trade: "Filmproduktion",
+  // Antons Vorgabe vom 04.12.2026 (am 03.12. kurz nur "Filmproduktion" wie bei der WKO).
+  trade: "Filmproduktion sowie Betrieb des digitalen Reiseführers SalzGuide",
   authority: "Magistrat der Stadt Salzburg",
   chamber: "Wirtschaftskammer Salzburg",
   // Gewerbeordnung im RIS (geltende Fassung), Pflichtangabe nach § 5 ECG.
@@ -29,12 +31,13 @@ export const LEGAL = {
   editorialLine:
     "Unabhängiger, redaktionell kuratierter Reiseführer mit Empfehlungen zu Ausflugszielen, Lokalen und Veranstaltungen in Salzburg.",
   // Kanäle, die als audiovisuelle Mediendienste auf Abruf gelten (AMD-G), und ihre Aufsicht.
-  mediaChannels: "„anton_steiner“ und „salzguide“ (Instagram und TikTok)",
+  mediaChannels:
+    "„anton_steiner“ (Instagram, YouTube), „steineranton“ (TikTok) sowie „salzguide“ (Instagram, TikTok, YouTube)",
   mediaAuthority: "Kommunikationsbehörde Austria (KommAustria), Mariahilfer Straße 77 bis 79, 1060 Wien",
   // Muss mitwandern, sobald sich der Inhalt der Rechtstexte ändert: Ein "Stand" von gestern
-  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum nach
-  // Rechtsstand Dezember 2026 (Steiner Media, Mediendienste auf Abruf, ohne OS-Plattform) (03.12.2026).
-  updated: "3. Dezember 2026",
+  // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum mit allen Kanälen
+  // (YouTube, TikTok "steineranton"), Kontakt Steiner Media, Unternehmensgegenstand mit SalzGuide (04.12.2026).
+  updated: "4. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.
