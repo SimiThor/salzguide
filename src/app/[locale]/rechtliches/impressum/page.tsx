@@ -42,7 +42,7 @@ export default async function ImpressumPage({
       <p>
         Telefon: {LEGAL.phone}
         <br />
-        E-Mail: <a href={`mailto:${LEGAL.ownerEmail}`}>{LEGAL.ownerEmail}</a>
+        E-Mail: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
       </p>
 
       <h2>Unternehmensgegenstand</h2>
@@ -82,7 +82,7 @@ export default async function ImpressumPage({
         {legalAddress()}
         <br />
         Telefon: {LEGAL.phone}, E-Mail:{" "}
-        <a href={`mailto:${LEGAL.ownerEmail}`}>{LEGAL.ownerEmail}</a>
+        <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
         <br />
         Aufsichtsbehörde gemäß AMD-G: {LEGAL.mediaAuthority}
       </p>
@@ -96,7 +96,7 @@ export default async function ImpressumPage({
           Internet Ombudsstelle
         </a>{" "}
         wenden. Bei Fragen oder Beschwerden erreichst du uns jederzeit direkt unter{" "}
-        <a href={`mailto:${LEGAL.ownerEmail}`}>{LEGAL.ownerEmail}</a>.
+        <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
       </p>
 
       <h2>Haftung für Inhalte und Links</h2>
