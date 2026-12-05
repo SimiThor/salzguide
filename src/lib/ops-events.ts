@@ -750,6 +750,26 @@ export const OPS_EVENTS = {
     quietMinutes: 1440,
     hint: "Der Routendienst fand zwischen den Punkten keinen Weg. Einzelne sind normal. Viele auf einmal heissen: Wegdaten oder Profil auf dem Geo-Server prüfen (E10_N45, trekking.brf, hiking-mountain.brf).",
   },
+  push_send_failed: {
+    area: "app",
+    severity: "error",
+    title: "Mitteilungen: Apple lehnt ab",
+    // Ungültige Gerätekennungen sind normal (App gelöscht) und kommen hier NICHT an, die schaltet
+    // der Versand still ab. Hier landen nur Ablehnungen, die an UNS liegen.
+    alertAfter: 1,
+    quietMinutes: 360,
+    hint: "Apple hat Mitteilungen abgelehnt. Grund steht unten: InvalidProviderToken / BadCertificate = APNS_KEY_ID, APNS_TEAM_ID oder APNS_PRIVATE_KEY in Vercel prüfen (Schlüssel bei developer.apple.com › Keys mit Push aktiviert?). TopicDisallowed / BadTopic = APNS_TOPIC muss die Bundle-ID der App sein. PayloadTooLarge = Text zu lang, Fehler im Code.",
+  },
+  push_weather_missing: {
+    area: "app",
+    severity: "warn",
+    title: "Mitteilungen: kein Wetter",
+    // Einmal ausfallen ist egal (es geht dann eben nichts hinaus). Zwei Läufe hintereinander
+    // ohne Wetter heißt: GeoSphere hat die Schnittstelle geändert oder sperrt uns.
+    alertAfter: 2,
+    quietMinutes: 1440,
+    hint: "GeoSphere Austria hat keine Vorhersage geliefert, darum wurde nichts geplant. Prüfen: https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km/metadata erreichbar? Grenzen 5 je Sekunde, 240 je Stunde.",
+  },
   config_missing: {
     area: "security",
     severity: "critical",
@@ -919,5 +939,19 @@ export const OPS_JOBS: readonly OpsJob[] = [
     schedule: "monatlich am 1., 04:00 UTC",
     // Das Secret gilt 180 Tage. 45 Tage ohne Lauf = ein Lauf verpasst, noch ~135 Tage Puffer.
     overdueHours: 24 * 45,
+  },
+  {
+    job: "push-plan",
+    label: "Mitteilungen planen",
+    // 04:15/05:15 und 15:15/16:15 UTC: morgens der Tipp, nachmittags „morgen lohnt sich". Zweimal
+    // je Hälfte, weil der zweite Lauf nachholt, was der erste nicht geschafft hat (wiederholbar).
+    schedule: "täglich 04:15, 05:15, 15:15, 16:15 UTC",
+    overdueHours: 26,
+  },
+  {
+    job: "push-send",
+    label: "Mitteilungen versenden",
+    schedule: "alle 10 Minuten 06 bis 08 und 16 bis 18 UTC",
+    overdueHours: 26,
   },
 ] as const;

@@ -50,7 +50,16 @@ import { blockEnterSubmit } from "./form-utils";
 import { adminErrorText } from "@/lib/admin-errors";
 import { STATUS_NEUTRAL } from "@/lib/ui";
 import { WEIGHT_TIERS } from "@/lib/explore-ranking";
+import { PUSH_TRAITS } from "@/lib/push/conditions";
 import Busy from "@/components/Busy";
+
+const PUSH_TRAIT_LABELS: Record<(typeof PUSH_TRAITS)[number], string> = {
+  nebel: "Über dem Nebel",
+  aussicht: "Aussicht",
+  baden: "Baden",
+  schnee: "Schnee",
+  drinnen: "Bei Regen",
+};
 
 const EMPTY: SpotInput = {
   slug: "",
@@ -58,6 +67,7 @@ const EMPTY: SpotInput = {
   subtype: "",
   emoji: "",
   seasons: ["summer"],
+  pushTraits: [],
   isPro: false,
   status: "draft",
   sortWeight: 1, // Stufe "Normal" — wie der DB-Default (Migration 0059)
@@ -295,6 +305,13 @@ export default function SpotForm({
       seasons: form.seasons.includes(s)
         ? form.seasons.filter((x) => x !== s)
         : [...form.seasons, s],
+    });
+  }
+  function togglePushTrait(t: string) {
+    set({
+      pushTraits: form.pushTraits.includes(t)
+        ? form.pushTraits.filter((x) => x !== t)
+        : [...form.pushTraits, t],
     });
   }
   function toggleCategory(id: string) {
@@ -844,6 +861,27 @@ export default function SpotForm({
             <input type="checkbox" className="h-4 w-4 accent-[#cc2924]" checked={form.hasOpeningHours} onChange={(e) => set({ hasOpeningHours: e.target.checked })} />
             🕒 Öffnungszeiten
           </label>
+        </div>
+        <div className="pt-2">
+          <span className="mb-1 block text-xs font-semibold text-muted">Mitteilungen</span>
+          <div className="flex flex-wrap gap-2">
+            {PUSH_TRAITS.map((t) => {
+              const on = form.pushTraits.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => togglePushTrait(t)}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition active:scale-[0.98] ${
+                    on ? "bg-accent text-white" : "bg-black/5 text-ink"
+                  }`}
+                >
+                  {PUSH_TRAIT_LABELS[t]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 

@@ -32,7 +32,12 @@ export function guestIsIdle(user: AuthUser, now: Date, idleDays = GUEST_IDLE_DAY
 }
 
 export async function pruneIdleGuests(
-  deps: { listUsers?: (page: number) => Promise<AuthUser[]>; store?: AppleStore; now?: Date } = {},
+  deps: {
+    listUsers?: (page: number) => Promise<AuthUser[]>;
+    store?: AppleStore;
+    now?: Date;
+    hasPushDevice?: (userId: string) => Promise<boolean>;
+  } = {},
 ): Promise<GuestCleanupResult> {
   const now = deps.now ?? new Date();
   const store = deps.store ?? supabaseAppleStore();
@@ -43,6 +48,25 @@ export async function pruneIdleGuests(
       if (error) throw error;
       return (data?.users ?? []) as AuthUser[];
     });
+  // Gäste mit gemeldetem Gerät für Mitteilungen (Migration 0079) behalten ihr Konto: Daran hängt ihre Push-Kennung,
+  // und wer Mitteilungen bekommt, öffnet die App nicht unbedingt alle 30 Tage. Das Gerät selbst fällt nach 120 Tagen
+  // ohne App-Start weg (RETENTION_DAYS.pushDevicesIdle), danach greift wieder diese Frist. Scheitert die Abfrage
+  // (z. B. Migration fehlt), bricht der Lauf ab und meldet sich (apple_anon_cleanup_failed): nie still weiter, nie
+  // ein Konto mit Gerät löschen.
+  const hasPushDevice =
+    deps.hasPushDevice ??
+    (async (userId: string) => {
+      // Ein Gerät, das Apple abgelehnt hat (App gelöscht), hält das Konto nicht; ausgeschaltete (user_off) schon, ihr
+      // Verlauf zählt 14 Tage für die Regeln.
+      const { data, error } = await createServiceClient()
+        .from("push_devices")
+        .select("id")
+        .eq("user_id", userId)
+        .or("disabled_at.is.null,disabled_reason.eq.user_off")
+        .limit(1);
+      if (error) throw new Error(`push_devices: ${error.message}`);
+      return (data?.length ?? 0) > 0;
+    });
   const result: GuestCleanupResult = { checked: 0, retired: 0, failed: 0 };
   try {
     for (let page = 1; page <= 50 && result.checked < MAX_PER_RUN; page++) {
@@ -52,6 +76,7 @@ export async function pruneIdleGuests(
         if (!guestIsIdle(user, now)) continue;
         // Steht in irgendeiner Kauf-Zeile (Besitzer oder Mit-Inhaber): nie nachts (siehe oben).
         if ((await store.listHeldPurchases(user.id)).length > 0) continue;
+        if (await hasPushDevice(user.id)) continue;
         result.checked++;
         try {
           if ((await retireGuestAccount(store, user.id)) === "retired") result.retired++;

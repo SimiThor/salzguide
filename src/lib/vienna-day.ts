@@ -20,6 +20,7 @@ const TZ = "Europe/Vienna";
 const DAY_MS = 86_400_000;
 
 const DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
+const HOUR_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" });
 const OFFSET_FMT = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ,
   timeZoneName: "longOffset",
@@ -56,6 +57,27 @@ export function viennaDayStart(day: string): Date {
   const first = base - noon * 60_000;
   const actual = offsetMinutes(new Date(first));
   return new Date(actual === noon ? first : base - actual * 60_000);
+}
+
+/**
+ * Eine Wiener Uhrzeit an einem Wiener Kalendertag als echter Zeitpunkt (UTC), z. B. 18:30.
+ *
+ * Gilt für Uhrzeiten ab 04:00: Die Umstellung liegt immer zwischen 02:00 und 03:00, ab 04:00
+ * gilt also derselbe Abstand wie zu Mittag. Für frühere Stunden wirft die Funktion, statt still
+ * eine Stunde danebenzuliegen (Mitteilungen gehen nur 08:00 bis 21:00 hinaus).
+ */
+export function viennaWallClock(day: string, hour: number, minute = 0): Date {
+  if (!Number.isInteger(hour) || hour < 4 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) {
+    throw new Error(`viennaWallClock: Uhrzeit ${hour}:${minute} nicht erlaubt`);
+  }
+  const base = Date.parse(`${day}T00:00:00.000Z`);
+  const noon = offsetMinutes(new Date(base + 12 * 3_600_000));
+  return new Date(base + (hour * 60 + minute - noon) * 60_000);
+}
+
+/** Wiener Stunde (0 bis 23) eines Zeitpunkts. */
+export function viennaHour(at: Date = new Date()): number {
+  return Number(HOUR_FMT.format(at)) % 24;
 }
 
 /** Mitternacht des FOLGETAGS — die obere, ausschliessende Grenze eines Tages. */

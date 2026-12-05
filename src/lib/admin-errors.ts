@@ -28,6 +28,7 @@ const ADMIN_ERRORS: Record<string, string> = {
     "Übersetzungen konnten nicht gespeichert werden. Das Event bleibt Entwurf.",
   en_required: "Ist ein deutsches Feld gefüllt, muss das englische dazu gefüllt sein.",
   end_before_start: "Das Ende liegt vor dem Start.",
+  bad_push_traits: "Unbekanntes Merkmal bei Mitteilungen.",
   place_id_required: "Für Google-Öffnungszeiten fehlt die Place-ID.",
   location_required:
     "Zum Veröffentlichen bitte den Ort auf der Karte setzen (Einzelpunkt oder Wanderung).",
