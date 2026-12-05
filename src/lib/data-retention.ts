@@ -86,6 +86,18 @@ export const RETENTION_DAYS = {
    * Ohne dieses Aufräumen wüchse die Tabelle mit jeder je aufgetretenen Fehlerform.
    */
   opsAlerts: 30,
+  /**
+   * Mitteilungen (Push, Migration 0079). Verlauf je Gerät 90 Tage: Die Regeln gegen Nerven
+   * schauen höchstens 14 Tage zurück, der Rest dient der Fehlersuche. Der Wetterbefund hat keinen
+   * Personenbezug und bleibt 60 Tage für den Probebetrieb. Geräte ohne App-Start seit 120 Tagen
+   * fallen weg (Kennung und Reisetage). Reisetage selbst werden am Tag nach der Reise gelöscht.
+   * In der App ausgeschaltete Geräte bleiben 14 Tage (so weit schauen die Regeln zurück: wer aus- und
+   * wieder einschaltet, bekommt am selben Tag nicht noch eine), dann fallen sie samt Verlauf weg.
+   */
+  pushMessages: 90,
+  pushConditions: 60,
+  pushDevicesIdle: 120,
+  pushDevicesOff: 14,
 } as const;
 
 export type RetentionResult = {
@@ -154,6 +166,34 @@ export async function pruneExpiredData(): Promise<RetentionResult> {
       {
         table: "ops_events",
         query: service.from("ops_events").delete().lt("created_at", at(RETENTION_DAYS.opsEvents)),
+      },
+      {
+        table: "push_messages",
+        query: service.from("push_messages").delete().lt("local_date", day(RETENTION_DAYS.pushMessages)),
+      },
+      {
+        table: "push_conditions",
+        query: service.from("push_conditions").delete().lt("target_date", day(RETENTION_DAYS.pushConditions)),
+      },
+      {
+        table: "push_devices",
+        query: service.from("push_devices").delete().lt("last_seen_at", at(RETENTION_DAYS.pushDevicesIdle)),
+      },
+      {
+        table: "push_devices.off",
+        query: service
+          .from("push_devices")
+          .delete()
+          .eq("disabled_reason", "user_off")
+          .lt("disabled_at", at(RETENTION_DAYS.pushDevicesOff)),
+      },
+      {
+        // Reisetage sind Standortbezug (wann jemand im Land ist): am Tag nach der Reise weg.
+        table: "push_devices.trip",
+        query: service
+          .from("push_devices")
+          .update({ trip_from: null, trip_until: null })
+          .lt("trip_until", day(0)),
       },
       {
         table: "ops_alerts",

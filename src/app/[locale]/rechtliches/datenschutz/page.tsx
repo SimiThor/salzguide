@@ -433,6 +433,26 @@ export default async function DatenschutzPage({
           der Karte einschaltest (Einwilligung). Du kannst sie dort jederzeit wieder ausschalten.
           Wir erhalten diese Daten nicht und verknüpfen sie nicht mit deinem Konto.
         </li>
+        {/* Mitteilungen (Migration 0079, lib/push/*, api/app/v1/push/*, doku/MITTEILUNGEN.md im
+            App-Repo). Fristen = RETENTION_DAYS.push* in lib/data-retention.ts. */}
+        <li>
+          <strong>Mitteilungen:</strong> Erlaubst du der App Mitteilungen, schickt sie uns die
+          Push-Kennung deines iPhones, deine Sprache, ob du hier wohnst oder an welchen Tagen du zu
+          Besuch bist, und welche Mitteilungen du eingeschaltet hast. Wir speichern das mit deinem
+          Konto (ohne Anmeldung mit einer anonymen Kennung, wie beim Kauf beschrieben), um dir
+          Bescheid zu geben, wenn sich ein Spot am nächsten Tag lohnt, und dir an deinen
+          Reisetagen einen Tipp zu schicken. Dazu halten wir fest, was wir dir wann geschickt haben
+          und ob du es geöffnet hast, damit du nicht zu viele Mitteilungen bekommst. Zugestellt
+          werden sie über den Push-Dienst von Apple, der dafür die Push-Kennung und den Text
+          erhält. Das Wetter dafür kommt von GeoSphere Austria; dorthin gehen nur die Koordinaten
+          unserer Spots. Erinnerungen an gemerkte Events plant dein iPhone selbst, sie laufen nicht
+          über uns. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Ausschalten
+          kannst du Mitteilungen jederzeit in der App unter Profil › Mitteilungen oder in den
+          Einstellungen deines iPhones. Die Reisetage löschen wir nach der Reise, den Verlauf nach
+          90 Tagen und die Push-Kennung, wenn du die App 120 Tage nicht öffnest oder dein Konto
+          löschst. Schaltest du die Mitteilungen aus, löschen wir die Reisetage sofort und Push-Kennung
+          samt Verlauf nach 14 Tagen.
+        </li>
         <li>
           <strong>Audio-Touren:</strong> Die Aufnahmen spielt die App direkt aus unserem Speicher
           in der EU ab (Supabase, siehe Punkt 5).
@@ -460,7 +480,7 @@ export default async function DatenschutzPage({
           Bereitstellung und Abwicklung von SalzGuide Pro.
         </li>
         <li>
-          <strong>Einwilligung (Art. 6 Abs. 1 lit. a DSGVO):</strong> Newsletter. Widerruf jederzeit
+          <strong>Einwilligung (Art. 6 Abs. 1 lit. a DSGVO):</strong> Newsletter, Mitteilungen in der App. Widerruf jederzeit
           mit Wirkung für die Zukunft möglich.
         </li>
         <li>
@@ -521,6 +541,14 @@ export default async function DatenschutzPage({
           jeweiligen Ortes übermittelt, keine personenbezogenen Daten).
         </li>
         <li>
+          <strong>GeoSphere Austria</strong>: Wetterdaten für die Mitteilungen der App, Österreich
+          (es werden nur die Koordinaten unserer Spots übermittelt, keine personenbezogenen Daten).
+        </li>
+        <li>
+          <strong>Apple</strong> (Apple Push Notification Service): Zustellung der Mitteilungen
+          der App (Push-Kennung und Text der Mitteilung), USA.
+        </li>
+        <li>
           <strong>Resend</strong> bzw. Supabase-Mailversand – Versand von System-, Login-,
           Kauf- und Widerruf-Bestätigungs-E-Mails, USA.
         </li>
@@ -556,6 +584,10 @@ export default async function DatenschutzPage({
         </li>
         <li>Zähler gegen Missbrauch: 1 Tag.</li>
         <li>Betriebs-Logbuch (Fehler, abgewiesene Zugriffe, Verwaltungsspur): 90 Tage.</li>
+        <li>
+          Mitteilungen der App: Reisetage bis nach der Reise, Verlauf 90 Tage, Push-Kennung bis
+          120 Tage nach dem letzten Öffnen der App oder bis zur Löschung deines Kontos.
+        </li>
         <li>Support-Anfragen: solange die Bearbeitung und mögliche Rückfragen es erfordern.</li>
         <li>Rechnungs-/Zahlungsdaten: gesetzliche Aufbewahrungsfrist (i. d. R. 7 Jahre, § 132 BAO).</li>
       </ul>

@@ -65,6 +65,7 @@ export default async function EditSpotPage({
     subtype: str(s.subtype),
     emoji: str(s.emoji),
     seasons: (s.seasons as string[]) ?? ["summer"],
+    pushTraits: Array.isArray(s.push_traits) ? (s.push_traits as string[]) : [],
     isPro: Boolean(s.is_pro),
     status: (s.status as "draft" | "published") ?? "draft",
     sortWeight: numOrNull(s.sort_weight) ?? 1, // Fallback = Stufe "Normal" (Migration 0059)

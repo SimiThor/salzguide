@@ -38,6 +38,7 @@ const TABS: readonly Tab[] = [
     label: "Nutzer",
     badgeWord: ["offene Support-Anfrage", "offene Support-Anfragen"],
   },
+  { href: "/admin/push", label: "Mitteilungen" },
   { href: "/admin/settings", label: "Einstellungen" },
 ];
 

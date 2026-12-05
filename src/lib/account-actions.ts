@@ -5,6 +5,8 @@
 // eigene Daten); die Löschung der auth.users-Zeile braucht den Service-Client
 // (Auth-Admin-API) und kaskadiert auf alle personenbezogenen Tabellen.
 import { createClient } from "./supabase/server";
+import { createServiceClient } from "./supabase/service";
+import { logOps } from "./ops";
 import { applyNewsletter } from "./account-core";
 import { deleteAccountCore } from "./account-delete";
 
@@ -51,6 +53,11 @@ export async function exportMyData(): Promise<MyDataExport> {
       .order("purchased_at", { ascending: true }),
   ]);
 
+  // Mitteilungen (Migration 0079): Die Tabellen sind für den Session-Client ganz gesperrt (nur der
+  // Server plant und schickt). Darum Service-Client, aber streng auf die eben geprüfte user.id
+  // eingeschränkt. Die Push-Kennung nur gekürzt: Sie ist kein Inhalt, den jemand nachlesen muss.
+  const pushData = await loadPushExport(user.id);
+
   const spotRow = (r: { created_at: string; spots: unknown }) => {
     const s = Array.isArray(r.spots) ? r.spots[0] : r.spots;
     return { slug: (s as { slug?: string } | null)?.slug ?? null, savedAt: r.created_at };
@@ -75,6 +82,11 @@ export async function exportMyData(): Promise<MyDataExport> {
     aiConversations: convRes.data ?? [],
     purchases: buyRes.data ?? [],
     applePurchases: appleRes.data ?? [],
+    pushDevices: pushData.devices,
+    pushMessages: pushData.messages,
+    ...(pushData.devices === null
+      ? { pushNote: "Die Daten zu Mitteilungen konnten gerade nicht gelesen werden. Bitte exportiere später noch einmal." }
+      : {}),
   };
 
   return { ok: true, data };
@@ -115,4 +127,67 @@ export async function deleteMyAccount(): Promise<{ ok: boolean; error?: string }
     /* egal – der User ist bereits gelöscht */
   }
   return { ok: true };
+}
+
+type PushDeviceExport = {
+  id: string;
+  apns_token: string;
+  apns_env: string;
+  lang: string;
+  is_local: boolean;
+  trip_from: string | null;
+  trip_until: string | null;
+  wants_conditions: boolean;
+  wants_trip: boolean;
+  created_at: string;
+  last_seen_at: string;
+};
+
+/** Tabelle fehlt (vor Migration 0079): dann gibt es auch keine Daten. */
+const tableMissing = (e: { code?: string } | null) => e?.code === "42P01" || e?.code === "PGRST205";
+
+/**
+ * Mitteilungsdaten fürs Konto. Kann sie der Server gerade nicht lesen, steht das im Export
+ * (null statt leerer Liste) und wird gemeldet: „keine Mitteilungsdaten" wäre dann falsch.
+ */
+async function loadPushExport(userId: string): Promise<{ devices: unknown[] | null; messages: unknown[] | null }> {
+  const fail = async (error: unknown) => {
+    await logOps("server_error", { error, group: "export-push", path: "/profil" });
+    return { devices: null, messages: null };
+  };
+  try {
+    const service = createServiceClient();
+    const { data: devs, error } = await service
+      .from("push_devices")
+      .select("id, apns_token, apns_env, lang, is_local, trip_from, trip_until, wants_conditions, wants_trip, created_at, last_seen_at")
+      .eq("user_id", userId)
+      .limit(20);
+    if (error) return tableMissing(error) ? { devices: [], messages: [] } : fail(error);
+    if (!devs?.length) return { devices: [], messages: [] };
+    const rows = devs as PushDeviceExport[];
+    const { data: msgs, error: msgErr } = await service
+      .from("push_messages")
+      .select("local_date, kind, status, title, body, sent_at, opened_at")
+      .in("device_id", rows.map((d) => d.id))
+      .order("local_date", { ascending: true })
+      .limit(1000);
+    if (msgErr) return fail(msgErr);
+    return {
+      devices: rows.map((d) => ({
+        apnsToken: `…${d.apns_token.slice(-6)}`,
+        apnsEnv: d.apns_env,
+        lang: d.lang,
+        isLocal: d.is_local,
+        tripFrom: d.trip_from,
+        tripUntil: d.trip_until,
+        wantsConditions: d.wants_conditions,
+        wantsTrip: d.wants_trip,
+        createdAt: d.created_at,
+        lastSeenAt: d.last_seen_at,
+      })),
+      messages: msgs ?? [],
+    };
+  } catch (error) {
+    return fail(error);
+  }
 }

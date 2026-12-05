@@ -35,7 +35,7 @@ export const LEGAL = {
   // Muss mitwandern, sobald sich der Inhalt der Rechtstexte ändert: Ein "Stand" von gestern
   // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum mit allen Kanälen
   // (YouTube, TikTok "steineranton"), Unternehmensgegenstand mit SalzGuide (04.12.2026).
-  updated: "4. Dezember 2026",
+  updated: "5. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.

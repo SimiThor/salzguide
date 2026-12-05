@@ -1664,18 +1664,24 @@ console.log("\n9. Gast-Konten austragen (Anton 27.11.2026: keine verwaisten Gast
     eq("unbenutzt: erst nach 30 Tagen, nur anonym", [guestIsIdle(old, now), guestIsIdle({ ...old, updated_at: "2026-12-20T00:00:00Z" }, now), guestIsIdle({ ...old, is_anonymous: false }, now)], [true, false, false]);
     const s = withAnon(ANON, ANON2);
     await bindAndGrantApplePro(s, ANON2, tx({ appAccountToken: ANON2 }), () => now.toISOString());
+    const noPush = async () => false;
     const out = await pruneIdleGuests({
       store: s,
       now,
+      hasPushDevice: noPush,
       listUsers: async (page) => (page === 1 ? [old, { ...old, id: ANON2 }, { ...old, id: USER_A, is_anonymous: false }] : []),
     });
     eq("naechtlich: alter Gast ohne Kauf weg, Gast mit eigenem Kauf und echtes Konto bleiben", [out.retired, s.profiles.has(ANON), s.profiles.has(ANON2), s.profiles.has(USER_A)], [1, false, true, true]);
+    // Gast mit Gerät für Mitteilungen (0079) bleibt, auch ohne Kauf: Daran hängt seine Push-Kennung.
+    const p = withAnon(ANON);
+    const outPush = await pruneIdleGuests({ store: p, now, hasPushDevice: async (id) => id === ANON, listUsers: async (page) => (page === 1 ? [old] : []) });
+    eq("naechtlich: Gast mit Mitteilungs-Geraet bleibt", [outPush.retired, p.profiles.has(ANON)], [0, true]);
     // Ein Gast-Geraet, das den Kauf eines echten Kontos teilt, bleibt nachts IMMER (taegliche Nutzung ist nicht messbar).
     const shared = withAnon(ANON3);
     shared.purchases.set("100", row({ userId: USER_A, appAccountToken: USER_A, anonHolders: [ANON3] }));
     shared.profiles.set(USER_A, { isPro: true, proSource: "apple" });
     shared.profiles.set(ANON3, { isPro: true, proSource: "apple" });
-    const out2 = await pruneIdleGuests({ store: shared, now, listUsers: async (page) => (page === 1 ? [{ ...old, id: ANON3 }] : []) });
+    const out2 = await pruneIdleGuests({ store: shared, now, hasPushDevice: noPush, listUsers: async (page) => (page === 1 ? [{ ...old, id: ANON3 }] : []) });
     eq("naechtlich: Gast-Geraet mit geteiltem Kauf bleibt samt Pro", [out2.retired, shared.profiles.get(ANON3)?.isPro, shared.purchases.get("100")?.anonHolders], [0, true, [ANON3]]);
   }
 }
