@@ -156,6 +156,60 @@ export function modifierFromAngle(angle: number): RouteStep["modifier"] {
  * ergibt so genau seinen Winkel. Am Ende steht immer ein "arrive" (wie bei Mapbox), denn
  * stepNav und ManeuverBanner rechnen damit.
  */
+// ——— Abbiegung auf die Ecke legen, die in diese Richtung knickt ————————————————————————————
+//
+// BRouter setzt den Hinweis auf den Knoten der Kreuzung. Läuft die Linie dort über ein paar
+// Meter erst zur anderen Seite (Treppe, versetzter Platz), hörte der Gast „links“, während
+// die Linie vor ihm nach rechts knickt (Hausrunde 5051 m, 05.12.2026: „links“ 11 m vor der
+// Ecke, an der es wirklich links geht). Knickt die Linie am Hinweis deutlich zur ANDEREN Seite
+// (ab SNAP_MISMATCH_DEG), kommt der Hinweis auf die nächste Ecke innerhalb von SNAP_TURN_M,
+// die deutlich (ab SNAP_CORNER_DEG) in seine Richtung knickt. Gibt es keine, bleibt er. Nur
+// für `turn` (rechts/links): „Halten“ an einer Gabel meint den Ast, nicht den Knick.
+const SNAP_TURN_M = 15;
+const SNAP_MISMATCH_DEG = 15;
+const SNAP_CORNER_DEG = 30;
+const SIDE: Partial<Record<NonNullable<RouteStep["modifier"]>, number>> = {
+  left: -1,
+  "slight left": -1,
+  "sharp left": -1,
+  right: 1,
+  "slight right": 1,
+  "sharp right": 1,
+};
+
+/** Knick der Linie an einem Punkt (Grad, negativ = links). */
+function cornerAngle(geometry: LngLat[], i: number): number {
+  if (i <= 0 || i >= geometry.length - 1) return 0;
+  return norm180(bearingBetween(geometry[i], geometry[i + 1]) - bearingBetween(geometry[i - 1], geometry[i]));
+}
+
+/** Index der Ecke für einen Abbiege-Hinweis (siehe oben); `taken`: dort steht schon ein Schritt. */
+export function snapTurnToCorner(
+  geometry: LngLat[],
+  alongM: number[],
+  index: number,
+  modifier: RouteStep["modifier"],
+  taken: Set<number> = new Set(),
+): number {
+  const side = modifier ? SIDE[modifier] : undefined;
+  if (!side) return index;
+  if (cornerAngle(geometry, index) * side > -SNAP_MISMATCH_DEG) return index;
+  let best = -1;
+  for (let j = index - 1; j > 0 && alongM[index] - alongM[j] <= SNAP_TURN_M; j--) {
+    if (!taken.has(j) && cornerAngle(geometry, j) * side >= SNAP_CORNER_DEG) {
+      best = j;
+      break;
+    }
+  }
+  for (let j = index + 1; j < geometry.length - 1 && alongM[j] - alongM[index] <= SNAP_TURN_M; j++) {
+    if (!taken.has(j) && cornerAngle(geometry, j) * side >= SNAP_CORNER_DEG) {
+      if (best < 0 || alongM[j] - alongM[index] < alongM[index] - alongM[best]) best = j;
+      break;
+    }
+  }
+  return best < 0 ? index : best;
+}
+
 export function finishRoute(input: {
   rawGeometry: LngLat[];
   maneuvers: RawManeuver[];
@@ -183,9 +237,12 @@ export function finishRoute(input: {
   });
 
   const steps: RouteStep[] = [];
+  const taken = new Set<number>();
   for (const m of [...input.maneuvers].sort((a, b) => a.index - b.index)) {
-    const index = indexMap[m.index];
-    if (index == null || index <= 0 || index >= geometry.length - 1) continue;
+    const at = indexMap[m.index];
+    if (at == null || at <= 0 || at >= geometry.length - 1) continue;
+    const index = m.type === "turn" ? snapTurnToCorner(geometry, alongM, at, m.modifier, taken) : at;
+    taken.add(index);
     const before = bearingBeforeAt(geometry, alongM, index);
     steps.push({
       index,
@@ -198,6 +255,8 @@ export function finishRoute(input: {
       ...(m.exit ? { exit: m.exit } : {}),
     });
   }
+  // Eine auf die Ecke gelegte Abbiegung kann hinter dem nächsten Schritt landen.
+  steps.sort((a, b) => a.index - b.index);
   const last = geometry.length - 1;
   const finalBearing = norm360(bearingBeforeAt(geometry, alongM, last));
   steps.push({
@@ -251,8 +310,8 @@ export function finishRoute(input: {
 // wirklich anfährt), ebenso Start und Ziel. An der Kreuzung, an der der Stich abging, steht
 // danach EINE Ansage aus dem Kurs davor und danach. Der Admin bekommt einen Hinweis.
 
-/** Stand der Nachbearbeitung; erhöhen, wenn gespeicherte Routen neu gerechnet werden sollen. */
-export const ROUTE_SHAPE = 2;
+/** Stand der Nachbearbeitung; erhöhen, wenn gespeicherte Routen neu gerechnet werden sollen (2: Stiche, 3: Abbiegung auf die Ecke). */
+export const ROUTE_SHAPE = 3;
 /**
  * Längster Stich (Kreuzung bis Umkehrpunkt), der weggelassen wird. Am Rad 40 m (gemessen: 2 bis
  * 33 m auf der Radrunde), zu Fuss 20 m (gemessen: 2 bis 19 m auf der Hausrunde): Ein Seitenpfad
