@@ -74,7 +74,7 @@ export function toMyTourSummary(s: UserTourSummary): AppMyTourSummary {
 }
 
 /** Kein Ablegen: Eigene Runden haben keine Zeile in tour_nav_routes, die Route wird je Abruf gerechnet. */
-const NO_STORE: NavRouteStore = { get: async () => null, put: async () => {} };
+const NO_STORE: NavRouteStore = { get: async () => null, getLine: async () => null, put: async () => {} };
 
 export type MyPackageResult =
   | { kind: "ok"; pkg: AppTourPackage }
@@ -97,6 +97,8 @@ export async function loadMyTourPackage(args: {
   if (!detail) return { kind: "not_found" };
   const nav = await getTourNavRoute({ detail, tourId: args.id, store: NO_STORE, compute: args.compute });
   if (!nav.ok && nav.reason === "routing") return { kind: "unavailable", code: nav.code };
+  // Gezeichnet wird die Linie, die navigiert wird (wie bei kuratierten Runden, tour-package.ts).
+  if (nav.ok) detail.routeGeo = nav.stored.geometry;
   return {
     kind: "ok",
     pkg: assemblePackage({

@@ -3,6 +3,7 @@ import "server-only";
 import { logOps } from "@/lib/ops";
 import { dedupePoints } from "./chain";
 import { getRoutingProvider } from "./index";
+import { STUB_MAX_M, STUB_MAX_WALK_M, trimWaypointStubs } from "./normalize";
 import { RoutingError, type LngLat, type NormalizedRoute, type RoutingErrorCode } from "./types";
 import type { TourMode } from "../tour-mode";
 
@@ -61,7 +62,14 @@ export async function runRoute(input: {
   const t0 = Date.now();
   try {
     const provider = getRoutingProvider({ timeoutMs: TIMEOUT_MS[input.purpose] });
-    const route = await provider.route({ points: input.points, mode: input.mode, labels: input.labels, profile: input.profile, signal: input.signal });
+    const raw = await provider.route({ points: input.points, mode: input.mode, labels: input.labels, profile: input.profile, signal: input.signal });
+    // Runden (Editor, Paket, Umrouten, eigene Runden): kurze Stiche zu Halten und Wegpunkten
+    // weglassen (normalize.ts, trimWaypointStubs). Spot-Wanderungen nicht: Dort ist ein kurzer
+    // Abstecher zum Gipfelkreuz oder Aussichtspunkt die Wanderung selbst.
+    const route =
+      input.purpose === "spot"
+        ? raw
+        : trimWaypointStubs(raw, input.labels, input.mode === "walk" ? STUB_MAX_WALK_M : STUB_MAX_M);
     return { ok: true, route, ms: Date.now() - t0 };
   } catch (err) {
     // Abbruch durch den Aufrufer ist kein Ausfall des Dienstes.

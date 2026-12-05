@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { bearingBetween, routeCumulativeMeters, toLocalM } from "../geo";
+import { bearingBetween, haversineMeters, routeCumulativeMeters, toLocalM } from "../geo";
 import type { LngLat, NormalizedRoute, RouteSource, RouteStep } from "./types";
 
 // Was jeder Adapter gleich macht: Linie säubern, Strecke aufsummieren, Eingabepunkte auf
@@ -133,6 +133,23 @@ function bearingBeforeAt(geometry: LngLat[], alongM: number[], index: number): n
 
 const norm360 = (deg: number) => Math.round(((deg % 360) + 360) % 360) % 360;
 
+/** Winkel in -180 bis 180, positiv = rechts. */
+const norm180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+/**
+ * Abbiegewinkel -> Richtung, für alle Anbieter gleich (BRouter-Hinweise ohne eigene Richtung,
+ * Kreisverkehre, die Kreuzung nach einem weggelassenen Stich).
+ */
+export function modifierFromAngle(angle: number): RouteStep["modifier"] {
+  const a = Math.abs(angle);
+  const side = angle < 0 ? "left" : "right";
+  if (a < 20) return "straight";
+  if (a < 60) return `slight ${side}`;
+  if (a < 135) return side;
+  if (a < 170) return `sharp ${side}`;
+  return "uturn";
+}
+
 /**
  * Linie + rohe Manöver -> NormalizedRoute. Der Kurs danach ist Kurs davor plus Winkel des
  * Dienstes: Der Dienst misst ihn mit Blick auf die Kreuzung, und turnAngle(before, after)
@@ -217,4 +234,197 @@ export function finishRoute(input: {
     source: input.source,
     warnings,
   };
+}
+
+// ——— Stiche zu Halten und Wegpunkten ——————————————————————————————————————————————
+//
+// Liegt ein Halt oder ein Wegpunkt ein Stück neben dem Weg, den das Profil nimmt, fährt der
+// Dienst hin und auf DEMSELBEN Weg wieder zurück: ein Stich. Der Gast hörte dort „Links
+// abbiegen“, 30 m später „Bitte wenden“ und an der Kreuzung wieder „geradeaus“ (Simons
+// Radrunde, Giselakai, 04.12.2026: Die Anzeige wechselte mitten in der Anfahrt von links auf
+// rechts). Gemessen am 05.12.2026 auf beiden Runden: 12 Stiche, meist 2 bis 33 m, einer 91 m,
+// an jedem kam „Bitte wenden“. Ein Halt wird ohnehin über die Nähe zur Linie erzählt, ein
+// Wegpunkt ohne Geschichte soll die Linie nur lenken: Beides braucht den Abstecher nicht.
+//
+// Weggelassen wird nur, was wirklich hin und zurück auf denselben Punkten läuft und höchstens
+// STUB_MAX_M lang ist. Längere Stiche bleiben (ein Halt am Ende einer Sackgasse, den man
+// wirklich anfährt), ebenso Start und Ziel. An der Kreuzung, an der der Stich abging, steht
+// danach EINE Ansage aus dem Kurs davor und danach. Der Admin bekommt einen Hinweis.
+
+/** Stand der Nachbearbeitung; erhöhen, wenn gespeicherte Routen neu gerechnet werden sollen. */
+export const ROUTE_SHAPE = 2;
+/**
+ * Längster Stich (Kreuzung bis Umkehrpunkt), der weggelassen wird. Am Rad 40 m (gemessen: 2 bis
+ * 33 m auf der Radrunde), zu Fuss 20 m (gemessen: 2 bis 19 m auf der Hausrunde): Ein Seitenpfad
+ * zu Fuss, der länger ist, wird meist wirklich gegangen (Aussichtspunkt, Hofeinfahrt).
+ */
+export const STUB_MAX_M = 40;
+export const STUB_MAX_WALK_M = 20;
+/** Hin- und Rückweg gelten als derselbe Weg, solange ihre Punkte so nah beieinander liegen. */
+const STUB_SAME_M = 1;
+/** So weit voraus wird der Kurs nach der Kreuzung gemessen (wie BEARING_LOOKBACK_M davor). */
+const BEARING_LOOKAHEAD_M = 12;
+
+function bearingAfterAt(geometry: LngLat[], alongM: number[], index: number): number {
+  let j = index + 1;
+  while (j < geometry.length - 1 && alongM[j] - alongM[index] < BEARING_LOOKAHEAD_M) j++;
+  return bearingBetween(geometry[index], geometry[Math.min(j, geometry.length - 1)]);
+}
+
+/** Ein gefundener Stich: Kreuzung `from`, Umkehrpunkt `apex`, zurück an der Kreuzung bei `to`. */
+export type WaypointStub = { from: number; apex: number; to: number; armM: number; waypoint: number };
+
+/**
+ * Stiche an den Eingabepunkten finden (ohne Start und Ziel). Ein Stich ist ein Umkehrpunkt,
+ * um den herum die Linie Punkt für Punkt auf sich selbst zurückläuft; seine Kreuzung ist das
+ * letzte Paar, das noch übereinanderliegt.
+ */
+export function findWaypointStubs(
+  geometry: LngLat[],
+  alongM: number[],
+  waypointAlongM: number[],
+  maxM: number = STUB_MAX_M,
+): WaypointStub[] {
+  const out: WaypointStub[] = [];
+  const near = (a: LngLat, b: LngLat) => haversineMeters(a, b) <= STUB_SAME_M;
+  for (let k = 1; k < waypointAlongM.length - 1; k++) {
+    const at = waypointAlongM[k];
+    let best: WaypointStub | null = null;
+    for (let u = 1; u < geometry.length - 1; u++) {
+      if (alongM[u] < at - maxM) continue;
+      if (alongM[u] > at + maxM) break;
+      if (!near(geometry[u - 1], geometry[u + 1]) || near(geometry[u], geometry[u - 1])) continue;
+      let i = u - 1;
+      let j = u + 1;
+      while (i > 0 && j < geometry.length - 1 && near(geometry[i - 1], geometry[j + 1])) {
+        i--;
+        j++;
+      }
+      const armM = alongM[u] - alongM[i];
+      if (armM > maxM) continue;
+      // Ein Stich, der schon am Start oder erst am Ziel endet, ist keiner (Hin und zurück zum Ziel).
+      if (i === 0 || j === geometry.length - 1) continue;
+      if (!best || Math.abs(alongM[u] - at) < Math.abs(alongM[best.apex] - at)) best = { from: i, apex: u, to: j, armM, waypoint: k };
+    }
+    if (best && !out.some((s) => s.apex === best!.apex)) out.push(best);
+  }
+  // Überlappende Stiche (zwei Halte an Ästen derselben Seitenstraße): nur den ersten nehmen.
+  const sorted = out.sort((a, b) => a.from - b.from);
+  const kept: WaypointStub[] = [];
+  for (const st of sorted) if (!kept.length || st.from > kept[kept.length - 1].to) kept.push(st);
+  return kept;
+}
+
+/**
+ * Stiche (findWaypointStubs) aus Linie, Höhen und Schritten nehmen. `labels` benennen die
+ * Eingabepunkte (gleiche Reihenfolge wie waypointAlongM), `maxM` ist der längste Stich
+ * (STUB_MAX_M am Rad, STUB_MAX_WALK_M zu Fuss). Ohne Stich kommt die Route unverändert zurück,
+ * nur mit `source.shape`.
+ *
+ * Ein Stich bleibt, wenn die Linie nach dem Weglassen an seiner Kreuzung selbst umkehrt (der
+ * Rückweg läuft ein paar Meter daneben, oder zwei Halte an Ästen derselben Seitenstraße): Dort
+ * bräuchte es die Wende-Ansage, die mit dem Stich wegfiele.
+ */
+export function trimWaypointStubs(
+  route: NormalizedRoute,
+  labels?: string[],
+  maxM: number = STUB_MAX_M,
+): NormalizedRoute {
+  const source = { ...route.source, shape: ROUTE_SHAPE };
+  let stubs = findWaypointStubs(route.geometry, route.alongM, route.waypointAlongM, maxM);
+  while (stubs.length) {
+    const cut = cutStubs(route, stubs);
+    if (cut.uturnAt.length) {
+      stubs = stubs.filter((_, k) => !cut.uturnAt.includes(k));
+      continue;
+    }
+    const nameOf = (k: number) => labels?.[k] ?? `Punkt ${k + 1}`;
+    const oldStubRange = stubs.map((st) => [route.alongM[st.from], route.alongM[st.to]] as const);
+    const warnings = [
+      // Kehren-Hinweise der weggelassenen Stiche gelten nicht mehr; die der bleibenden schon.
+      ...route.warnings.filter((w) => {
+        const m = /^Kehre bei .* \(nach (\d+) m\)/.exec(w);
+        if (!m) return true;
+        const at = Number(m[1]);
+        return !oldStubRange.some(([a, b]) => at >= a - 5 && at <= b + 5);
+      }),
+      ...stubs.map((st) => `${nameOf(st.waypoint)} liegt ${Math.round(st.armM)} m neben dem Weg: Der Abstecher hin und zurück ist weggelassen.`),
+    ];
+    return {
+      ...route,
+      ...cut.route,
+      // Dauer laut Dienst anteilig (die Anzeige rechnet ihre eigene, docs/42 Abschnitt 4).
+      durationS: route.durationS != null && route.distanceM > 0 ? Math.round((route.durationS * cut.route.distanceM) / route.distanceM) : route.durationS,
+      source,
+      warnings,
+    };
+  }
+  return { ...route, source };
+}
+
+/** Die Stiche herausschneiden. `uturnAt`: Stiche, an deren Kreuzung die Linie danach umkehrt. */
+function cutStubs(
+  route: NormalizedRoute,
+  stubs: WaypointStub[],
+): {
+  route: Pick<NormalizedRoute, "geometry" | "alongM" | "elevationM" | "distanceM" | "steps" | "waypointAlongM" | "lineHash">;
+  uturnAt: number[];
+} {
+  const drop = new Set<number>();
+  for (const st of stubs) for (let x = st.from + 1; x <= st.to; x++) drop.add(x);
+  const keep: number[] = [];
+  const newIndex = new Map<number, number>();
+  route.geometry.forEach((_, i) => {
+    if (drop.has(i)) return;
+    newIndex.set(i, keep.length);
+    keep.push(i);
+  });
+  const geometry = keep.map((i) => route.geometry[i]);
+  const alongM = routeCumulativeMeters(geometry);
+  const elevationM = route.elevationM ? keep.map((i) => route.elevationM![i]) : null;
+  const distanceM = alongM[alongM.length - 1] ?? 0;
+
+  // Schritte im Stich und an seiner Kreuzung fallen weg; an der Kreuzung entsteht eine neue
+  // Ansage aus dem Kurs davor und danach (unter 20 Grad: keine, man fährt geradeaus weiter).
+  const junctions = new Set(stubs.map((st) => st.from));
+  const steps: RouteStep[] = [];
+  for (const st of route.steps) {
+    if (drop.has(st.index) || junctions.has(st.index)) continue;
+    const index = newIndex.get(st.index);
+    if (index == null) continue;
+    steps.push({ ...st, index, alongM: alongM[index] });
+  }
+  const uturnAt: number[] = [];
+  stubs.forEach((st, k) => {
+    const index = newIndex.get(st.from);
+    // Kreuzung selbst weggeschnitten (darf nach findWaypointStubs nicht sein): nicht kürzen.
+    if (index == null || index <= 0 || index >= geometry.length - 1) return void uturnAt.push(k);
+    const before = bearingBeforeAt(geometry, alongM, index);
+    const after = bearingAfterAt(geometry, alongM, index);
+    const angle = norm180(after - before);
+    const modifier = modifierFromAngle(angle);
+    if (modifier === "uturn") uturnAt.push(k);
+    if (modifier === "straight" || modifier === "uturn") return;
+    steps.push({ index, alongM: alongM[index], type: "turn", modifier, bearingBefore: norm360(before), bearingAfter: norm360(after), distanceM: 0 });
+  });
+  steps.sort((a, b) => a.index - b.index);
+  for (let i = 0; i < steps.length - 1; i++) steps[i].distanceM = steps[i + 1].alongM - steps[i].alongM;
+  if (steps.length) steps[steps.length - 1].distanceM = 0;
+
+  // Stellen der Eingabepunkte MITNEHMEN statt neu zu projizieren: Ein Halt liegt nach dem
+  // Weglassen bis maxM neben der Linie, und eine neue Projektion fände dann womöglich ein
+  // näheres Stück später auf der Runde (und zöge alle folgenden Halte mit). Ein Punkt im Stich
+  // kommt an dessen Kreuzung, alle anderen rücken um die weggelassenen Längen davor nach vorn.
+  const oldTotal = route.alongM[route.alongM.length - 1] ?? 0;
+  const waypointAlongM = route.waypointAlongM.map((a, k) => {
+    if (k === route.waypointAlongM.length - 1 && a >= oldTotal - 1e-6) return distanceM;
+    for (const st of stubs) {
+      if (a > route.alongM[st.from] && a < route.alongM[st.to]) return alongM[newIndex.get(st.from) ?? 0];
+    }
+    let removed = 0;
+    for (const st of stubs) if (route.alongM[st.to] <= a) removed += route.alongM[st.to] - route.alongM[st.from];
+    return Math.min(distanceM, Math.max(0, a - removed));
+  });
+
+  return { route: { geometry, alongM, elevationM, distanceM, steps, waypointAlongM, lineHash: lineHashOf(geometry) }, uturnAt };
 }

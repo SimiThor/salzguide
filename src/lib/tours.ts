@@ -7,6 +7,7 @@ import { tourModeOf, type TourMode } from "./tour-mode";
 import { stopAudioAccess } from "./tour-audio-gate";
 import { countVoicedLangs, type VoiceInfo, type VoiceKind } from "./tts-rules";
 import type { TourDetail, TourStopView, TourSummary } from "./tour-types";
+import { storedNavLine, supabaseNavRouteStore } from "./tour-nav-route";
 
 // Datenschicht für Audio-Touren (POOL-Modell): eine kuratierte Runde besteht aus
 // geordneten POOL-PUNKTEN (tour_points) eines Gebiets. Gelesen wird über den
@@ -96,6 +97,8 @@ export async function getTourDetailFor(
   locale: string,
   canSeePro: boolean,
   isAdmin: () => Promise<boolean>,
+  /** navLine: false, wenn der Aufrufer die Navigationsroute ohnehin selbst lädt (Paket). */
+  opts: { navLine?: boolean } = {},
 ): Promise<TourDetail | null> {
   const supabase = createServiceClient();
 
@@ -304,7 +307,7 @@ export async function getTourDetailFor(
     };
   });
 
-  return {
+  const detail: TourDetail = {
     slug: tt.slug as string,
     region: tt.region as string,
     emoji: (tt.emoji as string | null) ?? null,
@@ -342,6 +345,15 @@ export async function getTourDetailFor(
       ),
     ).legs,
   };
+
+  // Gezeichnet wird die Linie, die die Navigation fährt (tour_nav_routes), sobald es sie zur
+  // veröffentlichten Kette gibt; sonst route_geo aus dem Editor. Die Länge bleibt die aus dem
+  // Editor (tours.distance_km), damit Liste und Tour-Seite dieselbe Zahl nennen.
+  if (opts.navLine !== false) {
+    const line = await storedNavLine(supabaseNavRouteStore(supabase), tt.id as string, detail);
+    if (line) detail.routeGeo = line;
+  }
+  return detail;
 }
 
 // Ein Koordinatenpaar aus zwei Spalten – nur wenn BEIDE gesetzt sind.

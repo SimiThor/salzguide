@@ -174,7 +174,7 @@ export async function loadTourPackage(args: {
   store?: NavRouteStore;
   compute?: Parameters<typeof getTourNavRoute>[0]["compute"];
 }): Promise<PackageResult> {
-  const detail = await getTourDetailFor(args.slug, args.lang, args.canSeePro, async () => false);
+  const detail = await getTourDetailFor(args.slug, args.lang, args.canSeePro, async () => false, { navLine: false });
   if (!detail) return { kind: "not_found" };
 
   const sb = createServiceClient();
@@ -189,6 +189,8 @@ export async function loadTourPackage(args: {
     compute: args.compute,
   });
   if (!nav.ok && nav.reason === "routing") return { kind: "unavailable", code: nav.code };
+  // Gezeichnet wird die Linie, die navigiert wird (wie auf der Tour-Seite, tours.ts).
+  if (nav.ok) detail.routeGeo = nav.stored.geometry;
   const pkg = assemblePackage({
     lang: args.lang,
     detail,

@@ -37,7 +37,9 @@ import { snapTourRouteCore } from "../src/lib/routing/snap-tour.ts";
 import { FALLBACK_SPEED_MPS } from "../src/lib/nav-format.ts";
 import { tourRouteHash, type ViaLeg } from "../src/lib/tour-route.ts";
 import { assemblePackage, contentHashOf, packageBbox, stableStringify } from "../src/lib/tour-package.ts";
-import { getTourNavRoute, supabaseNavRouteStore, type NavRouteStore, type StoredNavRoute } from "../src/lib/tour-nav-route.ts";
+import { getTourNavRoute, storedNavLine, supabaseNavRouteStore, type NavRouteStore, type StoredNavRoute } from "../src/lib/tour-nav-route.ts";
+import { findWaypointStubs, ROUTE_SHAPE, STUB_MAX_M, STUB_MAX_WALK_M, trimWaypointStubs } from "../src/lib/routing/normalize.ts";
+import type { NormalizedRoute, RouteStep } from "../src/lib/routing/types.ts";
 import { planReroute, rerouteTour } from "../src/lib/tour-reroute.ts";
 import { myTourIdOf } from "../src/lib/tour-chain.ts";
 import { OPS_EVENTS } from "../src/lib/ops-events.ts";
@@ -144,9 +146,14 @@ function memoryStore() {
   const rows = new Map<string, StoredNavRoute>();
   const calls = { get: 0, put: 0 };
   const store: NavRouteStore = {
-    async get(tourId, routeHash) {
+    async get(tourId, routeHash, opts) {
       calls.get++;
-      return rows.get(`${tourId}|${routeHash}`) ?? null;
+      const r = rows.get(`${tourId}|${routeHash}`) ?? null;
+      return r && (opts?.stale || (r.source.shape ?? 1) >= ROUTE_SHAPE) ? r : null;
+    },
+    async getLine(tourId, routeHash) {
+      const r = rows.get(`${tourId}|${routeHash}`) ?? null;
+      return r && (r.source.shape ?? 1) >= ROUTE_SHAPE ? r.geometry : null;
     },
     async put(tourId, route) {
       calls.put++;
@@ -563,6 +570,45 @@ async function partOffline(): Promise<void> {
   head("8. Speicher tour_nav_routes: Attrappen-Client");
   await partFakeSupabase(stored);
 
+  head("8b. Stiche zu Halten und Wegpunkten (trimWaypointStubs)");
+  partStubs();
+
+  head("8c. Angezeigte Linie = gespeicherte Navigationsroute (storedNavLine)");
+  {
+    const detail = detailOf({ mode: "bike", canSeePro: false, token: "A" });
+    const mem = memoryStore();
+    check("ohne gespeicherte Route: null (die Seite zeichnet route_geo)", (await storedNavLine(mem.store, "T9", detail)) === null);
+    const chain = buildTourChain({
+      start: detail.start ?? null,
+      end: detail.end ?? null,
+      stops: detail.stops.map((x) => ({ id: x.spotSlug, coord: x.lng != null && x.lat != null ? ([x.lng, x.lat] as LngLat) : null })),
+      via: detail.routeVia ?? [],
+      mode: detail.mode,
+    });
+    await mem.store.put("T9", { ...fakeStored(detail), routeHash: chain.routeHash });
+    const line = await storedNavLine(mem.store, "T9", detail);
+    check("mit gespeicherter Route zur veröffentlichten Kette: deren Linie", line?.length === 3 && line[1][0] === 13.05);
+    const moved = { ...detail, stops: detail.stops.map((x, i) => (i === 0 ? { ...x, lat: (x.lat ?? 0) + 0.001 } : x)) };
+    check("Kette geändert (Halt verschoben): null, nie eine fremde Linie", (await storedNavLine(mem.store, "T9", moved)) === null);
+    const broken: NavRouteStore = { get: async () => { throw new Error("db down"); }, getLine: async () => { throw new Error("db down"); }, put: async () => {} };
+    check("Speicher wirft: null statt Absturz der Tour-Seite", (await storedNavLine(broken, "T9", detail)) === null);
+    const old = mem.rows.get(`T9|${chain.routeHash}`)!;
+    mem.rows.set(`T9|${chain.routeHash}`, { ...old, source: { ...old.source, shape: undefined } });
+    check("Zeile von vor der Stich-Bereinigung wird nicht gezeichnet (route_geo bleibt)", (await storedNavLine(mem.store, "T9", detail)) === null);
+
+    // Paket: Rechnen scheitert, eine alte Zeile zur selben Kette ist da: lieber die als keine Route.
+    const failing = (async () => ({ ok: false as const, code: "timeout" as const, message: "x" })) as unknown as typeof runChain;
+    const nr = await getTourNavRoute({ detail, tourId: "T9", store: mem.store, compute: failing });
+    check("Routendienst aus, alte Zeile da: Paket bekommt die alte Route, nichts wird abgelegt", nr.ok && nr.fromCache && nr.stored.source.shape === undefined && mem.rows.get(`T9|${chain.routeHash}`)?.source.shape === undefined);
+    mem.rows.clear();
+    const nr2 = await getTourNavRoute({ detail, tourId: "T9", store: mem.store, compute: failing });
+    check("Routendienst aus, keine Zeile: unavailable wie bisher", !nr2.ok && nr2.reason === "routing");
+    const src = readFileSync(new URL("../src/lib/tours.ts", import.meta.url), "utf8");
+    check("getTourDetailFor zeichnet die gespeicherte Linie (storedNavLine), Länge bleibt aus dem Editor", /storedNavLine\(supabaseNavRouteStore\(supabase\)/.test(src) && /if \(line\) detail\.routeGeo = line;/.test(src) && !/distanceKm = /.test(src));
+    const pkgSrc = readFileSync(new URL("../src/lib/tour-package.ts", import.meta.url), "utf8") + readFileSync(new URL("../src/lib/app-builder.ts", import.meta.url), "utf8");
+    check("Pakete (kuratiert und eigene Runden) zeichnen die navigierte Linie", (pkgSrc.match(/if \(nav\.ok\) detail\.routeGeo = nav\.stored\.geometry;/g) ?? []).length === 2 && /\{ navLine: false \}/.test(pkgSrc));
+  }
+
   head("9. Fehler ohne Dienst");
   process.env.ROUTING_URL = "http://127.0.0.1:1"; // nichts hört zu
   const { result: down, out } = await captureConsole(() => runChain({ points: [[13.0433, 47.8019], [13.0475, 47.8035]], mode: "bike", purpose: "reroute" }));
@@ -587,7 +633,7 @@ function fakeStored(detail: TourDetail): StoredNavRoute {
   return {
     routeHash: "h1",
     profile: BROUTER_PROFILE[detail.mode],
-    source: { provider: "brouter", profile: BROUTER_PROFILE[detail.mode], engine: "BRouter-1.7.10", data: "OpenStreetMap (ODbL)", attribution: OSM_ATTRIBUTION, computedAt: "2026-10-23T10:00:00Z" },
+    source: { provider: "brouter", profile: BROUTER_PROFILE[detail.mode], engine: "BRouter-1.7.10", data: "OpenStreetMap (ODbL)", attribution: OSM_ATTRIBUTION, computedAt: "2026-10-23T10:00:00Z", shape: ROUTE_SHAPE },
     geometry: [[13.04, 47.8], [13.05, 47.81], [13.06, 47.8]],
     steps: [
       { index: 1, alongM: 1300, type: "turn", modifier: "right", bearingBefore: 40, bearingAfter: 130, distanceM: 1200, },
@@ -596,6 +642,116 @@ function fakeStored(detail: TourDetail): StoredNavRoute {
     viaAlong: { stopAlongM: detail.stops.map((_, i) => i * 400), viaAlongM: {} },
     lengthM: 2500,
   };
+}
+
+/** Eine Route, wie normalize sie liefert, aus einer Linie und Schritten (ohne Dienst). */
+function routeOf(geometry: LngLat[], steps: RouteStep[], waypointIdx: number[]): NormalizedRoute {
+  const alongM = routeCumulativeMeters(geometry);
+  return {
+    v: 1,
+    geometry,
+    alongM,
+    elevationM: geometry.map((_, i) => 400 + i),
+    distanceM: alongM[alongM.length - 1],
+    durationS: null,
+    ascentM: null,
+    steps,
+    waypointAlongM: waypointIdx.map((i) => alongM[i]),
+    lineHash: "x",
+    source: { provider: "brouter", profile: "trekking", engine: "BRouter-1.7.10", data: "OpenStreetMap (ODbL)", attribution: OSM_ATTRIBUTION, computedAt: "2026-12-05T10:00:00Z" },
+    warnings: [],
+  };
+}
+
+function partStubs(): void {
+  // Ostwärts entlang 47.8, an J (13.002) ein Stich nach Norden zum Halt S und zurück.
+  const A: LngLat = [13.0, 47.8], B: LngLat = [13.001, 47.8], J: LngLat = [13.002, 47.8];
+  const S: LngLat = [13.002, 47.8002]; // rund 22 m nördlich
+  const C: LngLat = [13.003, 47.8], D: LngLat = [13.004, 47.8];
+  const north = (m: number): number => m / 111_200;
+  const step = (index: number, type: RouteStep["type"], modifier?: RouteStep["modifier"]): RouteStep => ({ index, alongM: 0, type, modifier, bearingBefore: 0, bearingAfter: 0, distanceM: 0 });
+  const geo1 = [A, B, J, S, J, C, D];
+  const r1 = routeOf(geo1, [step(2, "turn", "left"), step(3, "turn", "uturn"), step(4, "turn", "right"), step(6, "arrive")], [0, 3, 6]);
+  r1.durationS = 100;
+  r1.warnings = [`Kehre bei Stopp 1 (nach ${Math.round(r1.alongM[3])} m): Er liegt neben dem Weg.`];
+  const stubs = findWaypointStubs(r1.geometry, r1.alongM, r1.waypointAlongM);
+  check("Stich am Halt gefunden (Kreuzung, Umkehr, zurück)", stubs.length === 1 && stubs[0].from === 2 && stubs[0].apex === 3 && stubs[0].to === 4 && Math.abs(stubs[0].armM - 22) < 2, JSON.stringify(stubs));
+  const t1 = trimWaypointStubs(r1, ["Start", "Stopp 1", "Ziel"]);
+  check("weggelassen: Linie ohne Hin und zurück, rund 44 m kürzer", t1.geometry.length === 5 && Math.abs(r1.distanceM - t1.distanceM - 44.5) < 3, `${t1.geometry.length} ${r1.distanceM - t1.distanceM}`);
+  check("keine Wende, keine Ansage an der Kreuzung, wenn es geradeaus weitergeht", t1.steps.every((x) => x.modifier !== "uturn") && t1.steps.length === 1 && t1.steps[0].type === "arrive", JSON.stringify(t1.steps));
+  check("Stellen, Abstände und Höhen passen zur neuen Linie (Halt an der Kreuzung)", t1.steps[0].index === 4 && t1.steps[0].alongM === t1.alongM[4] && t1.elevationM?.length === 5 && Math.abs(t1.waypointAlongM[1] - t1.alongM[2]) < 1 && t1.waypointAlongM[2] === t1.distanceM);
+  check("shape gesetzt, lineHash neu, Dauer anteilig", t1.source.shape === ROUTE_SHAPE && t1.lineHash !== r1.lineHash && t1.durationS === Math.round((100 * t1.distanceM) / r1.distanceM));
+  check("Hinweis für den Admin statt der alten Kehre", t1.warnings.length === 1 && /^Stopp 1 liegt 22 m neben dem Weg/.test(t1.warnings[0]), JSON.stringify(t1.warnings));
+
+  // An der Kreuzung biegt der Weg selbst ab (nach Süden): EINE Ansage aus dem Kurs davor und danach.
+  const geo2: LngLat[] = [A, B, J, S, J, [13.002, 47.799], [13.002, 47.798]];
+  const r2 = routeOf(geo2, [step(2, "turn", "left"), step(3, "turn", "uturn"), step(4, "turn", "straight"), step(6, "arrive")], [0, 3, 6]);
+  const t2 = trimWaypointStubs(r2);
+  const turn = t2.steps.find((x) => x.type === "turn");
+  check("Kreuzung mit Abbiegen: genau eine Ansage, auf der richtigen Seite (rechts)", t2.steps.length === 2 && turn?.modifier === "right" && turn.index === 2, JSON.stringify(t2.steps));
+
+  // Länger als die Grenze: bleibt (ein Halt am Ende einer Sackgasse wird wirklich angefahren).
+  const far: LngLat = [13.002, 47.8 + north(STUB_MAX_M + 20)];
+  const r3 = routeOf([A, B, J, far, J, C, D], [], [0, 3, 6]);
+  check(`Stich über ${STUB_MAX_M} m bleibt`, findWaypointStubs(r3.geometry, r3.alongM, r3.waypointAlongM).length === 0 && trimWaypointStubs(r3).geometry.length === 7);
+  const mid: LngLat = [13.002, 47.8 + north(30)];
+  const r3w = routeOf([A, B, J, mid, J, C, D], [], [0, 3, 6]);
+  check(`zu Fuss gilt ${STUB_MAX_WALK_M} m: ein 30-m-Seitenpfad bleibt, am Rad nicht`, trimWaypointStubs(r3w, undefined, STUB_MAX_WALK_M).geometry.length === 7 && trimWaypointStubs(r3w, undefined, STUB_MAX_M).geometry.length === 5);
+
+  // Hin und zurück ab dem Start oder bis zum Ziel ist kein Stich.
+  const r4 = routeOf([J, S, J, C, D], [], [0, 1, 4]);
+  check("Stich, der am Start beginnt, bleibt", findWaypointStubs(r4.geometry, r4.alongM, r4.waypointAlongM).length === 0);
+  const r5 = routeOf([A, B, J, S, J], [], [0, 3, 4]);
+  check("Stich, der erst am Ziel endet, bleibt", findWaypointStubs(r5.geometry, r5.alongM, r5.waypointAlongM).length === 0);
+
+  // Eine echte Kehre (Rückweg 6 m daneben, zweite Straße) ist kein Stich.
+  const r6 = routeOf([A, B, J, S, [13.00208, 47.8], C, D], [], [0, 3, 6]);
+  check("Kehre auf einem anderen Weg zurück bleibt", findWaypointStubs(r6.geometry, r6.alongM, r6.waypointAlongM).length === 0);
+
+  // Ohne Stich: Linie unverändert, nur shape.
+  const r7 = routeOf([A, B, J, C, D], [step(4, "arrive")], [0, 2, 4]);
+  const t7 = trimWaypointStubs(r7);
+  check("ohne Stich: unverändert, nur shape", t7.geometry === r7.geometry && t7.steps === r7.steps && t7.source.shape === ROUTE_SHAPE);
+
+  // Nur Halte/Wegpunkte zählen: Ein Stich weit weg von jedem Eingabepunkt bleibt.
+  const r8 = routeOf([A, B, J, S, J, C, D], [], [0, 6]);
+  check("Stich ohne Halt oder Wegpunkt in der Nähe bleibt", findWaypointStubs(r8.geometry, r8.alongM, r8.waypointAlongM).length === 0);
+
+  // Review-Fall A: Halt 35 m neben dem Weg (Rad), der Rückweg der Runde läuft 32 m an ihm vorbei.
+  // Die Stellen der Halte müssen bleiben, wo sie waren, nicht auf den Rückweg springen.
+  const H1: LngLat = [13.002, 47.8 + north(35)];
+  const back = 47.8 + north(67);
+  const geoA: LngLat[] = [A, B, J, H1, J, C, D, [13.004, back], [13.002, back], [13.0, back]];
+  const rA = routeOf(geoA, [], [0, 3, 5, 9]);
+  const tA = trimWaypointStubs(rA);
+  check("Fall A: Halte bleiben an ihrer Stelle (Kreuzung, dann C), nicht auf dem Rückweg", tA.geometry.length === 8 && Math.abs(tA.waypointAlongM[1] - tA.alongM[2]) < 1 && Math.abs(tA.waypointAlongM[2] - tA.alongM[3]) < 2 && tA.waypointAlongM[3] === tA.distanceM, JSON.stringify(tA.waypointAlongM.map(Math.round)));
+
+  // Review-Fall C: ein kurzer Stich wird gekürzt, ein langer bleibt: dessen Kehren-Hinweis bleibt.
+  const L: LngLat = [13.003, 47.8 + north(60)];
+  const rC = routeOf([A, B, J, S, J, C, L, C, D], [], [0, 3, 6, 8]);
+  rC.warnings = [`Kehre bei Stopp 1 (nach ${Math.round(rC.alongM[3])} m): Er liegt neben dem Weg.`, `Kehre bei Stopp 2 (nach ${Math.round(rC.alongM[6])} m): Er liegt neben dem Weg.`];
+  const tC = trimWaypointStubs(rC, ["Start", "Stopp 1", "Stopp 2", "Ziel"]);
+  check("Fall C: Hinweis des bleibenden langen Stichs bleibt", tC.warnings.some((w) => w.startsWith("Kehre bei Stopp 2")) && !tC.warnings.some((w) => w.startsWith("Kehre bei Stopp 1")) && tC.warnings.some((w) => w.startsWith("Stopp 1 liegt")), JSON.stringify(tC.warnings));
+
+  // Review-Fall D: Rückweg 3 m neben dem Hinweg; der Stich am Wendepunkt. Nach dem Kürzen kehrte
+  // die Linie an der Kreuzung um, ohne Ansage: Dann bleibt der Stich samt seinen Schritten.
+  const W: LngLat = [13.003, 47.8];
+  const geoD: LngLat[] = [A, B, W, [13.003, 47.8 + north(15)], W, [13.003, 47.8 + north(3)], [13.001, 47.8 + north(3)], [13.0, 47.8 + north(3)]];
+  const rD = routeOf(geoD, [step(2, "turn", "left"), step(3, "turn", "uturn"), step(4, "turn", "right"), step(7, "arrive")], [0, 3, 7]);
+  const tD = trimWaypointStubs(rD);
+  check("Fall D: bliebe an der Kreuzung eine Wende, wird nichts gekürzt", tD.geometry.length === geoD.length && tD.steps.length === 4 && tD.source.shape === ROUTE_SHAPE, `${tD.geometry.length} ${JSON.stringify(tD.steps.map((x) => x.modifier))}`);
+
+  // Review-Fall B: zwei Halte an zwei Ästen derselben Seitenstraße. Kürzen hieße: gemeinsamer Ast
+  // mit Wende ohne Ansage. Also bleibt dort alles, wie es war.
+  const K: LngLat = [13.002, 47.8 + north(20)];
+  const geoB: LngLat[] = [A, B, J, K, [13.0021, 47.8 + north(30)], K, [13.0019, 47.8 + north(30)], K, J, C, D];
+  const rB = routeOf(geoB, [step(2, "turn", "left"), step(4, "turn", "uturn"), step(6, "turn", "uturn"), step(10, "arrive")], [0, 4, 6, 10]);
+  const tB = trimWaypointStubs(rB);
+  check("Fall B: Geschwister-Stiche: nur der erste Ast gekürzt, der zweite behält seine Wende-Ansage", tB.geometry.length === 9 && tB.steps.some((x) => x.modifier === "uturn" && x.index === 4) && tB.steps.find((x) => x.index === 3)?.modifier === "slight left", `${tB.geometry.length} ${JSON.stringify(tB.steps.map((x) => `${x.index}${x.modifier ?? ""}`))}`);
+
+  // Eingebaut in runRoute: nur Spot-Spuren bleiben roh, zu Fuss die kürzere Grenze.
+  const run = readFileSync(new URL("../src/lib/routing/run.ts", import.meta.url), "utf8");
+  check("runRoute bereinigt alles außer Spot-Spuren, zu Fuss mit STUB_MAX_WALK_M", /input\.purpose === "spot"\s*\? raw\s*: trimWaypointStubs\(raw, input\.labels, input\.mode === "walk" \? STUB_MAX_WALK_M : STUB_MAX_M\)/.test(run));
 }
 
 // Ein Client, der nur die Aufrufe kennt, die supabaseNavRouteStore macht, und sie aufzeichnet.
@@ -636,6 +792,10 @@ async function partFakeSupabase(stored: StoredNavRoute): Promise<void> {
   check("Store: ältere Fassungen derselben Runde werden entfernt (neq route_hash)", calls.some((c) => c.startsWith("delete tour_nav_routes") && c.includes("eq:tour_id=T1") && c.includes("neq:route_hash=h1")));
   const back = await store.get("T1", "h1");
   check("Store: lesen liefert die abgelegte Zeile in unserer Form", back?.routeHash === "h1" && back.steps.length === 2 && back.lengthM === 2500);
+  const keep = row;
+  row = { ...(row as unknown as object), source: { ...stored.source, shape: undefined } };
+  check("Store: eine Zeile von vor der Stich-Bereinigung (ohne shape) wird neu gerechnet", (await store.get("T1", "h1")) === null);
+  row = keep;
   row = { ...(row as unknown as object), source: { ...stored.source, provider: "local" } };
   check("Store: eine Zeile des Testadapters gilt nie", (await store.get("T1", "h1")) === null);
   missing = true;

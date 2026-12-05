@@ -129,7 +129,13 @@ Abschnittsmerkmale (`messages`), `cost`, `times`, Anbieter-Kennungen, und nichts
 Mapbox Directions oder Optimization.
 
 **Ort (Migration `0076_tour_nav_routes.sql`, gebaut):**
-- `tours.route_geo` bleibt die Linie (Karte, Vorschau), jetzt aus BRouter (`snapTourRoute`).
+- `tours.route_geo` bleibt die Linie der Editor-Vorschau, jetzt aus BRouter (`snapTourRoute`).
+  **Gezeichnet (Tour-Seite, App, Paket) wird seit 05.12.2026 die Linie aus `tour_nav_routes`**,
+  sobald es zur veröffentlichten Kette eine vom aktuellen `ROUTE_SHAPE` gibt (`storedNavLine` in
+  `getTourDetailFor`, nur `geometry`), sonst `route_geo`. Das Paket nimmt immer die Linie, die
+  es ausliefert (auch bei eigenen Runden). Grund: Beide sind Momentaufnahmen zu verschiedenen Zeiten (andere Wegdaten,
+  anderer Stand der Nachbearbeitung). Auf der Radrunde lag `route_geo` (Mapbox-Zeit) bis
+  168 m neben der Route, die die Ansagen fahren. Die Länge bleibt `tours.distance_km`.
 - Neue Tabelle `tour_nav_routes` (ersetzt die Fassung aus docs/41 6.3): `id`, `tour_id`
   (Fremdschlüssel, `on delete cascade`), `lang`, `route_hash` (= `tourRouteHash` der Kette,
   wie `tours.route_hash`), `profile`, `source` (jsonb: Anbieter, Profil, Engine, Datenquelle,
@@ -141,8 +147,8 @@ Mapbox Directions oder Optimization.
   ausgeliefert wird nur über das Paket, mit der Sicht des Betrachters.
 - Geschrieben wird **beim ersten Paket-Abruf** (und wieder, wenn sich `route_hash` ändert; die
   alte Zeile wird dann entfernt), nicht beim Speichern der Runde. Die Kette ist dieselbe wie
-  in der Editor-Vorschau (`buildTourChain`, ab Tour-Start), die Linie also dieselbe wie
-  `tours.route_geo`. Die wöchentlich frischen Wegdaten ändern gespeicherte Routen NICHT still.
+  in der Editor-Vorschau (`buildTourChain`, ab Tour-Start), die Linie aber nur dann dieselbe
+  wie `tours.route_geo`, wenn beide mit denselben Wegdaten gerechnet wurden (darum oben). Die wöchentlich frischen Wegdaten ändern gespeicherte Routen NICHT still.
   Zeilen des Testadapters werden nie geschrieben und nie gelesen. Vor Migration 0076 rechnet
   der Server bei jedem Abruf neu (Meldung `server_error`, Gruppe `nav-routes-missing`).
 - OSM-Daten liegen damit in eigener Tabelle, getrennt von Texten (Kraxelbande docs/13 12.5).
@@ -206,10 +212,30 @@ Sprachen; in der App dieselben Schlüssel über das Strings-Skript. Bis dahin ha
 `scripts/routing-drive.ts` deutsche Platzhalter.
 
 **Kehren an Stopps und Wegpunkten:** Liegt ein Punkt neben dem Weg, den das Profil nimmt,
-macht die Linie einen Stich hin und zurück (meist 2 bis 33 m, einmal 89 m). Mapbox tat an
+macht die Linie einen Stich hin und zurück (meist 2 bis 33 m, einmal 91 m). Mapbox tat an
 denselben Stellen dasselbe (gespeicherte Linien: Wenden bei 1704, 2835, 3132, 3663 m auf
-der Radrunde). `finishRoute` meldet jede solche Kehre als Warnung für den Admin ("Kehre an
-Punkt 4: Punkt liegt neben dem Weg"); der Admin schiebt den Punkt auf den Weg.
+der Radrunde). Der Gast hörte dort „Links abbiegen“, gleich danach „Bitte wenden“ und an der
+Kreuzung „Rechts“ (Simons Radrunde, Giselakai, gemeldet 04.12.2026).
+
+**Seit 05.12.2026 nimmt `trimWaypointStubs` (routing/normalize.ts) diese Stiche heraus**, in
+`runRoute` für alles außer Spot-Spuren (Editor, Paket, Umrouten, eigene Runden). Ein Stich ist
+ein Umkehrpunkt, um den die Linie Punkt für Punkt (höchstens `STUB_SAME_M` = 1 m daneben) auf
+sich selbst zurückläuft, an einem Halt oder Wegpunkt, nicht am Start oder Ziel. Weggelassen
+wird er bis `STUB_MAX_M` = 40 m am Rad und `STUB_MAX_WALK_M` = 20 m zu Fuss (gemessen: Rad 2
+bis 33 m, Fuss 2 bis 19 m; ein längerer Seitenpfad zu Fuss wird meist wirklich gegangen). An
+der Kreuzung steht dann EINE Ansage aus dem Kurs davor und danach (keine, wenn es geradeaus
+weitergeht). Ein Stich bleibt samt Ansagen, wenn die Linie danach an der Kreuzung selbst
+umkehren würde (Rückweg ein paar Meter daneben); von zwei Stichen an Ästen derselben
+Seitenstraße wird nur der erste gekürzt. Die Stellen der Halte (`waypointAlongM`) werden
+mitgenommen, nicht neu projiziert: Ein Halt im Stich kommt an dessen Kreuzung. Längere Stiche
+bleiben mit ihrem Hinweis „Kehre bei …“, der Admin schiebt den Punkt auf den Weg; für
+weggelassene kommt „<Punkt> liegt N m neben dem Weg: Der Abstecher hin und zurück ist
+weggelassen.“ Gespeicherte Routen tragen `source.shape` (`ROUTE_SHAPE` = 2); ältere Zeilen in
+`tour_nav_routes` rechnet der Server beim nächsten Paket-Abruf neu. Scheitert das (BRouter
+aus), bekommt die App die alte Zeile statt „unavailable“. Prüfung: `npm run routing:check --
+--no-brouter`, Abschnitte 8b und 8c. Nachgerechnet an den echten Routen: Radrunde 7 Stiche
+weg, 7846 auf 7656 m, „Bitte wenden“ 7 auf 0, am Giselakai jetzt „Rechts“; Hausrunde 4 weg,
+der 91-m-Stich bleibt.
 
 **Fahrt durch den echten `stepNav`** (`npm run routing:drive -- --mapbox`, Kette ab
 Tour-Start, Simulator `rideFixes` aus `scripts/lib/nav-cases.ts`, 1 Fix/s, Rad 5 m/s,

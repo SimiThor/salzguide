@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logOps } from "./ops";
 import { alongForChain, buildTourChain } from "./routing/chain";
-import { lineHashOf } from "./routing/normalize";
+import { lineHashOf, ROUTE_SHAPE } from "./routing/normalize";
 import { runChain, type RouteOutcome } from "./routing/run";
 import type { LngLat, RouteSource, RouteStep } from "./routing/types";
 import type { TourDetail } from "./tour-types";
@@ -36,7 +36,10 @@ export type StoredNavRoute = {
 };
 
 export interface NavRouteStore {
-  get(tourId: string, routeHash: string): Promise<StoredNavRoute | null>;
+  /** `stale`: auch eine Zeile von einem älteren Stand der Nachbearbeitung (nur als Rückfall). */
+  get(tourId: string, routeHash: string, opts?: { stale?: boolean }): Promise<StoredNavRoute | null>;
+  /** Nur die Linie (für die Anzeige), nur vom aktuellen Stand. */
+  getLine(tourId: string, routeHash: string): Promise<LngLat[] | null>;
   /** Legt die Route ab und räumt ältere Fassungen derselben Runde weg. */
   put(tourId: string, route: StoredNavRoute): Promise<void>;
 }
@@ -70,7 +73,24 @@ export function supabaseNavRouteStore(sb: SupabaseClient): NavRouteStore {
     return false;
   };
   return {
-    async get(tourId, routeHash) {
+    async getLine(tourId, routeHash) {
+      const { data, error } = await sb
+        .from(TABLE)
+        .select("geometry, source")
+        .eq("tour_id", tourId)
+        .eq("lang", NAV_ROUTE_LANG)
+        .eq("route_hash", routeHash)
+        .maybeSingle();
+      if (error) {
+        if (await missing(error)) return null;
+        throw error;
+      }
+      const r = data as Record<string, unknown> | null;
+      const source = r?.source as RouteSource | null | undefined;
+      if (!r || !source || source.provider === "local" || (source.shape ?? 1) < ROUTE_SHAPE || !isLngLatList(r.geometry)) return null;
+      return r.geometry;
+    },
+    async get(tourId, routeHash, opts) {
       const { data, error } = await sb
         .from(TABLE)
         .select("route_hash, profile, source, geometry, steps, via_along, length_m")
@@ -91,6 +111,8 @@ export function supabaseNavRouteStore(sb: SupabaseClient): NavRouteStore {
       if (
         !source ||
         source.provider === "local" ||
+        // Älterer Stand der Nachbearbeitung (etwa noch mit Stichen zu Halten): neu rechnen.
+        (!opts?.stale && (source.shape ?? 1) < ROUTE_SHAPE) ||
         !isLngLatList(r.geometry) ||
         !Array.isArray(r.steps) ||
         !via ||
@@ -131,6 +153,42 @@ export function supabaseNavRouteStore(sb: SupabaseClient): NavRouteStore {
   };
 }
 
+/** Die Kette der Runde, wie Gäste sie sehen (veröffentlichte Stopps, Wegpunkte, Start, Ziel). */
+function chainOf(detail: Pick<TourDetail, "start" | "end" | "stops" | "routeVia" | "mode">) {
+  return buildTourChain({
+    start: detail.start ?? null,
+    end: detail.end ?? null,
+    stops: detail.stops.map((s) => ({
+      id: s.spotSlug,
+      coord: s.lng != null && s.lat != null ? ([s.lng, s.lat] as LngLat) : null,
+    })),
+    via: detail.routeVia ?? [],
+    mode: detail.mode,
+  });
+}
+
+/**
+ * Die Linie, die die Navigation fährt, für die ANZEIGE (Tour-Seite, App, Paket): Sonst zeichnet
+ * die Karte tours.route_geo, eine Momentaufnahme aus dem Editor, die von der gespeicherten
+ * Navigationsroute abweichen kann (andere Wegdaten, älterer Stand der Nachbearbeitung). Dann
+ * zeigt die Karte einen Weg und die Ansage einen anderen (Simons Radrunde, Giselakai 12/2026:
+ * Linie bis 168 m daneben). Nur lesen, nie rechnen: Fehlt die Zeile noch (vor dem ersten
+ * Paket-Abruf, nach einer Änderung der Runde), bleibt es bei route_geo. Fehler zählen nie.
+ */
+export async function storedNavLine(
+  store: NavRouteStore,
+  tourId: string,
+  detail: Pick<TourDetail, "start" | "end" | "stops" | "routeVia" | "mode">,
+): Promise<LngLat[] | null> {
+  try {
+    const chain = chainOf(detail);
+    if (chain.points.length < 2) return null;
+    return await store.getLine(tourId, chain.routeHash);
+  } catch {
+    return null;
+  }
+}
+
 export type NavRouteResult =
   | { ok: true; stored: StoredNavRoute; fromCache: boolean; lineHash: string }
   | { ok: false; reason: "no-chain" }
@@ -152,23 +210,21 @@ export async function getTourNavRoute(args: {
 }): Promise<NavRouteResult> {
   const { detail, tourId, store } = args;
   const compute = args.compute ?? runChain;
-  const chain = buildTourChain({
-    start: detail.start ?? null,
-    end: detail.end ?? null,
-    stops: detail.stops.map((s) => ({
-      id: s.spotSlug,
-      coord: s.lng != null && s.lat != null ? ([s.lng, s.lat] as LngLat) : null,
-    })),
-    via: detail.routeVia ?? [],
-    mode: detail.mode,
-  });
+  const chain = chainOf(detail);
   if (chain.points.length < 2) return { ok: false, reason: "no-chain" };
 
   const cached = await store.get(tourId, chain.routeHash);
   if (cached) return { ok: true, stored: cached, fromCache: true, lineHash: lineHashOf(cached.geometry) };
 
   const r = await compute({ points: chain.points, mode: detail.mode, purpose: "package" });
-  if (!r.ok) return { ok: false, reason: "routing", code: r.code };
+  if (!r.ok) {
+    // Rückfall: Gibt es zur selben Kette noch eine Zeile von einem älteren Stand der
+    // Nachbearbeitung (etwa direkt nach einem Deploy, der ROUTE_SHAPE erhöht), ist sie besser
+    // als keine Route. Sie wird nicht neu abgelegt; der nächste Abruf versucht es wieder.
+    const stale = await store.get(tourId, chain.routeHash, { stale: true }).catch(() => null);
+    if (stale) return { ok: true, stored: stale, fromCache: true, lineHash: lineHashOf(stale.geometry) };
+    return { ok: false, reason: "routing", code: r.code };
+  }
 
   const { route } = r;
   const stored: StoredNavRoute = {

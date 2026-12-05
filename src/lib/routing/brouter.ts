@@ -2,7 +2,7 @@ import "server-only";
 
 import { haversineMeters, routeCumulativeMeters } from "../geo";
 import type { TourMode } from "../tour-mode";
-import { finishRoute, MAX_GEOMETRY_POINTS, type RawManeuver } from "./normalize";
+import { finishRoute, MAX_GEOMETRY_POINTS, modifierFromAngle, type RawManeuver } from "./normalize";
 import {
   MAX_HOP_M,
   MAX_ROUTE_POINTS,
@@ -69,15 +69,6 @@ const KEEP_STRAIGHT_DEG = 10;
  */
 const MERGE_M = 15;
 
-function modifierFromAngle(angle: number): ManeuverModifier {
-  const a = Math.abs(angle);
-  const side = angle < 0 ? "left" : "right";
-  if (a < 20) return "straight";
-  if (a < 60) return `slight ${side}`;
-  if (a < 135) return side;
-  if (a < 170) return `sharp ${side}`;
-  return "uturn";
-}
 
 /**
  * Ein BRouter-Hinweis `[index, befehl, ausfahrt, abstand, winkel]` -> unser Manöver.
