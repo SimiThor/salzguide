@@ -190,6 +190,13 @@ Dazu, in dieser Reihenfolge:
    summiert; bleibt unter 35 Grad übrig, ist es geradeaus. Zwei Abbiegungen in dieselbe
    Richtung werden nie zu "Wenden" (höchstens `sharp`). Kehren und Kreisverkehre bleiben
    einzeln.
+1b. **Abbiegung auf die Ecke** (`snapTurnToCorner`, seit 05.12.2026): BRouter setzt den Hinweis
+   auf den Knoten der Kreuzung. Knickt die Linie dort ab 15 Grad zur ANDEREN Seite (Treppe,
+   versetzter Platz), kommt ein `turn` auf die nächste Ecke innerhalb 15 m, die ab 30 Grad in
+   seine Richtung knickt; gibt es keine, bleibt er. Gabeln („halten“) nie, sie meinen den Ast.
+   Anlass: Hausrunde 5051 m, „links“ 11 m vor der Ecke, an der es links geht, am Knoten selbst
+   ging die Linie nach rechts. Auf beiden Runden verschiebt die Regel genau zwei Hinweise (dieser
+   und ein „leicht rechts“ um 4 m), sonst nichts. `ROUTE_SHAPE` = 3. Prüfung: routing:check 8d.
 2. **Kurse:** `bearingBefore` = Kurs der Linie auf den letzten 12 m vor dem Manöver,
    `bearingAfter` = `bearingBefore + Winkel des Dienstes`. So ergibt `turnAngle()` genau den
    Winkel, den BRouter mit Blick auf die Kreuzung misst.
@@ -230,7 +237,7 @@ Seitenstraße wird nur der erste gekürzt. Die Stellen der Halte (`waypointAlong
 mitgenommen, nicht neu projiziert: Ein Halt im Stich kommt an dessen Kreuzung. Längere Stiche
 bleiben mit ihrem Hinweis „Kehre bei …“, der Admin schiebt den Punkt auf den Weg; für
 weggelassene kommt „<Punkt> liegt N m neben dem Weg: Der Abstecher hin und zurück ist
-weggelassen.“ Gespeicherte Routen tragen `source.shape` (`ROUTE_SHAPE` = 2); ältere Zeilen in
+weggelassen.“ Gespeicherte Routen tragen `source.shape` (`ROUTE_SHAPE`, heute 3); ältere Zeilen in
 `tour_nav_routes` rechnet der Server beim nächsten Paket-Abruf neu. Scheitert das (BRouter
 aus), bekommt die App die alte Zeile statt „unavailable“. Prüfung: `npm run routing:check --
 --no-brouter`, Abschnitte 8b und 8c. Nachgerechnet an den echten Routen: Radrunde 7 Stiche

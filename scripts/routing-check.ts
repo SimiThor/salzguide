@@ -38,8 +38,8 @@ import { FALLBACK_SPEED_MPS } from "../src/lib/nav-format.ts";
 import { tourRouteHash, type ViaLeg } from "../src/lib/tour-route.ts";
 import { assemblePackage, contentHashOf, packageBbox, stableStringify } from "../src/lib/tour-package.ts";
 import { getTourNavRoute, storedNavLine, supabaseNavRouteStore, type NavRouteStore, type StoredNavRoute } from "../src/lib/tour-nav-route.ts";
-import { findWaypointStubs, ROUTE_SHAPE, STUB_MAX_M, STUB_MAX_WALK_M, trimWaypointStubs } from "../src/lib/routing/normalize.ts";
-import type { NormalizedRoute, RouteStep } from "../src/lib/routing/types.ts";
+import { findWaypointStubs, finishRoute, ROUTE_SHAPE, snapTurnToCorner, STUB_MAX_M, STUB_MAX_WALK_M, trimWaypointStubs } from "../src/lib/routing/normalize.ts";
+import type { NormalizedRoute, RouteSource, RouteStep } from "../src/lib/routing/types.ts";
 import { planReroute, rerouteTour } from "../src/lib/tour-reroute.ts";
 import { myTourIdOf } from "../src/lib/tour-chain.ts";
 import { OPS_EVENTS } from "../src/lib/ops-events.ts";
@@ -573,6 +573,9 @@ async function partOffline(): Promise<void> {
   head("8b. Stiche zu Halten und Wegpunkten (trimWaypointStubs)");
   partStubs();
 
+  head("8d. Abbiegung auf die Ecke, die in diese Richtung knickt (snapTurnToCorner)");
+  partCornerSnap();
+
   head("8c. Angezeigte Linie = gespeicherte Navigationsroute (storedNavLine)");
   {
     const detail = detailOf({ mode: "bike", canSeePro: false, token: "A" });
@@ -661,6 +664,35 @@ function routeOf(geometry: LngLat[], steps: RouteStep[], waypointIdx: number[]):
     source: { provider: "brouter", profile: "trekking", engine: "BRouter-1.7.10", data: "OpenStreetMap (ODbL)", attribution: OSM_ATTRIBUTION, computedAt: "2026-12-05T10:00:00Z" },
     warnings: [],
   };
+}
+
+function partCornerSnap(): void {
+  // Wie Hausrunde 5051 m: ostwärts, am Knoten J kurz nach rechts (Süd-Südost, 9 m), dann an E
+  // links (Ost-Nordost). BRouter setzt „links“ auf J.
+  const m = (dx: number, dy: number, from: LngLat): LngLat => [from[0] + dx / (111_200 * Math.cos((47.8 * Math.PI) / 180)), from[1] + dy / 111_200];
+  const P0: LngLat = [13.0, 47.8];
+  const P1 = m(30, 0, P0);
+  const J = m(30, 0, P1);
+  const E = m(3.5, -8.3, J); // 9 m Richtung 157 Grad
+  const F = m(19.5, 8, E); // 21 m Richtung 68 Grad
+  const G = m(30, 0, F);
+  const geo = [P0, P1, J, E, F, G];
+  const along = routeCumulativeMeters(geo);
+  check("Hinweis „links“ auf einem Rechtsknick: auf die Linksecke 9 m weiter", snapTurnToCorner(geo, along, 2, "left") === 3);
+  check("Hinweis „rechts“ auf demselben Knick bleibt", snapTurnToCorner(geo, along, 2, "right") === 2);
+  check("Ecke schon belegt: bleibt", snapTurnToCorner(geo, along, 2, "left", new Set([3])) === 2);
+  const farE = m(10, -24, J); // 26 m Richtung 157: Linksecke liegt über SNAP_TURN_M weg
+  const geoFar = [P0, P1, J, farE, m(19.5, 8, farE), m(30, 0, m(19.5, 8, farE))];
+  check("keine passende Ecke innerhalb 15 m: bleibt, wo BRouter ihn setzt", snapTurnToCorner(geoFar, routeCumulativeMeters(geoFar), 2, "left") === 2);
+  check("geradeaus und Wende werden nie verschoben", snapTurnToCorner(geo, along, 2, "straight") === 2 && snapTurnToCorner(geo, along, 2, "uturn") === 2);
+
+  // Eingebaut in finishRoute, nur für turn: eine Gabel („halten“) bleibt am Knoten.
+  const src: RouteSource = { provider: "brouter", profile: "hiking-mountain", engine: "BRouter-1.7.10", data: "OpenStreetMap (ODbL)", attribution: OSM_ATTRIBUTION, computedAt: "2026-12-05T10:00:00Z" };
+  const turn = finishRoute({ rawGeometry: geo, maneuvers: [{ index: 2, type: "turn", modifier: "left", angleDeg: -60 }], points: [P0, G], durationS: null, ascentM: null, source: src });
+  check("finishRoute: Abbiegung liegt auf der Ecke, Schritte geordnet, Abstände stimmen", turn.steps[0].index === 3 && turn.steps[0].alongM === turn.alongM[3] && turn.steps[0].distanceM === turn.distanceM - turn.alongM[3] && turn.steps[1].type === "arrive", JSON.stringify(turn.steps.map((x) => [x.index, x.type])));
+  const fork = finishRoute({ rawGeometry: geo, maneuvers: [{ index: 2, type: "fork", modifier: "slight left", angleDeg: -20 }], points: [P0, G], durationS: null, ascentM: null, source: src });
+  check("finishRoute: Gabel bleibt am Knoten", fork.steps[0].index === 2);
+  check("ROUTE_SHAPE erhöht (gespeicherte Routen werden neu gerechnet)", ROUTE_SHAPE === 3);
 }
 
 function partStubs(): void {
