@@ -58,6 +58,11 @@ export type RouteSource = {
   attribution: string;
   /** ISO-Zeitpunkt der Berechnung. */
   computedAt: string;
+  /**
+   * Stand der Nachbearbeitung (ROUTE_SHAPE in normalize.ts). Fehlt bei Routen vor dem
+   * 05.12.2026; gespeicherte Routen mit älterem Stand werden neu gerechnet (tour-nav-route.ts).
+   */
+  shape?: number;
 };
 
 /** Eine berechnete Route, normalisiert. Das ist die Form, die gespeichert und ausgeliefert wird. */
