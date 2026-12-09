@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "il tuo local IA",
+    "figureMap": "guarda la mappa",
+    "figureNotes": "annota i consigli",
     "greeting": "Ciao! Sono Toni, l'IA di SalzGuide e il tuo local di Salisburgo. Di cosa hai voglia? 🏔️",
     "placeholder": "Chiedi a Toni …",
     "send": "Invia",

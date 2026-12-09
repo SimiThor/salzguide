@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "tu local con IA",
+    "figureMap": "mira el mapa",
+    "figureNotes": "apunta consejos",
     "greeting": "¡Hola! Soy Toni, la IA de SalzGuide y tu local en Salzburgo. ¿Qué te apetece ahora? 🏔️",
     "placeholder": "Pregúntale a Toni …",
     "send": "Enviar",

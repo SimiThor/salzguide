@@ -266,6 +266,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "dein KI-Local",
+    "figureMap": "schaut in die Karte",
+    "figureNotes": "schreibt dir Tipps auf",
     "greeting": "Servus! Ich bin Toni, die KI von SalzGuide und dein Local für Salzburg. Worauf hast du grad Bock? 🏔️",
     "placeholder": "Frag Toni …",
     "send": "Senden",

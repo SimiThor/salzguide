@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "o teu local com IA",
+    "figureMap": "olha o mapa",
+    "figureNotes": "anota dicas",
     "greeting": "Olá! Sou o Toni, a IA do SalzGuide e o teu local em Salzburg. Do que te apetece agora? 🏔️",
     "placeholder": "Pergunta ao Toni …",
     "send": "Enviar",

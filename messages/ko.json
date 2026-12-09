@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "당신의 AI 로컬",
+    "figureMap": "지도 보는 중",
+    "figureNotes": "팁 적는 중",
     "greeting": "안녕! 나는 SalzGuide의 AI이자 잘츠부르크 로컬 Toni예요. 오늘 뭐가 땡겨요? 🏔️",
     "placeholder": "Toni에게 물어보기 …",
     "send": "보내기",
