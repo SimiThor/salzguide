@@ -370,6 +370,8 @@ export default async function DatenschutzPage({
                              wenn die Tour nicht als Paket auf dem Gerät liegt, und zurück auf die Route
                              (Approach, TurnNavSession; docs/42)
             Karte         -> Mapbox Maps SDK; Telemetrie-Schalter SG_MAPBOX_TELEMETRY im App-Repo
+            Toni-Zeile    -> ToniIntent + ToniIntentReader im App-Repo (Apple FoundationModels, nur am
+                             Gerät, kein Netz; doku/TONI_FIGUR.md)
           Bewusst ein eigener Punkt und nicht in a) oder l) eingearbeitet: Die Web-Navigation in
           l) wird getrennt gepflegt (docs/42), und die App kommt hier an EINER Stelle zusammen.
           Wer an der App etwas davon ändert, ändert diesen Punkt mit und zieht LEGAL.updated in
@@ -441,6 +443,12 @@ export default async function DatenschutzPage({
           <strong>Auf deinem iPhone:</strong> Neben der Sitzung speichert die App Einstellungen
           und zwischengespeicherte Inhalte wie Bilder, damit sie schneller lädt. Das bleibt auf
           deinem Gerät.
+        </li>
+        <li>
+          <strong>Toni in der App:</strong> Damit unter Toni passend steht, was er gerade sucht,
+          ordnet die App deine Frage ein, auf iPhones mit Apple Intelligence mit Apples Sprachmodell
+          auf dem Gerät. Das passiert nur auf deinem iPhone, dafür wird nichts an uns oder an Apple
+          gesendet.
         </li>
         <li>
           <strong>Kein Tracking:</strong> Die App enthält keine Werbung und kein Tracking, liest
