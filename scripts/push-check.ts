@@ -333,6 +333,7 @@ const mkctx = (o: Partial<PlanContext> & { spotList?: SpotInfo[] } = {}): PlanCo
     candidates: [cand("fog", "s1", 5, { abStunde: 10 })],
     weatherToday: "sunny",
     proUsers: new Set(),
+    lockedTeasers: false,
     ...rest,
   };
 };
@@ -485,7 +486,15 @@ gleich([maybeDelivered("stuck_sending"), maybeDelivered("unclear:timeout"), mayb
 // Geheimtipps für Gratis-Nutzer: höchstens einer in 7 Tagen, nie an Reisetagen, nie als erste (Antons Entscheidung 05.12.2026)
 {
   const sp = [spot("fa"), spot("pa", { isPro: true })];
-  const ctx = mkctx({ spotList: sp, candidates: [cand("fog", "fa", 5), cand("fog", "pa", 9)] });
+  // Abgeschaltet (09.12.2026, App Review 4.5.4): auch wenn alles andere passt, nie gesperrt, und nie ein Pro-Spot als Rückfall.
+  {
+    const aus = mkctx({ spotList: sp, candidates: [cand("fog", "fa", 5), cand("fog", "pa", 9)] });
+    const hist7 = [his("a", shiftDay(D, -9), { kind: "trip", spotId: "alt9", spotLocked: false })];
+    gleich([plan(aus, [dev("a")], hist7).messages[0].spot_id, plan(aus, [dev("a")], hist7).messages[0].spot_locked], ["fa", false], "Geheimtipps aus: erlaubter Fall -> freier Spot");
+    const ausNurPro = mkctx({ spotList: [spot("pa", { isPro: true })], candidates: [cand("fog", "pa")] });
+    gleich(plan(ausNurPro, [dev("a")], hist7).messages.length, 0, "Geheimtipps aus: nur Pro da -> keine Mitteilung");
+  }
+  const ctx = mkctx({ spotList: sp, candidates: [cand("fog", "fa", 5), cand("fog", "pa", 9)], lockedTeasers: true });
   const one = (h: HistoryRow[], d: DeviceRow = dev("a")) => plan(ctx, [d], h).messages[0];
   const t = (d: number, locked: boolean) => his("a", shiftDay(D, -d), { kind: "trip", spotId: `alt${d}`, spotLocked: locked });
   gleich([one([]).spot_id, one([]).spot_locked], ["fa", false], "Geheimtipp: erste Mitteilung ist ein freier Spot (trotz niedrigerer Wertung)");
@@ -550,13 +559,13 @@ gleich([maybeDelivered("stuck_sending"), maybeDelivered("unclear:timeout"), mayb
     [spotI.titles.de, spotI.titles.en, spotI.slug, spotI.image as string, "geheim-bild"].some((x) => s.toLowerCase().includes(x.toLowerCase()));
   for (const kind of ["fog", "clear", "swim", "snow"] as const) {
     for (const lang of PUSH_LANGS) {
-      const ctx = mkctx({ spotList: [geheim], candidates: [cand(kind, "sec", 5, { wasserC: 22, luftMaxC: 27, abStunde: 10, sonneH: 6, neuschneeMm: 20 })] });
+      const ctx = mkctx({ spotList: [geheim], candidates: [cand(kind, "sec", 5, { wasserC: 22, luftMaxC: 27, abStunde: 10, sonneH: 6, neuschneeMm: 20 })], lockedTeasers: true });
       const m = plan(ctx, [dev("a", { lang })], [his("a", shiftDay(D, -9), { kind: "trip", spotId: "frueher", spotLocked: false })]).messages[0];
       pruefe(!!m && m.spot_locked && !leak(`${m.title}|${m.body}|${JSON.stringify(m.payload)}`, geheim), `Gesperrt ${kind}/${lang}: Titel, Text, Payload ohne Name, Slug, Bild`);
       pruefe(!!m && m.payload.s === null && m.payload.img === null && m.payload.id === null, `Gesperrt ${kind}/${lang}: payload.s, img und id sind null (nichts Echtes vom Pro-Spot)`);
     }
   }
-  const ohneSee = mkctx({ spotList: [geheimOhneSee], candidates: [cand("swim", "sec", 5, { wasserC: 22, luftMaxC: 27 })] });
+  const ohneSee = mkctx({ spotList: [geheimOhneSee], candidates: [cand("swim", "sec", 5, { wasserC: 22, luftMaxC: 27 })], lockedTeasers: true });
   const m = plan(ohneSee, [dev("a")], [his("a", shiftDay(D, -9), { kind: "trip", spotId: "frueher", spotLocked: false })]).messages[0];
   pruefe(!leak(`${m.title}|${m.body}`, geheimOhneSee), "Gesperrt swim ohne Seename: Spotname steht nicht im Text (Rückfall auf den Namen wäre ein Leck)");
   for (const lang of PUSH_LANGS) {
