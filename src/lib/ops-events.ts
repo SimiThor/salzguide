@@ -945,13 +945,15 @@ export const OPS_JOBS: readonly OpsJob[] = [
     label: "Mitteilungen planen",
     // 04:15/05:15 und 15:15/16:15 UTC: morgens der Tipp, nachmittags „morgen lohnt sich". Zweimal
     // je Hälfte, weil der zweite Lauf nachholt, was der erste nicht geschafft hat (wiederholbar).
-    schedule: "täglich 04:15, 05:15, 15:15, 16:15 UTC",
+    // Fahrplan auf GitHub (.github/workflows/push-cron.yml), nicht in vercel.json: Vercels Gratis-Tarif erlaubt
+    // keine Läufe öfter als einmal am Tag. Pausiert GitHub den Fahrplan, meldet sich dieser Job nach 26 Stunden.
+    schedule: "täglich 04:15, 05:15, 15:15, 16:15 UTC (GitHub)",
     overdueHours: 26,
   },
   {
     job: "push-send",
     label: "Mitteilungen versenden",
-    schedule: "alle 10 Minuten 06 bis 08 und 16 bis 18 UTC",
+    schedule: "alle 10 Minuten 06 bis 08 und 16 bis 18 UTC (GitHub)",
     overdueHours: 26,
   },
 ] as const;

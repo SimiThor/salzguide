@@ -11,14 +11,6 @@
     {
       "path": "/api/cron/apple-secret",
       "schedule": "0 4 1 * *"
-    },
-    {
-      "path": "/api/cron/push-plan",
-      "schedule": "15 4,5,15,16 * * *"
-    },
-    {
-      "path": "/api/cron/push-send",
-      "schedule": "*/10 6-8,16-18 * * *"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { guardCron, finishCron } from "@/lib/cron-guard";
 import { runSend } from "@/lib/push/run";
 
-// Mitteilungen versenden (Vercel Cron alle 10 Minuten in den beiden Sendefenstern). Holt fällige
+// Mitteilungen versenden (alle 10 Minuten in den beiden Sendefenstern, Fahrplan auf GitHub: .github/workflows/push-cron.yml). Holt fällige
 // Mitteilungen paketweise mit Sperre (push_claim), schickt sie an Apple und hält fest, was geschah.
 // Ruhezeit 21 bis 8 Uhr und veraltete Nachzügler regelt lib/push/run.ts › runSend.
 export const dynamic = "force-dynamic";

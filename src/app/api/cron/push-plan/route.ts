@@ -2,8 +2,8 @@ import { guardCron, finishCron } from "@/lib/cron-guard";
 import { logOps } from "@/lib/ops";
 import { runPlan } from "@/lib/push/run";
 
-// Mitteilungen planen (Vercel Cron, siehe vercel.json). Vormittags der Tipp für Gäste an ihren
-// Reisetagen (8:30), nachmittags „morgen lohnt sich" (18:30). Welcher Lauf es ist, entscheidet die
+// Mitteilungen planen (Fahrplan auf GitHub: .github/workflows/push-cron.yml, nicht vercel.json).
+// Vormittags der Tipp für Gäste an ihren Reisetagen (8:30), nachmittags „morgen lohnt sich" (18:30). Welcher Lauf es ist, entscheidet die
 // Wiener Uhrzeit (lib/push/run.ts › modeFor), damit die Sommerzeit nie eine Rolle spielt.
 //
 // Wiederholbar: Je Gerät und Tag gibt es höchstens eine Mitteilung (unique in der Datenbank). Ein

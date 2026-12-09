@@ -1,0 +1,71 @@
+# Fahrplan der Mitteilungen: ruft die beiden Cron-Routen auf salzguide.com auf.
+#
+# Warum GitHub und nicht Vercel Cron: Der Versand läuft alle 10 Minuten, das Planen viermal am Tag. Vercel erlaubt das
+# nur im bezahlten Tarif; im Gratis-Tarif bricht sonst JEDES Deployment ab. Hier läuft es mit jedem Vercel-Tarif und
+# kostet nichts (öffentliches Repo). Die anderen Crons (cleanup, events, apple-secret) bleiben in vercel.json.
+#
+# Voraussetzung: Repository-Secret CRON_SECRET (Settings › Secrets and variables › Actions), derselbe Wert wie in
+# Vercel. Fehlt es, endet jeder Lauf still mit einem Hinweis (keine Fehlermails, nichts wird aufgerufen).
+#
+# Robustheit:
+# - Fällt der Fahrplan aus (GitHub verzögert oder pausiert Zeitpläne, z. B. nach 60 Tagen ohne Aktivität im Repo),
+#   meldet der Totmannschalter (OPS_JOBS in src/lib/ops-events.ts) den Job nach 26 Stunden als überfällig.
+# - Kein automatisches Wiederholen: Ein zweiter Aufruf, während der erste auf dem Server noch läuft, brächte nichts.
+#   push-plan läuft je Tageshälfte zweimal und holt nach; push-send holt beim nächsten 10-Minuten-Lauf nach.
+# - Der Server prüft das Secret (lib/cron-guard.ts). Ausgegeben wird nur der HTTP-Status, nie die Antwort (die
+#   Protokolle eines öffentlichen Repos sind öffentlich).
+# - Zeiten in UTC, wie bisher in vercel.json: 04/05 und 15/16 UTC decken Sommer- und Winterzeit ab.
+
+name: Push notifications (cron)
+
+on:
+  schedule:
+    - cron: "15 4,5,15,16 * * *" # push-plan
+    - cron: "*/10 6-8,16-18 * * *" # push-send
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Welcher Lauf"
+        type: choice
+        options: [push-plan, push-send]
+        default: push-plan
+
+permissions: {}
+
+concurrency:
+  group: push-cron-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    # Nur im echten Repo, nie in Forks.
+    if: github.repository == 'SimiThor/salzguide'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Call cron route
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_JOB: ${{ inputs.job }}
+        run: |
+          set -euo pipefail
+          case "$SCHEDULE" in
+            "15 4,5,15,16 * * *") job=push-plan ;;
+            "*/10 6-8,16-18 * * *") job=push-send ;;
+            "") job="$INPUT_JOB" ;;
+            *) echo "::error::Unbekannter Fahrplan: $SCHEDULE"; exit 1 ;;
+          esac
+          case "$job" in push-plan|push-send) ;; *) echo "::error::Unbekannter Lauf"; exit 1 ;; esac
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::notice::CRON_SECRET fehlt in den Repository-Secrets, $job wird übersprungen."
+            exit 0
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 320 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "https://salzguide.com/api/cron/$job") || code="000"
+          echo "$job: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::$job antwortete mit HTTP $code"
+            exit 1
+          fi
