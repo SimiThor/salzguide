@@ -377,6 +377,8 @@ export async function runPlan(now = new Date(), mode: PlanMode = modeFor(now)): 
         candidates: cond.candidates,
         weatherToday: cond.weatherToday,
         proUsers,
+        // Geheimtipps aus, bis die App einen eigenen Schalter dafür hat (App Review 4.5.4, planner.ts).
+        lockedTeasers: false,
       },
       devices,
       history,

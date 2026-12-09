@@ -11,7 +11,7 @@
 //                 geöffnet wird (Zähler unopened_streak am Gerät, dauerhaft, nicht nur im Verlauf).
 //              4. Ein Spot nie zweimal in 14 Tagen.
 //   Pro        Gratis-Nutzer: höchstens ein Pro-Spot (gesperrt, ohne Namen) in 7 Tagen, nie an Reisetagen,
-//              nie als erste Mitteilung (mayLock).
+//              nie als erste Mitteilung (mayLock). Derzeit ganz aus (PlanContext.lockedTeasers).
 //
 // Morgens plant der Lauf T für heute, abends B für morgen. Weil höchstens eine am Tag geht, würde
 // ein T am Morgen das wertvollere B am Abend verdrängen. Darum prüft der Morgenlauf schon mit
@@ -84,6 +84,12 @@ export type PlanContext = {
   /** Wetter heute 9 bis 15 Uhr (nur morgens gebraucht). */
   weatherToday: DayWeather;
   proUsers: Set<string>;
+  /**
+   * 🤫 Geheimtipps (gesperrte Pro-Spots) an Gratis-Nutzer. Aus seit 09.12.2026: Ein Tipp darauf öffnet nur den
+   * Pro-Kauf, das zählt für App Review 4.5.4 als Werbung und braucht eine eigene Zustimmung in der App
+   * (eigener Schalter, Standard aus). Bis es den gibt, bekommen Gratis-Nutzer nur freie Spots.
+   */
+  lockedTeasers: boolean;
 };
 
 export type NewMessage = {
@@ -193,6 +199,7 @@ function mayLock(
   userHist: HistoryRow[],
   counts: Set<HistoryRow["status"]>,
 ): boolean {
+  if (!ctx.lockedTeasers) return false;
   if (inTrip(d, ctx.today) || inTrip(d, shiftDay(ctx.today, 1))) return false;
   if (!hist.some((h) => h.spotId && counts.has(h.status))) return false;
   // Je Person, nicht je Gerät: iPhone und iPad zusammen höchstens ein Geheimtipp in 7 Tagen.
