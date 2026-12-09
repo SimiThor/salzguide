@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "你的 AI 本地向导",
+    "figureMap": "正在看地图",
+    "figureNotes": "正在记下建议",
     "greeting": "嘿！我是 Toni，SalzGuide 的 AI，也是你的萨尔茨堡本地向导。今天想玩点什么？🏔️",
     "placeholder": "问问 Toni……",
     "send": "发送",

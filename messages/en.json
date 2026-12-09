@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "your AI local",
+    "figureMap": "checking the map",
+    "figureNotes": "writing down tips",
     "greeting": "Hey! I'm Toni, SalzGuide's AI and your Salzburg local. What are you in the mood for? 🏔️",
     "placeholder": "Ask Toni …",
     "send": "Send",

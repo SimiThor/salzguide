@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "az AI-localod",
+    "figureMap": "nézi a térképet",
+    "figureNotes": "felírja a tippeket",
     "greeting": "Szevasz! Toni vagyok, a SalzGuide AI-ja és a salzburgi localod. Mihez van most kedved? 🏔️",
     "placeholder": "Kérdezd Tonit …",
     "send": "Küldés",

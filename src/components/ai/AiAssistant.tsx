@@ -13,7 +13,8 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { bcp47 } from "@/i18n/locales";
 import BottomSheet from "@/components/BottomSheet";
 import AiMessage from "./AiMessage";
-import ToniAvatar from "./ToniAvatar";
+import ToniFigure from "./ToniFigure";
+import type { ToniPhase } from "@/lib/toni-figure-plan";
 import ThinkingIndicator, { PlayfulDots } from "./ThinkingIndicator";
 import {
   loadAiHistory,
@@ -87,6 +88,9 @@ export default function AiAssistant({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // Erst-Hydrierung erledigt -> kein Greeting-Flackern
   const [showHistory, setShowHistory] = useState(false);
+  // Toni-Figur im Kopf: womit er gerade arbeitet (Zeile unter dem Namen) und welcher Chat (neu = frei anfangen).
+  const [figurePhase, setFigurePhase] = useState<ToniPhase | null>(null);
+  const [chatNo, setChatNo] = useState(0);
   const [conversations, setConversations] = useState<AiConversationMeta[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   // Echter Merk-Status (Spot-slugs + Event-IDs) -> Karten zeigen ihn korrekt an,
@@ -219,6 +223,7 @@ export default function AiAssistant({
     setShowHistory(false);
     clearToniChat();
     firstScrollDone.current = false;
+    setChatNo((n) => n + 1);
   }, []);
 
   const openHistory = useCallback(() => {
@@ -325,10 +330,22 @@ export default function AiAssistant({
   // ── Header: Toni-Identität (Avatar + Name + „KI-Local") + Aktionen ──────────
   const header = (
     <div className="flex items-center gap-2.5">
-      <ToniAvatar size={38} />
+      <ToniFigure
+        size={44}
+        active={open}
+        working={pending}
+        resetKey={chatNo}
+        onPhase={setFigurePhase}
+      />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate text-[15px] font-semibold text-ink">{t("title")}</p>
-        <p className="truncate text-[11px] text-muted">{t("subtitle")}</p>
+        <p className="truncate text-[11px] text-muted">
+          {figurePhase === "map"
+            ? t("figureMap")
+            : figurePhase === "notes"
+              ? t("figureNotes")
+              : t("subtitle")}
+        </p>
       </div>
       <button
         type="button"

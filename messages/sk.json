@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "tvoj AI Salzburčan",
+    "figureMap": "pozerá do mapy",
+    "figureNotes": "zapisuje tipy",
     "greeting": "Ahoj! Som Toni, AI od SalzGuide a tvoj Salzburčan. Na čo máš práve chuť? 🏔️",
     "placeholder": "Opýtaj sa Toniho …",
     "send": "Odoslať",
