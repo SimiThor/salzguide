@@ -70,7 +70,8 @@
     "ai-cost:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/ai-cost-check.ts",
     "tts:backfill-hashes": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file=.env.local --import ./scripts/lib/alias-hook.mjs scripts/tts-backfill-hashes.ts",
     "tts:normalize-stock": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file=.env.local --import ./scripts/lib/alias-hook.mjs scripts/tts-normalize-stock.ts",
-    "locked-pins:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/locked-pins-check.ts"
+    "locked-pins:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/locked-pins-check.ts",
+    "push:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/push-check.ts"
   },
   "dependencies": {
     "@apple/app-store-server-library": "3.1.0",

@@ -35,7 +35,7 @@ export const LEGAL = {
   // Muss mitwandern, sobald sich der Inhalt der Rechtstexte ändert: Ein "Stand" von gestern
   // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum mit allen Kanälen
   // (YouTube, TikTok "steineranton"), Unternehmensgegenstand mit SalzGuide (04.12.2026); Datenschutz o):
-  // Toni-Zeile in der App ordnet die Frage nur auf dem Gerät ein (09.12.2026).
+  // Toni-Zeile in der App ordnet die Frage nur auf dem Gerät ein (09.12.2026); Mitteilungen der App (09.12.2026).
   updated: "9. Dezember 2026",
 } as const;
 

@@ -29,6 +29,7 @@ import { parseLandingImage, parseLandingVideo } from "./landing-media";
 import type { HomeMedia } from "./home-content";
 import { MAX_HOME_FEATURED } from "./home-featured";
 import { requireAdmin } from "./admin-guard";
+import { PUSH_TRAITS } from "./push/conditions";
 import { logAdminAction } from "./ops";
 import { factCanonical, factPrice, type FactField } from "./facts-i18n";
 import { slugify, slugifyKey } from "./slug";
@@ -41,6 +42,8 @@ export type SpotInput = {
   subtype: string;
   emoji: string;
   seasons: string[];
+  /** Spot-Merkmale für Mitteilungen (spots.push_traits), nur Werte aus PUSH_TRAITS. */
+  pushTraits: string[];
   isPro: boolean;
   status: "draft" | "published";
   sortWeight: number;
@@ -176,6 +179,12 @@ export async function saveSpot(input: SpotInput): Promise<SaveResult> {
   )
     return { ok: false, error: "place_id_required" };
 
+  // Mitteilungs-Merkmale: nur bekannte Werte (die Datenbank prüft es noch einmal als Constraint).
+  const pushTraitsIn = Array.isArray(input.pushTraits) ? input.pushTraits : [];
+  if (pushTraitsIn.some((t) => !(PUSH_TRAITS as readonly string[]).includes(t)))
+    return { ok: false, error: "bad_push_traits" };
+  const pushTraits = PUSH_TRAITS.filter((t) => pushTraitsIn.includes(t));
+
   const vid = guardStorageUrl(input.videoUrl);
   const vidPoster = guardStorageUrl(input.videoPosterUrl);
   if (!vid.ok || !vidPoster.ok) return { ok: false, error: "bad_url" };
@@ -277,6 +286,7 @@ export async function saveSpot(input: SpotInput): Promise<SaveResult> {
     subtype: canon("subtype", input.subtype),
     emoji: e(input.emoji),
     seasons: input.seasons.length ? input.seasons : ["summer"],
+    push_traits: pushTraits,
     is_pro: input.isPro,
     status: input.status,
     sort_weight: sortWeight,
