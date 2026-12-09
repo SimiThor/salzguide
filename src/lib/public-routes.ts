@@ -40,7 +40,7 @@ const PUBLIC_ROUTES: RegExp[] = [
   // dynamischen [^/]+-Segmente gilt dieselbe Regel wie oben: statische Geschwister
   // (new, anchors, neu, gebiete) sind mit abgedeckt.
   /^\/admin$/,
-  /^\/admin\/(events|settings|tours|users)$/,
+  /^\/admin\/(events|push|settings|tours|users)$/,
   /^\/admin\/events\/[^/]+$/,
   /^\/admin\/settings\/(analytics|home|intro-videos|mails|system|voices)$/,
   /^\/admin\/spots\/[^/]+$/,
