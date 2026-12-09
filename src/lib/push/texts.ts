@@ -123,7 +123,8 @@ type Phr = {
   clearBody: (spot: string, hours: number | null) => string;
   clearLocked: string;
   swimTitle: (name: string, water: string | null, isLake: boolean) => string;
-  swimBody: (air: string | null) => string;
+  /** Mit Wassertemperatur im Titel: Badewetter; ohne: nur die Sonne (sonst stünde „Badewetter" doppelt). Keine zweite Zahl: zwei Grad-Werte in einer Mitteilung liest man falsch. */
+  swimBody: (hasWater: boolean) => string;
   swimLocked: (lake: string | null, water: string | null) => string;
   snowTitle: (cm: number) => string;
   snowBody: (spot: string) => string;
@@ -147,7 +148,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} Stunden Sonne und weite Sicht.` : `${s}: Sonne und weite Sicht.`),
     clearLocked: "ein Aussichtsplatz mit klarer Sicht.",
     swimTitle: (n, w, isLake) => (w === null ? `${n}: Badewetter` : isLake ? `Der ${n} hat ${w}` : `${n}: ${w} Wasser`),
-    swimBody: (a) => (a ? `Morgen ${a} und Sonne.` : "Morgen Sonne."),
+    swimBody: (w) => (w ? "Morgen ist Badewetter." : "Morgen scheint die Sonne."),
     swimLocked: (l, w) => `Ein Badeplatz${l ? ` am ${l}` : ""}${w ? `, ${w} im Wasser` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm Neuschnee`,
     snowBody: (s) => `${s}: morgen Sonne.`,
@@ -167,7 +168,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} hours of sun and views for miles.` : `${s}: sunshine and views for miles.`),
     clearLocked: "a viewpoint with clear skies.",
     swimTitle: (n, w) => (w === null ? `${n}: swimming weather` : `${n} is at ${w}`),
-    swimBody: (a) => (a ? `${a} and sunny tomorrow.` : "Sunny tomorrow."),
+    swimBody: (w) => (w ? "Swimming weather tomorrow." : "Sunny tomorrow."),
     swimLocked: (l, w) => `A swimming spot${l ? ` on ${l}` : ""}${w ? `, water at ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm of fresh snow`,
     snowBody: (s) => `${s}: sunshine tomorrow.`,
@@ -187,7 +188,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${n === 1 ? "ora" : "ore"} di sole e vista a perdita d’occhio.` : `${s}: sole e vista a perdita d’occhio.`),
     clearLocked: "un belvedere con il cielo limpido.",
     swimTitle: (n, w) => (w === null ? `${n}: tempo da bagno` : `${n}: acqua a ${w}`),
-    swimBody: (a) => (a ? `Domani ${a} e sole.` : "Domani sole."),
+    swimBody: (w) => (w ? "Domani è tempo da bagno." : "Domani sole."),
     swimLocked: (l, w) => `Un posto per fare il bagno${l ? ` al ${l}` : ""}${w ? `, acqua a ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm di neve fresca`,
     snowBody: (s) => `${s}: domani sole.`,
@@ -207,7 +208,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} uur zon en ver uitzicht.` : `${s}: zon en ver uitzicht.`),
     clearLocked: "een uitzichtpunt met helder zicht.",
     swimTitle: (n, w) => (w === null ? `${n}: zwemweer` : `${n}: water van ${w}`),
-    swimBody: (a) => (a ? `Morgen ${a} en zon.` : "Morgen zon."),
+    swimBody: (w) => (w ? "Morgen is het zwemweer." : "Morgen zon."),
     swimLocked: (l, w) => `Een zwemplek${l ? ` aan de ${l}` : ""}${w ? `, water van ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm verse sneeuw`,
     snowBody: (s) => `${s}: morgen zon.`,
@@ -227,7 +228,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: 햇살 ${n}시간, 멀리까지 보이는 전망.` : `${s}: 햇살과 멀리까지 보이는 전망.`),
     clearLocked: "맑은 하늘의 전망 스팟.",
     swimTitle: (n, w) => (w === null ? `${n}: 물놀이 날씨` : `${n} 수온 ${w}`),
-    swimBody: (a) => (a ? `내일 ${a}, 맑음.` : "내일 맑음."),
+    swimBody: (w) => (w ? "내일은 물놀이하기 좋은 날씨." : "내일 맑음."),
     swimLocked: (l, w) => `${l ? `${l}의 ` : ""}수영 스팟${w ? `, 수온 ${w}` : ""}.`,
     snowTitle: (cm) => `신설 ${cm}${NB}cm`,
     snowBody: (s) => `${s}: 내일 맑음.`,
@@ -247,7 +248,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}${NB}: ${n}${NB}${n === 1 ? "heure" : "heures"} de soleil et vue à perte de vue.` : `${s}${NB}: soleil et vue à perte de vue.`),
     clearLocked: "un point de vue par ciel dégagé.",
     swimTitle: (n, w) => (w === null ? `${n}${NB}: temps de baignade` : `${n}${NB}: eau à ${w}`),
-    swimBody: (a) => (a ? `Demain ${a} et soleil.` : "Soleil demain."),
+    swimBody: (w) => (w ? "Demain, temps de baignade." : "Soleil demain."),
     swimLocked: (l, w) => `Un coin baignade${l ? ` au bord du ${l}` : ""}${w ? `, eau à ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm de neige fraîche`,
     snowBody: (s) => `${s}${NB}: soleil demain.`,
@@ -267,7 +268,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}：${n}小时日照，视野开阔。` : `${s}：阳光明媚，视野开阔。`),
     clearLocked: "晴空下的观景点。",
     swimTitle: (n, w) => (w === null ? `${n}：适合游泳` : `${n}水温${w}`),
-    swimBody: (a) => (a ? `明天${a}，晴。` : "明天晴。"),
+    swimBody: (w) => (w ? "明天适合游泳。" : "明天晴。"),
     swimLocked: (l, w) => `${l ? `${l}的` : "一处"}游泳地点${w ? `，水温${w}` : ""}。`,
     snowTitle: (cm) => `新雪${cm}${NB}厘米`,
     snowBody: (s) => `${s}：明天晴。`,
@@ -287,7 +288,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${n === 1 ? "hora" : "horas"} de sol y vistas a lo lejos.` : `${s}: sol y vistas a lo lejos.`),
     clearLocked: "un mirador con el cielo despejado.",
     swimTitle: (n, w) => (w === null ? `${n}: tiempo de baño` : `${n}: agua a ${w}`),
-    swimBody: (a) => (a ? `Mañana ${a} y sol.` : "Mañana sol."),
+    swimBody: (w) => (w ? "Mañana hace tiempo de baño." : "Mañana sol."),
     swimLocked: (l, w) => `Un sitio para bañarse${l ? ` en el ${l}` : ""}${w ? `, agua a ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm de nieve nueva`,
     snowBody: (s) => `${s}: mañana sol.`,
@@ -307,7 +308,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${n === 1 ? "hora" : "horas"} de sol e vista ao longe.` : `${s}: sol e vista ao longe.`),
     clearLocked: "um miradouro com céu limpo.",
     swimTitle: (n, w) => (w === null ? `${n}: tempo de banhos` : `${n}: água a ${w}`),
-    swimBody: (a) => (a ? `Amanhã ${a} e sol.` : "Amanhã sol."),
+    swimBody: (w) => (w ? "Amanhã está bom para nadar." : "Amanhã sol."),
     swimLocked: (l, w) => `Um sítio para nadar${l ? ` no ${l}` : ""}${w ? `, água a ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm de neve fresca`,
     snowBody: (s) => `${s}: amanhã sol.`,
@@ -328,7 +329,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${slavic(n, "godzina", "godziny", "godzin")} słońca i daleki widok.` : `${s}: słońce i daleki widok.`),
     clearLocked: "punkt widokowy przy czystym niebie.",
     swimTitle: (n, w) => (w === null ? `${n}: pogoda na kąpiel` : `${n}: woda ${w}`),
-    swimBody: (a) => (a ? `Jutro ${a} i słońce.` : "Jutro słońce."),
+    swimBody: (w) => (w ? "Jutro pogoda na kąpiel." : "Jutro słońce."),
     swimLocked: (l, w) => `Miejsce do kąpieli${l ? ` nad jeziorem ${l}` : ""}${w ? `, woda ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm świeżego śniegu`,
     snowBody: (s) => `${s}: jutro słońce.`,
@@ -348,7 +349,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${slavic(n, "hodina", "hodiny", "hodin")} slunce a daleký výhled.` : `${s}: slunce a daleký výhled.`),
     clearLocked: "vyhlídka za jasného počasí.",
     swimTitle: (n, w) => (w === null ? `${n}: počasí na koupání` : `${n}: voda ${w}`),
-    swimBody: (a) => (a ? `Zítra ${a} a slunce.` : "Zítra slunce."),
+    swimBody: (w) => (w ? "Zítra počasí na koupání." : "Zítra slunce."),
     swimLocked: (l, w) => `Místo ke koupání${l ? ` u jezera ${l}` : ""}${w ? `, voda ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm čerstvého sněhu`,
     snowBody: (s) => `${s}: zítra slunce.`,
@@ -369,7 +370,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} óra napsütés és messzi kilátás.` : `${s}: napsütés és messzi kilátás.`),
     clearLocked: "egy kilátópont tiszta égbolttal.",
     swimTitle: (n, w) => (w === null ? `${n}: strandidő` : `${n}: ${w} a víz`),
-    swimBody: (a) => (a ? `Holnap ${a} és napsütés.` : "Holnap napsütés."),
+    swimBody: (w) => (w ? "Holnap strandidő." : "Holnap napsütés."),
     swimLocked: (l, w) => `${l ? `Fürdőhely ${huArt(l)} ${l} partján` : "Egy fürdőhely"}${w ? `, ${w} a víz` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm friss hó`,
     snowBody: (s) => `${s}: holnap napsütés.`,
@@ -389,7 +390,7 @@ const P: Record<Lang, Phr> = {
     clearBody: (s, n) => (n !== null ? `${s}: ${n} ${slavic(n, "hodina", "hodiny", "hodín")} slnka a ďaleký výhľad.` : `${s}: slnko a ďaleký výhľad.`),
     clearLocked: "vyhliadka pri jasnej oblohe.",
     swimTitle: (n, w) => (w === null ? `${n}: počasie na kúpanie` : `${n}: voda ${w}`),
-    swimBody: (a) => (a ? `Zajtra ${a} a slnko.` : "Zajtra slnko."),
+    swimBody: (w) => (w ? "Zajtra počasie na kúpanie." : "Zajtra slnko."),
     swimLocked: (l, w) => `Miesto na kúpanie${l ? ` pri jazere ${l}` : ""}${w ? `, voda ${w}` : ""}.`,
     snowTitle: (cm) => `${cm}${NB}cm čerstvého snehu`,
     snowBody: (s) => `${s}: zajtra slnko.`,
@@ -448,13 +449,12 @@ function build(i: TextInput): PushText {
     }
     case "swim": {
       const water = int(i.data.wasserC);
-      const air = int(i.data.luftMaxC);
       const lake = lakeName(i.lake, l);
       const w = water !== null ? p.deg(water) : null;
       // Gesperrt nie den Spotnamen: ohne Seename nur die Wassertemperatur.
       if (i.locked) return { title: p.secretTomorrow, body: p.swimLocked(lake, w) };
       const name = lake ?? spot;
-      return { title: p.swimTitle(name, w, /see$/i.test(name)), body: p.swimBody(air !== null ? p.deg(air) : null) };
+      return { title: p.swimTitle(name, w, /see$/i.test(name)), body: p.swimBody(w !== null) };
     }
     case "snow": {
       if (i.locked) return { title: p.secretTomorrow, body: withArea(i.area, p.snowLocked, l) };

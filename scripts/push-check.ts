@@ -669,7 +669,8 @@ abschnitt("4. texts");
   gleich(pushText(base("swim", "de", false, { lake: "Hintersee (Faistenau)" })).title, "Der Hintersee hat 22\u00a0Grad", "swim DE: „Hintersee (Faistenau)“ -> „Der Hintersee …“");
   gleich(pushText(base("swim", "en", false, { lake: "Hintersee (Faistenau)" })).title, "Lake Hintersee is at 22\u00a0°C", "swim EN: Klammer entfernt");
   gleich(pushText(base("swim", "de", false, { lake: null })).title, "Zistelalm: 22\u00a0Grad Wasser", "swim DE ohne Seename: Spotname");
-  gleich(pushText(base("swim", "de", false)).body, "Morgen 28\u00a0Grad und Sonne.", "swim DE: Luft 27,6 -> 28 Grad");
+  gleich(pushText(base("swim", "de", false)).body, "Morgen ist Badewetter.", "swim DE: Text ohne zweite Gradzahl");
+  gleich(pushText(base("swim", "de", false, { data: { luftMaxC: 28 } as TextInput["data"] })).body, "Morgen scheint die Sonne.", "swim DE ohne Wassertemperatur: Text wiederholt „Badewetter“ nicht");
   gleich(pushText(base("swim", "de", true, { lake: "Hintersee (Faistenau)" })).body, "Ein Badeplatz am Hintersee, 22\u00a0Grad im Wasser.", "swim DE gesperrt: Seename bereinigt");
   // Prüfer-Runde 05.12.2026: Gegend als Ortsangabe, englische Seen, fehlende Zahlen nie erfinden.
   {
