@@ -223,6 +223,8 @@
   "Ai": {
     "title": "Toni",
     "subtitle": "tvůj AI místňák",
+    "figureMap": "kouká do mapy",
+    "figureNotes": "zapisuje tipy",
     "greeting": "Ahoj! Jsem Toni, AI od SalzGuide a tvůj místňák pro Salcburk. Na co máš zrovna chuť? 🏔️",
     "placeholder": "Zeptej se Toniho …",
     "send": "Odeslat",
