@@ -839,6 +839,13 @@ abschnitt("6. apns");
   pruefe(!apnsBody(msg("active", "x")).includes("time-sensitive") && !apnsBody(msg("passive", null)).includes("time-sensitive"), "apnsBody: nie time-sensitive");
   const leiseMitBild = JSON.parse(apnsBody(msg("passive", "https://img.example/a.jpg")));
   gleich([leiseMitBild.aps.sound, leiseMitBild.aps["mutable-content"]], [undefined, 1], "apnsBody leise mit Bild: kein Ton, aber mutable-content");
+  // Testmitteilung aus dem Admin: ohne Art und Kennung. Die App (PushCenter.handle) öffnet dann nur sich selbst;
+  // mit Art, aber ohne Spot zeigte sie das Pro-Fenster, mit Kennung meldete sie „geöffnet" für eine fremde ID.
+  const test = JSON.parse(
+    apnsBody({ messageId: null, title: "Testmitteilung", body: "x", payload: { k: null, id: null, s: null, img: null, lvl: "active" } }),
+  );
+  gleich(test.sg, { m: null, k: null, id: null, s: null, img: null }, "apnsBody Test: sg ganz leer (App öffnet nur sich)");
+  gleich([test.aps["thread-id"], test.aps.sound], ["test", "default"], "apnsBody Test: eigener Stapel, mit Ton");
 
   const voll = { APNS_KEY_ID: "KEY123", APNS_TEAM_ID: "TEAM456", APNS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----" };
   const cfg = apnsConfig(voll);
