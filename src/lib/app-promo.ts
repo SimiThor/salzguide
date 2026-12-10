@@ -23,6 +23,7 @@ export const APP_STORE_ID = "6826320997";
  * - `qr`: QR-Code am Computer (führt über /iphone?c=qr)
  * - `link`: der Kurzlink salzguide.com/iphone ohne Quelle
  * - `smart-banner`: Apples eigenes Banner in Safari (meta apple-itunes-app)
+ * - dazu die Hinweise an einzelnen Stellen, APP_MOMENT_PLACEMENTS unten
  */
 export const APP_PROMO_PLACEMENTS = [
   "launch-bar",
@@ -31,8 +32,33 @@ export const APP_PROMO_PLACEMENTS = [
   "qr",
   "link",
   "smart-banner",
+  "hike",
+  "spot",
+  "tour",
+  "saved",
+  "pro-done",
 ] as const;
 export type AppPromoPlacement = (typeof APP_PROMO_PLACEMENTS)[number];
+
+/**
+ * Die Hinweise an einzelnen Stellen (components/app/AppMoment.tsx), Texte unter
+ * AppPromo.moment.<stelle>. Nur, was die App im Store (1.2) wirklich kann, geprüft im
+ * iOS-Repo am 10.12.2026:
+ * - `hike`: Spot mit Route, unter der Karte. App: Spot offline speichern, Wanderung starten
+ *   (Führung auf der Linie mit „vom Weg ab", GPS und Karte ohne Netz).
+ * - `spot`: jeder andere freie Spot. App: Text, Fotos und Karte offline.
+ * - `tour`: Audio-Tour. App: Tour samt Audio und Karte laden, Navigation ohne Netz. Nicht,
+ *   solange auf der Seite der Kauf-Block steht (kein App-Hinweis im Kauf).
+ * - `saved`: Merkliste. App: dieselbe Liste mit demselben Konto, „Alle offline speichern".
+ * - `pro-done`: nach dem Pro-Kauf. App: liest Pro aus dem Konto (GET /me, canSeePro), dann
+ *   lassen sich auch die Geheimtipps offline speichern. Nicht „Pro gilt auch in der App":
+ *   Davon geht jeder aus (Anton 10.12.2026), der Hinweis sagt, was die App dazu bringt.
+ * Bewusst noch nicht: Event-Erinnerung am Vortag und Badewetter/Nebel-Mitteilungen (erst ab
+ * App 1.3 und wenn der Server sendet, PUSH_MODE=live) und der Fahrbildschirm (dort führt
+ * nichts weg, siehe touren/[slug]/navigation).
+ */
+export const APP_MOMENT_PLACEMENTS = ["hike", "spot", "tour", "saved", "pro-done"] as const;
+export type AppMomentPlacement = (typeof APP_MOMENT_PLACEMENTS)[number];
 
 export function isAppPromoPlacement(v: unknown): v is AppPromoPlacement {
   return typeof v === "string" && (APP_PROMO_PLACEMENTS as readonly string[]).includes(v);

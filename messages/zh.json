@@ -773,6 +773,28 @@
     "footer": "SalzGuide iPhone 版",
     "pageTitle": "SalzGuide iPhone 版",
     "otherPhones": "这款 App 适用于 iPhone。在其他手机上，可直接在浏览器里使用 SalzGuide。",
-    "toMap": "打开地图"
+    "toMap": "打开地图",
+    "moment": {
+      "hike": {
+        "title": "在 App 中打开这条徒步路线",
+        "text": "导航，离线也能用"
+      },
+      "spot": {
+        "title": "离线保存这个地点",
+        "text": "在 App 中带照片和地图"
+      },
+      "tour": {
+        "title": "在 App 中收听这个导览",
+        "text": "边走边听，离线也能用"
+      },
+      "saved": {
+        "title": "离线带上你的收藏",
+        "text": "在 App 中一键全部保存"
+      },
+      "pro-done": {
+        "title": "所有秘密地点，离线也能用",
+        "text": "用你的账户登录即可"
+      }
+    }
   }
 }

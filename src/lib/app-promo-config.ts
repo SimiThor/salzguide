@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "./supabase/service";
 
-// Die zwei Schalter der App-Werbung (Admin › Einstellungen › App), gelesen aus app_settings.
+// Die drei Schalter der App-Werbung (Admin › Einstellungen › App), gelesen aus app_settings.
 //
 // WARUM DAS LAYOUT DAS LESEN DARF, obwohl dort sonst nichts aus Supabase geholt wird
 // (siehe Kommentar in app/[locale]/layout.tsx): Verboten ist dort alles, was Cookies liest,
@@ -16,15 +16,18 @@ import { createServiceClient } from "./supabase/service";
 export const APP_PROMO_TAG = "app-promo";
 export const APP_LAUNCH_UNTIL_KEY = "app_launch_until";
 export const APP_SMART_BANNER_KEY = "app_smart_banner";
+export const APP_MOMENTS_KEY = "app_moments";
 
 export type AppPromoConfig = {
   /** Letzter Tag der Launch-Leiste (YYYY-MM-DD, Wiener Datum) oder null = aus. */
   launchUntil: string | null;
   /** Apples Smart App Banner in Safari. */
   smartBanner: boolean;
+  /** Die Hinweise an einzelnen Stellen (Wanderkarte, Seen, Events …, components/app/AppMoment.tsx). */
+  moments: boolean;
 };
 
-export const APP_PROMO_OFF: AppPromoConfig = { launchUntil: null, smartBanner: false };
+export const APP_PROMO_OFF: AppPromoConfig = { launchUntil: null, smartBanner: false, moments: false };
 
 export function isIsoDay(v: unknown): v is string {
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -35,7 +38,7 @@ const read = unstable_cache(
     const { data, error } = await createServiceClient()
       .from("app_settings")
       .select("key, value")
-      .in("key", [APP_LAUNCH_UNTIL_KEY, APP_SMART_BANNER_KEY]);
+      .in("key", [APP_LAUNCH_UNTIL_KEY, APP_SMART_BANNER_KEY, APP_MOMENTS_KEY]);
     // Werfen statt „aus" zurückgeben: Einen Fehler legt unstable_cache nicht im Cache ab, der
     // nächste Aufruf fragt also neu. Die SEITE, die in dem Moment gebaut wurde, trägt das „aus"
     // aber bis zum nächsten Speichern im Admin oder Deploy. Bewusst ohne `revalidate`: Das
@@ -46,6 +49,7 @@ const read = unstable_cache(
     return {
       launchUntil: isIsoDay(until) ? until : null,
       smartBanner: map.get(APP_SMART_BANNER_KEY) === "on",
+      moments: map.get(APP_MOMENTS_KEY) === "on",
     };
   },
   ["app-promo-config"],

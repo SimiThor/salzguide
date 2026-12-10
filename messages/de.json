@@ -816,6 +816,28 @@
     "footer": "SalzGuide fürs iPhone",
     "pageTitle": "SalzGuide fürs iPhone",
     "otherPhones": "Die App gibt es fürs iPhone. Auf anderen Handys läuft SalzGuide hier im Browser.",
-    "toMap": "Zur Karte"
+    "toMap": "Zur Karte",
+    "moment": {
+      "hike": {
+        "title": "Diese Wanderung in der App",
+        "text": "Navigation, auch ohne Netz"
+      },
+      "spot": {
+        "title": "Diesen Spot offline dabeihaben",
+        "text": "Mit Fotos und Karte in der App"
+      },
+      "tour": {
+        "title": "Diese Tour in der App",
+        "text": "Zum Hören unterwegs, auch ohne Netz"
+      },
+      "saved": {
+        "title": "Deine Liste offline dabeihaben",
+        "text": "In der App alles mit einem Fingertipp speichern"
+      },
+      "pro-done": {
+        "title": "Alle Geheimtipps auch offline",
+        "text": "Einfach mit deinem Konto anmelden"
+      }
+    }
   }
 }

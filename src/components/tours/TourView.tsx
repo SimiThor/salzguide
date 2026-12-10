@@ -20,6 +20,7 @@ import { chainCoords, flattenChain } from "@/lib/tour-route";
 import { useSheetPeek } from "@/lib/sheet-metrics";
 import { TOUR_MODE_EMOJI } from "@/lib/tour-mode";
 import { kmLabel } from "@/lib/tour-format";
+import AppMoment from "@/components/app/AppMoment";
 
 // Im Ruhezustand zeigt das Sheet die RUNDE und genau eine Aktion: Titel, eine leise
 // Faktenzeile, ein Knopf. Vorher stand hier der Mini-Player des ersten Stopps, und damit
@@ -487,6 +488,12 @@ export default function TourView({
           </div>
         </div>
       )}
+
+      {/* Die Tour in der App: samt Audio und Karte laden, unterwegs ohne Netz. Nicht neben dem
+          Kauf-Block oben: Im Kauf steht kein App-Hinweis (lib/app-promo.ts). Nur auf der
+          Seite einer gespeicherten Tour (navHref); eine im Baukasten frisch erzeugte, nicht
+          gespeicherte Runde gibt es in der App nicht. */}
+      {navHref && !(tour.isPro && !tour.canSeePro) && <AppMoment placement="tour" className="mt-8" />}
 
       {/* Partner-Nennung: Pflicht auf jeder Seite (lib/partners.ts). Hier im Panel, weil
           der LegalFooter auf den Vollbild-Karten nicht rendert (lib/routes.ts). */}

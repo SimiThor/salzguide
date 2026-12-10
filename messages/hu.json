@@ -773,6 +773,28 @@
     "footer": "SalzGuide iPhone-ra",
     "pageTitle": "SalzGuide iPhone-ra",
     "otherPhones": "Az app iPhone-ra érhető el. Más telefonokon a SalzGuide itt, a böngészőben működik.",
-    "toMap": "Irány a térkép"
+    "toMap": "Irány a térkép",
+    "moment": {
+      "hike": {
+        "title": "Ez a túra az appban",
+        "text": "Navigáció térerő nélkül is"
+      },
+      "spot": {
+        "title": "Vidd magaddal offline ezt a spotot",
+        "text": "Fotókkal és térképpel az appban"
+      },
+      "tour": {
+        "title": "Ez az audiotúra az appban",
+        "text": "Hallgasd útközben, térerő nélkül is"
+      },
+      "saved": {
+        "title": "Vidd magaddal offline a listádat",
+        "text": "Az appban egy koppintással mindent elmentesz"
+      },
+      "pro-done": {
+        "title": "Minden titkos hely térerő nélkül is",
+        "text": "Csak lépj be a fiókoddal"
+      }
+    }
   }
 }

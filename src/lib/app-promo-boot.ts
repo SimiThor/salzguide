@@ -5,6 +5,7 @@ import { APP_BAR_DISMISS_KEY, APP_BAR_DISMISS_MS } from "./app-promo";
 // zwei Merkmale am <html>:
 //   data-sg-os="ios|android|desktop"  -> CSS blendet Badge, QR-Code oder gar nichts ein
 //   data-sg-appbar="on"               -> die Launch-Leiste ist sichtbar
+//   data-sg-moments="on"              -> die Hinweise an einzelnen Stellen (AppMoment.tsx)
 // So bleiben die Seiten vorberechnet (der Server kennt das Gerät nie), und nichts springt
 // nach dem Laden: Was nicht hingehört, war nie zu sehen. Ohne JavaScript bleibt alles aus.
 //
@@ -25,5 +26,8 @@ export function appPromoBootScript(config: AppPromoConfig): string {
   // Beide Werte sind geprüft (isIsoDay, boolean); JSON.stringify schützt zusätzlich.
   const until = JSON.stringify(config.launchUntil ?? "");
   const sab = config.smartBanner ? 1 : 0;
-  return `(function(d){try{var n=navigator,u=n.userAgent||"";var ios=/iP(hone|od|ad)/.test(u)||(/Macintosh/.test(u)&&n.maxTouchPoints>1);var os=ios?"ios":/Android/i.test(u)?"android":"desktop";d.setAttribute("data-sg-os",os);var U=${until};if(!U||os==="android")return;if(n.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))return;var t=new Date(),p=function(x){return(x<10?"0":"")+x},day=t.getFullYear()+"-"+p(t.getMonth()+1)+"-"+p(t.getDate());if(day>U)return;if(${sab}&&ios&&/Safari\\//.test(u)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA\\/|Instagram|FBA[NV]|musical_ly|Bytedance|Line\\/|Snapchat|Pinterest|LinkedInApp/.test(u))return;var k=+(localStorage.getItem(${JSON.stringify(APP_BAR_DISMISS_KEY)})||0);if(k&&Date.now()-k<${APP_BAR_DISMISS_MS})return;d.setAttribute("data-sg-appbar","on")}catch(e){}})(document.documentElement)`;
+  // Die Hinweise kommen VOR allen Bedingungen der Leiste: Sie hängen nur am Schalter und am
+  // Gerät (Android nie), nicht am Enddatum, an Apples Banner oder am × der Leiste.
+  const mom = config.moments ? 1 : 0;
+  return `(function(d){try{var n=navigator,u=n.userAgent||"";var ios=/iP(hone|od|ad)/.test(u)||(/Macintosh/.test(u)&&n.maxTouchPoints>1);var os=ios?"ios":/Android/i.test(u)?"android":"desktop";d.setAttribute("data-sg-os",os);if(${mom}&&os!=="android")d.setAttribute("data-sg-moments","on");var U=${until};if(!U||os==="android")return;if(n.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))return;var t=new Date(),p=function(x){return(x<10?"0":"")+x},day=t.getFullYear()+"-"+p(t.getMonth()+1)+"-"+p(t.getDate());if(day>U)return;if(${sab}&&ios&&/Safari\\//.test(u)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA\\/|Instagram|FBA[NV]|musical_ly|Bytedance|Line\\/|Snapchat|Pinterest|LinkedInApp/.test(u))return;var k=+(localStorage.getItem(${JSON.stringify(APP_BAR_DISMISS_KEY)})||0);if(k&&Date.now()-k<${APP_BAR_DISMISS_MS})return;d.setAttribute("data-sg-appbar","on")}catch(e){}})(document.documentElement)`;
 }

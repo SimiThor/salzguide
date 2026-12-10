@@ -773,6 +773,28 @@
     "footer": "iPhone용 SalzGuide",
     "pageTitle": "iPhone용 SalzGuide",
     "otherPhones": "앱은 iPhone용으로 나와 있어요. 다른 휴대폰에서는 여기 브라우저에서 SalzGuide를 쓸 수 있어요.",
-    "toMap": "지도 열기"
+    "toMap": "지도 열기",
+    "moment": {
+      "hike": {
+        "title": "이 하이킹을 앱에서",
+        "text": "오프라인에서도 내비게이션"
+      },
+      "spot": {
+        "title": "이 스팟을 오프라인으로",
+        "text": "앱에서 사진과 지도까지"
+      },
+      "tour": {
+        "title": "이 투어를 앱에서",
+        "text": "오프라인에서도 걸으며 듣기"
+      },
+      "saved": {
+        "title": "내 목록을 오프라인으로",
+        "text": "앱에서 한 번에 모두 저장하세요"
+      },
+      "pro-done": {
+        "title": "모든 비밀 스팟을 오프라인에서도",
+        "text": "내 계정으로 로그인하면 돼요"
+      }
+    }
   }
 }

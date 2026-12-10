@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { setAppPromo } from "@/lib/app-promo-actions";
 import type { AppPromoConfig } from "@/lib/app-promo-config";
 
-// Die zwei Schalter der App-Werbung. Gespeichert wird sofort bei jeder Änderung.
+// Die drei Schalter der App-Werbung. Gespeichert wird sofort bei jeder Änderung, je Schalter einzeln.
 // Leiste und Apple-Banner schliessen sich in Safari gegenseitig aus (das regelt das Startskript),
 // hier dürfen beide an sein: In Instagram & Co. zeigt Apple kein Banner, dort bleibt die Leiste.
 
@@ -18,6 +18,7 @@ function inFourWeeks(): string {
 export default function AppPromoSettings({ initial }: { initial: AppPromoConfig }) {
   const [until, setUntil] = useState<string | null>(initial.launchUntil);
   const [banner, setBanner] = useState(initial.smartBanner);
+  const [moments, setMoments] = useState(initial.moments);
   // Das Datumsfeld schreibt erst in den Entwurf, gespeichert wird per Knopf: Jeder Tastendruck
   // ins Feld wäre sonst ein Speichern samt Neuaufbau aller Seiten, mit halbem Datum.
   const [draft, setDraft] = useState(initial.launchUntil ?? "");
@@ -26,7 +27,8 @@ export default function AppPromoSettings({ initial }: { initial: AppPromoConfig 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date());
   const barOn = until !== null && until >= today;
 
-  function save(next: { launchUntil: string | null; smartBanner: boolean }) {
+  // Jeder Schalter speichert nur sich selbst (lib/app-promo-actions.ts).
+  function save(next: Parameters<typeof setAppPromo>[0]) {
     setErr(null);
     start(async () => {
       const r = await setAppPromo(next);
@@ -34,9 +36,12 @@ export default function AppPromoSettings({ initial }: { initial: AppPromoConfig 
         setErr(r.error);
         return;
       }
-      setUntil(next.launchUntil);
-      setDraft(next.launchUntil ?? "");
-      setBanner(next.smartBanner);
+      if ("launchUntil" in next) {
+        setUntil(next.launchUntil);
+        setDraft(next.launchUntil ?? "");
+      }
+      if ("smartBanner" in next) setBanner(next.smartBanner);
+      if ("moments" in next) setMoments(next.moments);
     });
   }
 
@@ -48,7 +53,7 @@ export default function AppPromoSettings({ initial }: { initial: AppPromoConfig 
           <Toggle
             on={barOn}
             disabled={pending}
-            onClick={() => save({ launchUntil: barOn ? null : inFourWeeks(), smartBanner: banner })}
+            onClick={() => save({ launchUntil: barOn ? null : inFourWeeks() })}
           />
         </div>
         {barOn && (
@@ -67,7 +72,7 @@ export default function AppPromoSettings({ initial }: { initial: AppPromoConfig 
               <button
                 type="button"
                 disabled={pending || !draft || draft < today}
-                onClick={() => save({ launchUntil: draft, smartBanner: banner })}
+                onClick={() => save({ launchUntil: draft })}
                 className="shrink-0 cursor-pointer rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Speichern
@@ -79,7 +84,12 @@ export default function AppPromoSettings({ initial }: { initial: AppPromoConfig 
 
       <div className={`${CARD} flex items-center justify-between gap-3`}>
         <p className="text-[15px] font-semibold text-ink">Apple-Banner in Safari</p>
-        <Toggle on={banner} disabled={pending} onClick={() => save({ launchUntil: until, smartBanner: !banner })} />
+        <Toggle on={banner} disabled={pending} onClick={() => save({ smartBanner: !banner })} />
+      </div>
+
+      <div className={`${CARD} flex items-center justify-between gap-3`}>
+        <p className="text-[15px] font-semibold text-ink">Hinweise bei Wanderungen und Co.</p>
+        <Toggle on={moments} disabled={pending} onClick={() => save({ moments: !moments })} />
       </div>
 
       {err && <p className="px-1 text-[13px] text-accent">{err}</p>}

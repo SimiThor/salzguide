@@ -95,14 +95,14 @@ export default function LaunchBar() {
         <a
           href={appStoreUrl("launch-bar")}
           onClick={() => trackAppPromo("click", "launch-bar", locale)}
-          className={`sg-only-ios ${PILL}`}
+          className={`sg-only-ios ${APP_GET_PILL}`}
         >
           {t("get")}
         </a>
         <Link
           href="/iphone"
           onClick={() => trackAppPromo("click", "launch-bar", locale)}
-          className={`sg-only-desktop ${PILL}`}
+          className={`sg-only-desktop ${APP_GET_PILL}`}
         >
           {t("get")}
         </Link>
@@ -111,7 +111,8 @@ export default function LaunchBar() {
   );
 }
 
-const PILL =
+/** Der rote „Laden"-Knopf, auch in den Hinweisen an Stellen (AppMoment.tsx). */
+export const APP_GET_PILL =
   "inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-accent px-3.5 md:px-4 " +
   "text-[15px] font-bold tracking-[-0.01em] text-white transition active:scale-[0.97] " +
   "shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(120,20,15,0.25)]";

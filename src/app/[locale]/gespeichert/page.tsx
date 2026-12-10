@@ -10,6 +10,7 @@ import LoginPanel from "@/components/auth/LoginPanel";
 import { BookmarkFilled } from "@/components/icons";
 import SavedSpots from "@/components/SavedSpots";
 import SavedEventsList from "@/components/SavedEventsList";
+import AppMoment from "@/components/app/AppMoment";
 
 const PAD = "pt-[var(--sg-page-top)] md:pt-6";
 
@@ -104,6 +105,9 @@ export default async function GespeichertPage({
           className={hasSpots ? "mt-8" : "mt-5"}
         />
       )}
+
+      {/* Dieselbe Liste steckt mit demselben Konto in der App (lib/app-promo.ts). */}
+      <AppMoment placement="saved" className="mt-10 px-4" />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import QuickFacts, { type Fact } from "@/components/QuickFacts";
 import SaveButton from "@/components/SaveButton";
 import SpotCard from "@/components/SpotCard";
 import SpotDetailMapLazy from "@/components/SpotDetailMapLazy";
+import AppMoment from "@/components/app/AppMoment";
 import type { SpotPoi } from "@/components/SpotMap";
 import { poiLabelKey } from "@/lib/poi";
 import SpotWeather from "@/components/SpotWeather";
@@ -516,6 +517,10 @@ export default async function SpotPage({
           />
         )}
 
+        {/* Unter der Wanderkarte: dieselbe Wanderung in der App, offline gespeichert und mit
+            Führung ohne Netz (lib/app-promo.ts). Gesperrte Spots kommen hier nie an. */}
+        {spot.route && spot.route.length >= 2 && <AppMoment placement="hike" />}
+
         {/* Anfahrt + Action-Tiles. Nur eine Kachel -> volle Breite (nicht halb-leer). */}
         <div className={`grid gap-3 ${actionCount > 1 ? "sm:grid-cols-2" : ""}`}>
           {showCar && carDest && (
@@ -616,6 +621,14 @@ export default async function SpotPage({
           </Suspense>
         )}
       </div>
+
+      {/* Spots ohne Route: den Spot offline dabeihaben (lib/app-promo.ts). Wanderungen haben
+          ihren Hinweis schon unter der Karte, einer je Seite. AUSSERHALB des space-y-Stapels:
+          Versteckt (Schalter aus, Android) bliebe er dort letztes Kind, und die Sektion davor
+          bekäme den Abstand trotzdem. Der Abstand oben gehört zum Hinweis und fällt mit ihm weg. */}
+      {!(spot.route && spot.route.length >= 2) && (
+        <AppMoment placement="spot" className="px-4 pt-10 md:pt-12" />
+      )}
 
       {/* Ähnliche Spots – exakt in Sektionsbreite (px-4 wie die anderen Sektionen); das
           Karussell läuft innerhalb dieser Breite und ragt nicht rechts heraus. */}
