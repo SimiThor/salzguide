@@ -15,6 +15,8 @@ export type DeviceInput = {
   tripUntil: string | null;
   wantsConditions: boolean;
   wantsTrip: boolean;
+  /** Neuigkeiten (App 1.4+, Standard aus, docs/43). Fehlt bei älteren Apps = aus. */
+  wantsNews: boolean;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -33,7 +35,7 @@ export function parseDeviceInput(body: Record<string, unknown>, today: string): 
   const token = typeof body.token === "string" ? body.token.toLowerCase() : "";
   if (!UUID.test(installationId) || !TOKEN.test(token)) return null;
   if (body.env !== "sandbox" && body.env !== "production") return null;
-  for (const k of ["isLocal", "wantsConditions", "wantsTrip"] as const) {
+  for (const k of ["isLocal", "wantsConditions", "wantsTrip", "wantsNews"] as const) {
     if (body[k] !== undefined && typeof body[k] !== "boolean") return null;
   }
 
@@ -63,6 +65,7 @@ export function parseDeviceInput(body: Record<string, unknown>, today: string): 
     // Nur ausdrücklich „an" zählt: Ein fehlendes Feld (alte oder fehlerhafte App) ist nie eine Zustimmung.
     wantsConditions: body.wantsConditions === true,
     wantsTrip: body.wantsTrip === true,
+    wantsNews: body.wantsNews === true,
   };
 }
 

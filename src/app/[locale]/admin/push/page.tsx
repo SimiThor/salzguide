@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import NewsCancelButton from "@/components/admin/NewsCancelButton";
 import PushTestButton from "@/components/admin/PushTestButton";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -29,8 +31,9 @@ const KIND_LABEL: Record<string, string> = {
   swim: "Baden",
   snow: "Neuschnee",
   trip: "Reise-Tipp",
+  news: "Neuigkeit",
 };
-const KIND_EMOJI: Record<string, string> = { fog: "🌫️", clear: "🏔️", swim: "🏊", snow: "❄️", trip: "📍" };
+const KIND_EMOJI: Record<string, string> = { fog: "🌫️", clear: "🏔️", swim: "🏊", snow: "❄️", trip: "📍", news: "📣" };
 const COND_ORDER = ["fog", "clear", "swim", "snow"];
 const STATUS_LABEL: Record<string, string> = {
   planned: "geplant",
@@ -97,6 +100,14 @@ const dayFmt = new Intl.DateTimeFormat("de-AT", {
   month: "2-digit",
 });
 const timeFmt = new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" });
+const dateTimeFmt = new Intl.DateTimeFormat("de-AT", {
+  timeZone: "Europe/Vienna",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 const dayLabel = (d: string) => dayFmt.format(new Date(`${d}T12:00:00Z`));
 
 function relDay(d: string, today: string): string {
@@ -134,18 +145,78 @@ function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
 }
 
 /** Geräte und letzte Läufe. Scheitert eine Abfrage, fehlt nur diese Angabe. */
-async function loadStatus(): Promise<{ devices: number | null; beats: Beat[]; now: number }> {
+type NewsRow = {
+  id: string;
+  status: "scheduled" | "sent" | "canceled";
+  audience: "all" | "guests" | "locals";
+  send_at: string;
+  title: string;
+  body: string;
+  devices_planned: number | null;
+  sent: number;
+  opened: number;
+};
+
+async function loadStatus(): Promise<{ devices: number | null; newsDevices: number | null; beats: Beat[]; news: NewsRow[]; now: number }> {
   const now = Date.now();
   try {
     const service = createServiceClient();
-    const [d, b] = await Promise.all([
+    const [d, nd, b, n] = await Promise.all([
       service.from("push_devices").select("id", { count: "exact", head: true }).is("disabled_at", null),
+      service.from("push_devices").select("id", { count: "exact", head: true }).is("disabled_at", null).eq("wants_news", true),
       service.from("ops_heartbeats").select("job, last_run_at, ok").in("job", ["push-plan", "push-send"]),
+      service.rpc("push_news_list", { p_limit: 10 }),
     ]);
-    return { devices: d.error ? null : (d.count ?? 0), beats: b.error ? [] : ((b.data ?? []) as Beat[]), now };
+    return {
+      devices: d.error ? null : (d.count ?? 0),
+      newsDevices: nd.error ? null : (nd.count ?? 0),
+      beats: b.error ? [] : ((b.data ?? []) as Beat[]),
+      news: n.error ? [] : ((n.data ?? []) as NewsRow[]),
+      now,
+    };
   } catch {
-    return { devices: null, beats: [], now };
+    return { devices: null, newsDevices: null, beats: [], news: [], now };
   }
+}
+
+const AUDIENCE_LABEL: Record<NewsRow["audience"], string> = { all: "Alle", guests: "Gäste hier", locals: "Salzburger" };
+
+/** Neuigkeiten: geplante mit Absagen, gesendete mit Zahlen. Geplant und über 2 h fällig = Zeitplan ausgefallen. */
+function NewsList({ news, now, locale, devices }: { news: NewsRow[]; now: number; locale: string; devices: number | null }) {
+  return (
+    <section>
+      <SectionTitle right={devices === null ? undefined : `${devices} ${devices === 1 ? "Gerät" : "Geräte"} mit Schalter`}>
+        Neuigkeiten
+      </SectionTitle>
+      <div className={GROUP}>
+        <Link href={`/${locale}/admin/push/neu`} className={`${SUMMARY} text-accent`}>
+          <KindIcon kind="news" />
+          <span className="flex-1 text-[16px] font-medium">Neuigkeit schreiben</span>
+          <Chevron />
+        </Link>
+        {news.map((n) => {
+          const at = new Date(n.send_at);
+          const overdue = n.status === "scheduled" && now - at.getTime() > 2 * 3_600_000;
+          const line =
+            n.status === "canceled"
+              ? "abgesagt"
+              : n.status === "scheduled"
+                ? `${overdue ? "überfällig" : "geplant"} · ${dateTimeFmt.format(at)} · ${AUDIENCE_LABEL[n.audience]}`
+                : `${dateTimeFmt.format(at)} · an ${n.sent} · ${n.opened} geöffnet`;
+          return (
+            <div key={n.id} className="flex items-start gap-3 border-t border-black/[0.06] px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className={`text-[15px] font-semibold ${n.status === "canceled" ? "text-muted line-through" : "text-ink"}`}>{n.title}</p>
+                <p className="text-[14px] leading-snug text-ink/75">{n.body}</p>
+                <p className={`mt-1 text-[12px] tabular-nums ${overdue ? "font-semibold text-accent" : "text-muted"}`}>{line}</p>
+              </div>
+              {n.status === "scheduled" && <NewsCancelButton id={n.id} />}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 async function load() {
@@ -214,6 +285,7 @@ const KIND_TINT: Record<string, string> = {
   swim: "bg-cyan-500/12",
   snow: "bg-blue-400/12",
   trip: "bg-accent/10",
+  news: "bg-amber-500/12",
 };
 
 const GROUP = "overflow-hidden rounded-[22px] bg-white shadow-sm ring-1 ring-black/[0.04]";
@@ -470,6 +542,8 @@ export default async function AdminPushPage({
       </div>
 
       <PushTestButton />
+
+      <NewsList news={status.news} now={now} locale={locale} devices={status.newsDevices} />
 
       {nextDay && (
         <section>

@@ -319,6 +319,7 @@ const dev = (id: string, o: Partial<DeviceRow> = {}): DeviceRow => ({
   tripUntil: null,
   wantsConditions: true,
   wantsTrip: true,
+  wantsNews: false,
   lastSeenAt: LAST_SEEN,
   unopenedStreak: 0,
   ...o,
@@ -376,6 +377,8 @@ pruefe(!stillWanted("clear", D, dev("a", { isLocal: false })), "Senden B: von Lo
 pruefe(!stillWanted("snow", D, guest("g", shiftDay(D, 3), shiftDay(D, 5))), "Senden B: Reise verschoben -> nein");
 pruefe(stillWanted("trip", D, guest("g", D, T)), "Senden T: Gast am Reisetag -> ja");
 pruefe(!stillWanted("trip", D, guest("g", D, T, { wantsTrip: false })), "Senden T: Tipps ausgeschaltet -> nein");
+pruefe(stillWanted("news", D, dev("n", { wantsNews: true, wantsConditions: false, isLocal: false })), "Senden Neuigkeit: nur der Schalter zählt (Zielgruppe prüfte das Verteilen)");
+pruefe(!stillWanted("news", D, dev("n", { wantsNews: false })), "Senden Neuigkeit: Schalter aus -> nein");
 pruefe(!stillWanted("trip", D, guest("g", null as unknown as string, null as unknown as string)), "Senden T: Reisetage gelöscht -> nein");
 pruefe(!stillWanted("trip", D, dev("a", { tripFrom: D, tripUntil: T })), "Senden T: auf Local gewechselt -> nein");
 
@@ -384,6 +387,8 @@ pruefe(inQuietHours(viennaWallClock(D, 21)) && inQuietHours(new Date(viennaWallC
 pruefe(!inQuietHours(viennaWallClock(D, 8)) && !inQuietHours(viennaWallClock(D, 20, 59)), "Ruhezeit: 8:00 und 20:59 -> nein");
 gleich(apnsExpiry("trip", D), viennaWallClock(D, 10, 30).getTime(), "Ablauf Tipp 8:30 -> 10:30");
 gleich(apnsExpiry("fog", D), viennaWallClock(D, 20, 30).getTime(), "Ablauf B 18:30 -> 20:30 (vor 21 Uhr)");
+gleich(apnsExpiry("news", D, viennaWallClock(D, 10, 0).getTime()), viennaWallClock(D, 12, 0).getTime(), "Ablauf Neuigkeit verteilt 10:00 -> 12:00");
+gleich(apnsExpiry("news", D, viennaWallClock(D, 19, 30).getTime()), viennaWallClock(D, 21, 0).getTime(), "Ablauf Neuigkeit 19:30 -> 21:00 (nie in die Ruhezeit)");
 gleich(apnsExpiry("fog", "2026-03-29"), viennaWallClock("2026-03-29", 20, 30).getTime(), "Ablauf B am Umstellungstag in Wiener Zeit");
 gleich([maybeDelivered("stuck_sending"), maybeDelivered("unclear:timeout"), maybeDelivered("BadTopic"), maybeDelivered(null)], [true, true, false, false], "Vielleicht zugestellt zählt wie gesendet");
 
@@ -744,7 +749,7 @@ abschnitt("5. device-input");
   const TOKEN = "ab".repeat(32);
   const ok = { installationId: ID, token: TOKEN, env: "production", isLocal: false, tripFrom: "2026-12-10", tripUntil: "2026-12-15", wantsConditions: true, wantsTrip: false };
   const p = (o: Record<string, unknown>) => parseDeviceInput({ ...ok, ...o }, TODAY);
-  gleich(p({}), { installationId: ID, token: TOKEN, env: "production", isLocal: false, tripFrom: "2026-12-10", tripUntil: "2026-12-15", wantsConditions: true, wantsTrip: false }, "gültige Eingabe wird vollständig übernommen");
+  gleich(p({}), { installationId: ID, token: TOKEN, env: "production", isLocal: false, tripFrom: "2026-12-10", tripUntil: "2026-12-15", wantsConditions: true, wantsTrip: false, wantsNews: false }, "gültige Eingabe wird vollständig übernommen");
   gleich(p({ installationId: ID.toUpperCase(), token: "AB".repeat(32) })?.token, TOKEN, "Token in Großbuchstaben wird klein");
   gleich(p({ installationId: ID.toUpperCase() })?.installationId, ID, "UUID in Großbuchstaben wird klein");
   gleich(p({ env: "sandbox" })?.env, "sandbox", "env sandbox ist gültig");
@@ -782,7 +787,8 @@ abschnitt("5. device-input");
   gleich(p({ tripFrom: "2026-12-05", tripUntil: "2026-12-07" })?.tripUntil, null, "Reise endete gestern: verworfen");
   gleich(p({ tripFrom: null, tripUntil: null })?.tripFrom, null, "beide Reisetage null -> gültig ohne Reise");
   const min = parseDeviceInput({ installationId: ID, token: TOKEN, env: "sandbox" }, TODAY);
-  gleich(min, { installationId: ID, token: TOKEN, env: "sandbox", isLocal: false, tripFrom: null, tripUntil: null, wantsConditions: false, wantsTrip: false }, "Standardwerte: fehlende Schalter = aus (nie stille Zustimmung), isLocal false, keine Reise");
+  gleich(min, { installationId: ID, token: TOKEN, env: "sandbox", isLocal: false, tripFrom: null, tripUntil: null, wantsConditions: false, wantsTrip: false, wantsNews: false }, "Standardwerte: fehlende Schalter = aus (nie stille Zustimmung), isLocal false, keine Reise");
+  gleich([p({ wantsNews: true })?.wantsNews, p({ wantsNews: "true" }), p({})?.wantsNews], [true, null, false], "wantsNews: nur echtes true an, Text abgelehnt, fehlt = aus (alte App)");
   gleich([p({ wantsConditions: true })?.wantsConditions, p({ wantsTrip: true })?.wantsTrip, p({ wantsConditions: "true" })?.wantsConditions], [true, true, null], "Schalter nur bei echtem true an, Text \"true\" wird abgelehnt");
   gleich(p({ isLocal: true })?.isLocal, true, "isLocal true wird übernommen");
   gleich(p({ wantsConditions: false })?.wantsConditions, false, "wantsConditions false wird übernommen");
@@ -845,6 +851,9 @@ abschnitt("6. apns");
     apnsBody({ messageId: null, title: "Testmitteilung", body: "x", payload: { k: null, id: null, s: null, img: null, lvl: "active" } }),
   );
   gleich(test.sg, { m: null, k: null, id: null, s: null, img: null }, "apnsBody Test: sg ganz leer (App öffnet nur sich)");
+  const news = JSON.parse(apnsBody({ messageId: "m-9", title: "T", body: "B", payload: { k: "news", id: null, s: null, img: null, lvl: "active", ev: "ev-1" } }));
+  gleich([news.sgEvent, news.aps["thread-id"], news.sg.k], ["ev-1", "news", "news"], "apnsBody Neuigkeit mit Event: sgEvent oben (wie Event-Erinnerung), eigener Stapel");
+  gleich("sgEvent" in JSON.parse(apnsBody(msg("active", null))), false, "apnsBody ohne Event: kein sgEvent");
   gleich([test.aps["thread-id"], test.aps.sound], ["test", "default"], "apnsBody Test: eigener Stapel, mit Ton");
 
   const voll = { APNS_KEY_ID: "KEY123", APNS_TEAM_ID: "TEAM456", APNS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----" };

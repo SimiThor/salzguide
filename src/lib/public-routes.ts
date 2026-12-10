@@ -41,6 +41,7 @@ const PUBLIC_ROUTES: RegExp[] = [
   // (new, anchors, neu, gebiete) sind mit abgedeckt.
   /^\/admin$/,
   /^\/admin\/(events|push|settings|tours|users)$/,
+  /^\/admin\/push\/neu$/,
   /^\/admin\/events\/[^/]+$/,
   /^\/admin\/settings\/(analytics|app|home|intro-videos|mails|system|voices)$/,
   /^\/admin\/spots\/[^/]+$/,

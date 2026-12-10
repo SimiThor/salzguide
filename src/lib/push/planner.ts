@@ -34,6 +34,8 @@ export type DeviceRow = {
   tripUntil: string | null;
   wantsConditions: boolean;
   wantsTrip: boolean;
+  /** Neuigkeiten aus dem Admin (docs/43). */
+  wantsNews: boolean;
   /** Letzter App-Start (ms). */
   lastSeenAt: number;
   /** Gesendete Mitteilungen in Folge ohne Öffnen (Versand zählt, Öffnen und App-Start setzen 0). */
@@ -175,6 +177,8 @@ export function tripAudience(d: DeviceRow, today: string): boolean {
 /** Beim Senden: Will das Gerät die geplante Mitteilung noch? Gleiche Regel wie beim Planen, am Tag der Planung.
  *  Wer nach dem Planen einen Schalter ausschaltet, auf Gast wechselt oder die Reise ändert, bekommt sie nicht. */
 export function stillWanted(kind: string, localDate: string, d: DeviceRow): boolean {
+  // Neuigkeit: Zielgruppe und Pause hat push_news_fanout beim Verteilen geprüft, hier zählt nur noch der Schalter.
+  if (kind === "news") return d.wantsNews;
   return kind === "trip" ? tripAudience(d, localDate) : conditionsAudience(d, localDate);
 }
 

@@ -39,6 +39,8 @@ export async function PUT(req: Request) {
       p_trip_until: input.tripUntil,
       p_wants_conditions: input.wantsConditions,
       p_wants_trip: input.wantsTrip,
+      // Braucht Migration 0080 (vor dem Merge eingespielt).
+      p_wants_news: input.wantsNews,
     });
     if (error) throw new Error(`push_register_device: ${error.message}`);
     return appJson({ ok: true }, "no-store");
@@ -72,6 +74,7 @@ export async function DELETE(req: Request) {
         disabled_reason: "user_off",
         wants_conditions: false,
         wants_trip: false,
+        wants_news: false,
         trip_from: null,
         trip_until: null,
       })

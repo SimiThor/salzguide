@@ -51,7 +51,15 @@ export type PushPayloadInput = {
   title: string;
   body: string;
   /** k null = Testmitteilung: Tippen öffnet nur die App (mit Art, aber ohne Spot zeigte sie das Pro-Fenster). */
-  payload: { k: string | null; id: string | null; s: string | null; img: string | null; lvl: "active" | "passive" };
+  payload: {
+    k: string | null;
+    id: string | null;
+    s: string | null;
+    img: string | null;
+    lvl: "active" | "passive";
+    /** Neuigkeit mit Event: Die App öffnet es über sgEvent, wie bei den Event-Erinnerungen. */
+    ev?: string | null;
+  };
 };
 
 /** Der JSON-Inhalt der Mitteilung. Nie Time Sensitive (doku/MITTEILUNGEN.md › Regeln gegen Nerven). */
@@ -66,6 +74,7 @@ export function apnsBody(m: PushPayloadInput): string {
       ...(m.payload.img ? { "mutable-content": 1 } : {}),
     },
     sg: { m: m.messageId, k: m.payload.k, id: m.payload.id, s: m.payload.s, img: m.payload.img },
+    ...(m.payload.ev ? { sgEvent: m.payload.ev } : {}),
   });
 }
 
