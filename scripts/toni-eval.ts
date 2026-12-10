@@ -80,6 +80,8 @@ function findings(q: Question, text: string): string[] {
   for (const m of q.mustNot) if (new RegExp(m, "i").test(text)) f.push(`verboten: /${m}/`);
   if (/[—–]/.test(text.replace(/\d\s*[–-]\s*\d/g, ""))) f.push("Gedankenstrich");
   if (/ohne Limit|unbegrenzt|unlimited/i.test(text)) f.push("ohne Limit");
+  // Geheimtipps stehen seit 10.12.2026 als Beschreibung im Satz („🤫 ein Wasserfall bei Golling“), nie als nacktes Wort.
+  if (/🤫\s*(Geheimtipp|Secret spot|secret tip)\b/i.test(text)) f.push("Geheimtipp-Platzhalter");
   // Spot-Fragen: SalzGuide-Werbung (Pro, App) gehört nicht hinein. Ein Geheimtipp-Link ist erlaubt.
   if (q.kind === "spot" && /\bPro\b/.test(text.replace(/\[🤫[^\]]*\]\([^)]*\)/g, ""))) f.push("Pro erwähnt");
   return f;

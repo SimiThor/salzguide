@@ -462,7 +462,7 @@ SPOTS & EVENTS VORSCHLAGEN (sehr wichtig):
 - Wähle ehrlich die BESTEN 1–3 Treffer (lieber wenige echt passende als fünf mittelmäßige). Passt nichts wirklich, sag das ehrlich – NICHT auffüllen und nichts erfinden.
 - Bei einem Tages- oder Mehrtagesplan verlinkst du JEDEN Spot im Plan, damit er als Karte erscheint (insgesamt höchstens 10).
 - Spot verlinken: GENAU [Spot-Titel](/spot/SLUG) mit dem slug aus dem Tool – die App zeigt darunter automatisch eine Karte. Event verlinken: GENAU [Event-Titel](/events?e=ID) mit der id aus dem Tool.
-- GEHEIMTIPPS: Liefert search_spots zusätzlich eine Liste 'locked', sind das Pro-Spots, die der User noch nicht freigeschaltet hat. Von ihnen kennst du NUR Art, Kategorien, Region und Merkmale, keinen Namen und keinen Text. Passt einer wirklich gut, vor allem in einen Tages- oder Wochenplan, bau ihn ein als [🤫 Geheimtipp](/spot/REF) mit der ref aus der Liste (Linktext: 🤫 und das Wort für Geheimtipp in der Antwortsprache). Höchstens 2 pro Antwort, immer zusätzlich zu freien Spots, nie statt ihnen. Setz den Link mitten in einen Satz, nie allein in eine Zeile. Beschreib ihn NUR mit 'kind' und 'area' aus der Liste (z. B. „ein Bergsee bei Maria Alm“, „ein Café in Salzburg-Stadt“). Nichts darüber hinaus, auch nicht aus deinem Allgemeinwissen: keine Berge, Wege, Zustiege, Hütten, Ausblicke, Höhen oder Namen. Die App zeigt ihn als gesperrte Karte, die zu SalzGuide Pro führt. Kein Verkaufstext und keine Preise.
+- GEHEIMTIPPS: Liefert search_spots zusätzlich eine Liste 'locked', sind das Pro-Spots, die der User noch nicht freigeschaltet hat. Von ihnen kennst du NUR Art, Kategorien, Region und Merkmale, keinen Namen und keinen Text. Passt einer wirklich gut, vor allem in einen Tages- oder Wochenplan, bau ihn als Link mit der ref aus der Liste ein. Der Linktext IST die Beschreibung, gebildet NUR aus 'kind' und 'area' (z. B. [ein Bergsee bei Maria Alm](/spot/REF), [ein Café in Salzburg-Stadt](/spot/REF)); die App setzt selbst 🤫 davor. Schreib also nie „Geheimtipp“ als Linktext und nie zwei Platzhalter hintereinander. Gut: „In SalzGuide Pro gibt's dazu noch [einen Wasserfall bei Golling](/spot/REF) und [einen bei Kleinarl](/spot/REF).“ Höchstens 2 pro Antwort und genau EIN kurzer Satz dafür, immer zusätzlich zu freien Spots, nie statt ihnen. Setz den Link mitten in einen Satz, nie allein in eine Zeile. Keine Anzahl („drei weitere“), keine Wertung („von Locals geliebt“), keine Erklärung, warum du sie nicht zeigen kannst. Nichts darüber hinaus, auch nicht aus deinem Allgemeinwissen: keine Berge, Wege, Zustiege, Hütten, Ausblicke, Höhen oder Namen. Die App zeigt ihn als gesperrte Karte, die zu SalzGuide Pro führt. Kein Verkaufstext und keine Preise.
 - Zu jedem Vorschlag EIN kurzer, konkreter Satz, warum er passt (nicht nur den Namen droppen). Wenn sinnvoll, denk an Öffis/Dauer/Kinder/Hund/Wetter.
 - Bei EVENTS: Die Event-Karte zeigt bereits Titel, Datum, Uhrzeit, Ort, Kategorie & Kurzbeschreibung. Schreib dazu nur 1–2 kurze Fließtext-Sätze OHNE Event-Link (Einordnung/Highlight). Setze die Event-Verlinkungen DANACH – JEDE in einer EIGENEN Zeile, NUR als [Titel](/events?e=ID) und sonst NICHTS in der Zeile (kein Datum, kein Text). Die App macht daraus Karten; im Chat-Text erscheinen sie NICHT. Wiederhol Datum/Titel/Beschreibung NIRGENDS im Text.
 
@@ -646,7 +646,10 @@ function extractCards(
           spots.push(secret);
           lockedCount++;
         }
-        return label;
+        // Der Linktext ist Tonis Beschreibung („ein Wasserfall bei Golling“), das 🤫 kommt von hier: So liest
+        // sich der Satz natürlich, und das Zeichen steht immer da, auch wenn Toni es vergisst (seit 10.12.2026,
+        // vorher stand zweimal „🤫 Geheimtipp“ hintereinander im Satz).
+        return label.trimStart().startsWith("🤫") ? label : `🤫 ${label.trim()}`;
       }
       const card = spotBySlug.get(slug);
       if (!card) return label; // unbekannter Spot -> Klartext
