@@ -1361,14 +1361,12 @@ html:not([data-sg-moments="on"]) .sg-app-moment {
    wandert die Leiste mit dem Inhalt weg und die Kopfleiste rückt nach, bis sie oben steht:
    genau wie Apples eigenes Banner in Safari. Nur die Kopfleisten tragen .sg-appbar-follow.
    --sg-appbar-y ist der Versatz: voll, solange die Leiste ganz zu sehen ist, dann weniger.
-   Wo die Seite das kann, rechnet der Browser ihn selbst aus der Scrollposition (ruckelfrei,
-   ohne JavaScript); sonst setzt ihn LaunchBar.tsx beim Scrollen. Auf Seiten ohne Leiste
-   (Karten, Navigation, Admin) greift nichts davon: :has() findet sie dort nicht. */
-/* Feste Pixel statt calc()/var(): Safari (iOS 27) nimmt eine berechnete animation-range bzw.
-   var() im Keyframe nicht an und lief dann über die ganze Seitenlänge, die Kopfleiste blieb
-   stehen und zwischen ihr und der Leiste klaffte eine Lücke (Simulator, 10.12.2026). Die
-   safe-area oben braucht es nicht: In der Web-App vom Home-Bildschirm, wo sie > 0 ist, zeigt
-   das Startskript keine Leiste, und in Safari liegt die Seite unter der Statusleiste. */
+   Den laufenden Wert setzt LaunchBar.tsx beim Scrollen, in jedem Browser gleich. KEINE
+   scroll-gesteuerte Animation (animation-timeline): Safari 27 am Mac liess die Kopfleiste
+   damit auf halbem Weg stehen, darüber klaffte ein leerer Streifen (Anton 10.12.2026). Hier
+   steht nur der Anfangswert bis zum Laden des Skripts (Seite oben, Leiste ganz zu sehen).
+   Auf Seiten ohne Leiste (Karten, Navigation, Admin) greift nichts davon: :has() findet sie
+   dort nicht. */
 :root {
   --sg-appbar-h: 68px;
 }
@@ -1382,35 +1380,6 @@ html[data-sg-appbar="on"]:has(.sg-appbar) {
 }
 .sg-appbar-follow {
   transform: translateY(var(--sg-appbar-y, 0px));
-}
-@supports (animation-timeline: scroll()) {
-  html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-follow {
-    animation: sg-appbar-follow-68 linear both;
-    animation-timeline: scroll(root block);
-    animation-range: 0 68px;
-  }
-  @media (min-width: 768px) {
-    html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-follow {
-      animation-name: sg-appbar-follow-56;
-      animation-range: 0 56px;
-    }
-  }
-}
-@keyframes sg-appbar-follow-68 {
-  from {
-    transform: translateY(68px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes sg-appbar-follow-56 {
-  from {
-    transform: translateY(56px);
-  }
-  to {
-    transform: translateY(0);
-  }
 }
 .sg-appbar {
   height: var(--sg-appbar-h);
