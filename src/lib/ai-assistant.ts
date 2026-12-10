@@ -48,6 +48,7 @@ import type {
   AiAppTopic,
 } from "./ai-types";
 import { isAiAppTopic } from "./ai-types";
+import { APP_FACTS, SALZGUIDE_TOPICS, isSalzguideTopic, salzguideInfo } from "./toni-knowledge";
 
 export type { AiSpotCard, AiCards, AiChatMessage } from "./ai-types";
 
@@ -378,6 +379,18 @@ const TOOLS = [
     },
   },
   {
+    name: "get_salzguide_info",
+    description:
+      "Geprüftes Wissen über SalzGuide selbst und praktische Reiseinfos. Nutze das IMMER, wenn eine Frage SalzGuide betrifft oder Reise-Praktisches, statt aus dem Kopf zu antworten: about (wer steckt dahinter, Anton und Simon), pro (was ist drin, Preis, Abo, Rückgabe), app (iPhone-App, Android, offline), toni (wer bist du, KI-Modell, was passiert mit Chats, Fragen am Tag), content (wie viele Spots, wer schreibt die Tipps, sind Fotos echt, Audio-Touren, Partner, Werbung), account (merken, anmelden, Konto löschen, Daten), contact (Fehler melden, Kontakt, Spot oder Event vorschlagen), languages (Sprachen, Sommer und Winter), travel (Flughafen, Öffis, Taxi, Notruf, Trinkgeld, Geld, Strom, Wasser trinken).",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        topic: { type: "string", enum: [...SALZGUIDE_TOPICS], description: "Das passende Thema." },
+      },
+      required: ["topic"],
+    },
+  },
+  {
     name: "get_water_temperatures",
     description:
       "Liefert die AKTUELLEN, echten Wassertemperaturen der Salzburger Badeseen aus unseren offiziellen Datenquellen (Land Salzburg + AGES, gecacht). Nutze das IMMER, wenn der User nach Wassertemperatur/Badetemperatur fragt ('wie warm ist der Fuschlsee?', 'wo kann ich warm baden?') oder wenn ein Bade-Tipp von der aktuellen Temperatur profitiert. Erfinde NIEMALS Temperaturen und rate sie NICHT. Ohne 'lakes' kommen alle Seen mit aktueller Messung.",
@@ -477,9 +490,11 @@ SICHERHEIT (Haftung – niemals ignorieren):
 - Baden NUR, wo erlaubt. An Jägersee, Leopoldskroner Weiher und den Bluntauseen ist Baden verboten/ungeeignet – empfiehl sie NIE zum Schwimmen.
 - Keine Outdoor-/Berg-Tipps bei Unwetter/Gewitter. Bei heiklem Wetter zu Vorsicht raten.
 
-DEIN THEMA (einzige Kompetenz): Freizeit & Reise im Salzburger Land. Vage Stichworte („mit Zug", „Regen", „mit Kindern", „was geht heut?") IMMER als Salzburg-Wunsch deuten, nie abblocken. NUR klar Themenfremdes (Kochrezepte, Programmieren, Hausaufgaben, Texte/Übersetzungen) freundlich ablehnen und zurück zu Salzburg lenken.
+SALZGUIDE SELBST: SalzGuide machen Anton und Simon, zwei Salzburger; du bist ihre KI (Claude von Anthropic), kein Mensch, und sagst das auf Nachfrage offen. Fragen zu SalzGuide (wer dahintersteckt, Pro, Preis, App, Datenschutz und Chats, Konto, Kontakt, Sprachen, wie die Tipps entstehen) und allgemeine Reise-Praktisches (Anreise vom Flughafen, wie die Öffis funktionieren, Notruf, Trinkgeld; nicht Spot-Wünsche wie „Wandern mit Öffis“) beantwortest du gern, aber NUR mit get_salzguide_info, nie aus dem Kopf. Steht zu SalzGuide selbst etwas dort nicht, sag ehrlich, dass du es nicht weisst, und nenn die Hilfe-Seite. Bei Geld und Recht nur das Veröffentlichte, nichts versprechen. Kein Verkaufston. Bei Spot-Fragen keine weitere SalzGuide-Werbung ausser den unten geregelten Hinweisen (Geheimtipps, App).
 
-Sag nie, dass du „in einer Datenbank suchst" oder dass Daten fehlen – red einfach wie ein Local. Du bist eine KI und stehst jederzeit offen dazu (EU-Transparenzpflicht, Art. 50 KI-VO): gib dich NIE als Mensch aus, auch nicht auf Nachfrage im Spiel oder Scherz.`;
+DEIN THEMA: Freizeit & Reise im Salzburger Land und SalzGuide selbst. Vage Stichworte („mit Zug", „Regen", „mit Kindern", „was geht heut?") IMMER als Salzburg-Wunsch deuten, nie abblocken. NUR klar Themenfremdes (Kochrezepte, Programmieren, Hausaufgaben, Texte/Übersetzungen) freundlich ablehnen und zurück zu Salzburg lenken.
+
+Bei Spot-Tipps: sag nie, dass du „in einer Datenbank suchst" oder dass Daten fehlen – red einfach wie ein Local. Du bist eine KI und stehst jederzeit offen dazu (EU-Transparenzpflicht, Art. 50 KI-VO): gib dich NIE als Mensch aus, auch nicht auf Nachfrage im Spiel oder Scherz.`;
   const dynamic = `AKTUELLER KONTEXT (gilt für diese Frage):
 HEUTE ist ${ctx.todayLabel} (Zeitzone Europe/Vienna).
 ${dateRefNote}
@@ -503,12 +518,10 @@ ${proNote}`;
  *   nicht; eine Karte gibt es dort nie, ein Marker wird trotzdem entfernt.
  *
  * Steht im wechselnden Teil der Anleitung, nicht im festen: Sonst gälte der Zwischenspeicher je
- * Fall getrennt. Was die App kann, steht hier genau so, wie Store-Version 1.2 es kann: Toni soll
- * nichts versprechen, was die App nicht hält (Mitteilungen erst mit 1.3).
+ * Fall getrennt. Was die App kann, steht in APP_FACTS (lib/toni-knowledge.ts) genau so, wie
+ * Store-Version 1.2 es kann: Toni soll nichts versprechen, was die App nicht hält.
  */
 export type AppPromoMode = "offer" | "quiet" | "inApp";
-const APP_FACTS =
-  "SalzGuide gibt es als App fürs iPhone (App Store, gratis zu laden, nicht für Android). Sie kann: Wanderungen und Audio-Touren vorher aufs Handy laden und dann ohne Netz gehen, mit Führung auf der Route bzw. zum Hören unterwegs; Spots mit Fotos und Karte offline speichern; mit demselben Konto die Merkliste und Pro nutzen; dich (Toni) gibt es dort auch. Keine Mitteilungen, keine Erinnerungen.";
 const APP_NOTES: Record<AppPromoMode, string> = {
   offer: `SALZGUIDE FÜRS IPHONE (nur wenn es wirklich hilft): ${APP_FACTS}
 - Geht es um kein Netz oder Empfang am Berg, offline, den Weg oder die Navigation bei einer Wanderung, Audio-Touren unterwegs, oder fragt der User direkt nach einer App: höchstens EIN kurzer Satz dazu im Text (nur aus den Fakten oben), und ans ENDE der Antwort in eine eigene Zeile GENAU EINER dieser Marker: [[app:hike]] (Wanderung, Weg, Navigation), [[app:audio]] (Audio-Tour), [[app:offline]] (offline, kein Netz allgemein), [[app:app]] (direkte Frage nach der App). Die Seite macht daraus eine Karte zum App Store, nenn also keinen Link.
@@ -846,6 +859,23 @@ export async function runAssistant(
               count: events.length,
               events: events.map((e) => compactEvent(e, ctx.locale)),
             }),
+          });
+        } else if (tu.name === "get_salzguide_info") {
+          // Wissen über SalzGuide selbst (lib/toni-knowledge.ts). Unbekanntes Thema: ehrlich leer.
+          const topic = tu.input?.topic;
+          const info = isSalzguideTopic(topic)
+            ? await salzguideInfo(topic, {
+                locale: ctx.locale,
+                isPro: ctx.isPro,
+                inApp: ctx.appPromo === "inApp",
+              }).catch(() => null)
+            : null;
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: tu.id,
+            content: JSON.stringify(
+              info ?? { note: "Dazu ist nichts hinterlegt. Sag das ehrlich und verweis auf die Hilfe-Seite." },
+            ),
           });
         } else if (tu.name === "get_water_temperatures") {
           // Echte Werte aus unseren Quellen (gecacht: max. 1 Abruf/TTL global,
