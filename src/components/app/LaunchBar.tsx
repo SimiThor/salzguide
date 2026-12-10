@@ -25,26 +25,34 @@ export default function LaunchBar() {
     if (!bar || d.getAttribute("data-sg-appbar") !== "on") return;
     trackAppPromo("view", "launch-bar", locale);
 
-    // Wo der Browser die Kopfleiste selbst an der Scrollposition führt (Safari 26, Chrome),
-    // ist hier nichts zu tun. Sonst rechnet dieser Hörer den Versatz nach.
-    if (typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()")) return;
-    let raf = 0;
+    // Versatz der Kopfleisten: so weit, wie die Leiste noch zu sehen ist. Immer hier, in jedem
+    // Browser gleich. Die scroll-gesteuerte CSS-Animation dafür blieb in Safari 27 am Mac auf
+    // halbem Weg stehen: Die Seite scrollte weiter, die Kopfleiste nicht, darüber ein leerer
+    // Streifen und ein Stück Bild (Anton 10.12.2026). Beim Gummiband ganz oben (scrollY < 0)
+    // wandert die Kopfleiste mit der Leiste nach unten, wie der Inhalt.
+    let height = bar.offsetHeight;
+    let last = Number.NaN;
     const apply = () => {
-      raf = 0;
       if (d.getAttribute("data-sg-appbar") !== "on") return;
-      const y = Math.max(0, bar.offsetHeight - window.scrollY);
+      const y = Math.max(0, height - window.scrollY);
+      if (y === last) return;
+      last = y;
       d.style.setProperty("--sg-appbar-y", `${y}px`);
     };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(apply);
-    };
+    // Höhe wechselt an der Breitengrenze (68/56 px) oder mit der Schrift: neu messen.
+    const resize = new ResizeObserver(() => {
+      height = bar.offsetHeight;
+      apply();
+    });
+    resize.observe(bar);
     apply();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", apply, { passive: true });
+    // Zurück aus dem Verlauf (bfcache) steht die Seite schon gescrollt da, ohne Scroll-Ereignis.
+    window.addEventListener("pageshow", apply);
     return () => {
-      if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      resize.disconnect();
+      window.removeEventListener("scroll", apply);
+      window.removeEventListener("pageshow", apply);
       d.style.removeProperty("--sg-appbar-y");
     };
   }, [locale]);
