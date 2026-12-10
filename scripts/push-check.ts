@@ -31,6 +31,7 @@ import { fetchForecast, forecastUrl, parseGeoJson, POINTS_PER_REQUEST, type Hour
 import {
   conditionSpots,
   conditionsAudience,
+  HISTORY_DAYS,
   isBraked,
   LIMITS,
   plan,
@@ -354,7 +355,7 @@ const mkctx = (o: Partial<PlanContext> & { spotList?: SpotInfo[] } = {}): PlanCo
 
 // seasonOf, Zielgruppen
 gleich([seasonOf("2026-04-30"), seasonOf("2026-05-01"), seasonOf("2026-10-31"), seasonOf("2026-11-01")], ["winter", "summer", "summer", "winter"], "seasonOf: Mai bis Oktober Sommer, sonst Winter");
-gleich(LIMITS, { conditionsPerWeek: 2, spotRepeatDays: 14, brakeUnopened: 3, lockedEveryDays: 7 }, "LIMITS: 2 B pro Woche, 14 Tage Spot-Sperre, Bremse bei 3, 1 Geheimtipp in 7 Tagen");
+gleich(LIMITS, { conditionsPerWeek: 2, spotRepeatDays: 14, spotRepeatDaysLocal: 30, brakeUnopened: 3, lockedEveryDays: 7 }, "LIMITS: 2 B pro Woche, 14 Tage Spot-Sperre (Locals 30), Bremse bei 3, 1 Geheimtipp in 7 Tagen");
 pruefe(conditionsAudience(dev("a"), D), "Zielgruppe B: Local ja");
 pruefe(!conditionsAudience(dev("a", { wantsConditions: false }), D), "Zielgruppe B: Local mit Schalter aus nein");
 pruefe(conditionsAudience(guest("g", T, T), D), "Zielgruppe B: Gast, morgen ist Anreisetag -> ja (Vorabend)");
@@ -476,12 +477,17 @@ gleich([maybeDelivered("stuck_sending"), maybeDelivered("unclear:timeout"), mayb
   const r = (d: number, o: Partial<HistoryRow> = {}) => plan(ctx, [dev("a")], [his("a", shiftDay(D, -d), { kind: "trip", spotId: "s1", ...o })]);
   gleich([r(1).messages.length, r(1).skipped.nichts_passt], [0, 1], "Spot-Sperre: gestern gesendet -> gesperrt");
   gleich(r(13).messages.length, 0, "Spot-Sperre: vor 13 Tagen -> noch gesperrt (14. Tag)");
-  gleich(r(14).messages.length, 1, "Spot-Sperre: vor 14 Tagen -> am 15. Tag wieder erlaubt");
+  const gast = (d: number) => plan(ctx, [guest("a")], [his("a", shiftDay(D, -d), { kind: "trip", spotId: "s1" })]).messages.length;
+  gleich([gast(13), gast(14)], [0, 1], "Spot-Sperre Gäste: vor 13 Tagen gesperrt, am 15. Tag wieder erlaubt");
   gleich(r(1, { status: "failed" }).messages.length, 1, "Spot-Sperre: fehlgeschlagene Zeile sperrt nicht");
   gleich(r(5, { kind: "fog" }).messages.length, 0, "Spot-Sperre: auch ein B-Spot vor 5 Tagen sperrt");
   const zwei = mkctx({ spotList: [spot("s1"), spot("s2")], candidates: [cand("fog", "s1", 9), cand("fog", "s2", 1)] });
   gleich(plan(zwei, [dev("a")], [his("a", shiftDay(D, -3), { kind: "trip", spotId: "s1" })]).messages[0]?.spot_id, "s2", "Spot-Sperre: gesperrter bester Spot -> nächster Kandidat");
   gleich(plan(zwei, [dev("a")], []).messages[0]?.spot_id, "s1", "Kandidaten: höchste Wertung zuerst");
+  // Locals: 30 Tage (Anton 10.12.2026)
+  const lokal = (d: number) => plan(ctx, [dev("a", { isLocal: true })], [his("a", shiftDay(D, -d), { kind: "fog", spotId: "s1" })]).messages.length;
+  gleich([lokal(14), lokal(29), lokal(30)], [0, 0, 1], "Spot-Sperre Locals: vor 14 und 29 Tagen gesperrt, am 31. Tag wieder erlaubt");
+  gleich(HISTORY_DAYS, 30, "HISTORY_DAYS deckt die längste Spot-Sperre ab");
 }
 
 // Selbstbremse (Zähler am Gerät: Versand zählt hoch, Öffnen und App-Start setzen 0)
