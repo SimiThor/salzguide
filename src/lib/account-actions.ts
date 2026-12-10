@@ -139,6 +139,7 @@ type PushDeviceExport = {
   trip_until: string | null;
   wants_conditions: boolean;
   wants_trip: boolean;
+  wants_news: boolean | null;
   created_at: string;
   last_seen_at: string;
 };
@@ -159,7 +160,7 @@ async function loadPushExport(userId: string): Promise<{ devices: unknown[] | nu
     const service = createServiceClient();
     const { data: devs, error } = await service
       .from("push_devices")
-      .select("id, apns_token, apns_env, lang, is_local, trip_from, trip_until, wants_conditions, wants_trip, created_at, last_seen_at")
+      .select("id, apns_token, apns_env, lang, is_local, trip_from, trip_until, wants_conditions, wants_trip, wants_news, created_at, last_seen_at")
       .eq("user_id", userId)
       .limit(20);
     if (error) return tableMissing(error) ? { devices: [], messages: [] } : fail(error);
@@ -182,6 +183,7 @@ async function loadPushExport(userId: string): Promise<{ devices: unknown[] | nu
         tripUntil: d.trip_until,
         wantsConditions: d.wants_conditions,
         wantsTrip: d.wants_trip,
+        wantsNews: d.wants_news ?? false,
         createdAt: d.created_at,
         lastSeenAt: d.last_seen_at,
       })),

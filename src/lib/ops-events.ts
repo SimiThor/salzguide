@@ -760,6 +760,14 @@ export const OPS_EVENTS = {
     quietMinutes: 360,
     hint: "Apple hat Mitteilungen abgelehnt. Grund steht unten: InvalidProviderToken / BadCertificate = APNS_KEY_ID, APNS_TEAM_ID oder APNS_PRIVATE_KEY in Vercel prüfen (Schlüssel bei developer.apple.com › Keys mit Push aktiviert?). TopicDisallowed / BadTopic = APNS_TOPIC muss die Bundle-ID der App sein. PayloadTooLarge = Text zu lang, Fehler im Code.",
   },
+  push_news_failed: {
+    area: "app",
+    severity: "error",
+    title: "Neuigkeit: Verteilen ging nicht",
+    alertAfter: 1,
+    quietMinutes: 60,
+    hint: "push_news_fanout ist gescheitert (Admin-Knopf „Senden“ oder Zeitplan). Die Wetter-Tipps laufen weiter. Fehler unten lesen; meist fehlt Migration 0080 oder eine Neuigkeit hat kaputte Texte (Admin › Mitteilungen › Neuigkeiten).",
+  },
   push_weather_missing: {
     area: "app",
     severity: "warn",

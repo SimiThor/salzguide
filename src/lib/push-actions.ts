@@ -5,6 +5,7 @@ import { logAdminAction } from "./ops";
 import { ApnsSender, apnsConfig, apnsJwt, type ApnsEnv, type SendOutcome } from "./push/apns";
 import { createServiceClient } from "./supabase/service";
 import { userRateLimit } from "./user-rate-limit";
+import { NEWS_HARD } from "./push/news-ai";
 
 export type PushTestResult =
   | { ok: true; sent: number; problems: string[] }
@@ -22,10 +23,20 @@ const TEST_TTL_MS = 10 * 60_000;
  * Geht auch im Probebetrieb (PUSH_MODE nicht live): Der Schalter sperrt nur den Versand an Nutzer.
  * Geräte, die Apple ablehnt, schaltet erst der echte Versand ab; hier wird nur gemeldet.
  */
-export async function sendPushTest(): Promise<PushTestResult> {
+export async function sendPushTest(text?: unknown): Promise<PushTestResult> {
   const gate = await requireAdmin();
   if (!gate.ok) return { ok: false, error: "auth" };
   if (!(await userRateLimit(gate.userId, "push-test", 600, 5))) return { ok: false, error: "rate_limit" };
+
+  // Eigener Text (Neuigkeit vor dem Senden ansehen): geprüft wie beim Planen, sonst der Standard-Test.
+  let custom: { title: string; body: string } | null = null;
+  if (text !== undefined) {
+    const t = (text ?? {}) as { title?: unknown; body?: unknown };
+    const title = typeof t.title === "string" ? t.title.trim() : "";
+    const body = typeof t.body === "string" ? t.body.trim() : "";
+    if (!title || !body || title.length > NEWS_HARD.title || body.length > NEWS_HARD.body) return { ok: false, error: "failed" };
+    custom = { title, body };
+  }
 
   const cfg = apnsConfig();
   if (!cfg) return { ok: false, error: "no_key" };
@@ -54,8 +65,8 @@ export async function sendPushTest(): Promise<PushTestResult> {
       outcomes.push(
         await sender.send({
           messageId: null,
-          title: "Testmitteilung",
-          body: `Aus dem Admin, abgeschickt um ${time}.`,
+          title: custom?.title ?? "Testmitteilung",
+          body: custom?.body ?? `Aus dem Admin, abgeschickt um ${time}.`,
           payload: { k: null, id: null, s: null, img: null, lvl: "active" },
           token: d.apns_token as string,
           env: d.apns_env as ApnsEnv,

@@ -165,11 +165,12 @@ type DeviceDb = {
   trip_until: string | null;
   wants_conditions: boolean;
   wants_trip: boolean;
+  wants_news: boolean;
   last_seen_at: string;
   unopened_streak: number;
 };
 
-const DEVICE_COLUMNS = "id, user_id, lang, is_local, trip_from, trip_until, wants_conditions, wants_trip, last_seen_at, unopened_streak";
+const DEVICE_COLUMNS = "id, user_id, lang, is_local, trip_from, trip_until, wants_conditions, wants_trip, wants_news, last_seen_at, unopened_streak";
 
 function toDevice(r: DeviceDb): DeviceRow {
   return {
@@ -181,6 +182,7 @@ function toDevice(r: DeviceDb): DeviceRow {
     tripUntil: r.trip_until,
     wantsConditions: r.wants_conditions,
     wantsTrip: r.wants_trip,
+    wantsNews: r.wants_news ?? false,
     lastSeenAt: Date.parse(r.last_seen_at),
     unopenedStreak: r.unopened_streak ?? 0,
   };
@@ -431,7 +433,41 @@ export type SendRunResult = {
   badTokens: number;
   expired: number;
   outOfHours: boolean;
+  /** Mitteilungen, die aus fälligen Neuigkeiten angelegt wurden (docs/43). */
+  news: number;
 };
+
+/** Eine Neuigkeit gilt bis so lange nach ihrer Sendezeit als fällig. Fiel der Zeitplan länger aus, bleibt sie
+ *  geplant (Admin zeigt „überfällig"): „Am Samstag Krampuslauf" darf nicht am Sonntag kommen. */
+export const NEWS_LATE_MS = STALE_AFTER_MS;
+
+/**
+ * Fällige Neuigkeiten in Mitteilungen je Gerät umwandeln (push_news_fanout, atomar: nie doppelt, auch wenn der
+ * Admin-Knopf und der Zeitplan gleichzeitig laufen). `onlyId`: nur diese eine (Knopf „Jetzt senden").
+ * Liefert die Zahl angelegter Mitteilungen. Nie in der Ruhezeit.
+ */
+export async function fanoutDueNews(now = new Date(), onlyId?: string): Promise<number> {
+  if (inQuietHours(now)) return 0;
+  const service = createServiceClient();
+  let q = service
+    .from("push_news")
+    .select("id")
+    .eq("status", "scheduled")
+    .lte("send_at", now.toISOString())
+    .gt("send_at", new Date(now.getTime() - NEWS_LATE_MS).toISOString())
+    .order("send_at")
+    .limit(20);
+  if (onlyId) q = q.eq("id", onlyId);
+  const { data, error } = await q;
+  if (error) throw new Error(`push_news: ${error.message}`);
+  let n = 0;
+  for (const row of data ?? []) {
+    const { data: made, error: fErr } = await service.rpc("push_news_fanout", { p_news_id: row.id, p_dry: !pushLive() });
+    if (fErr) throw new Error(`push_news_fanout: ${fErr.message}`);
+    n += typeof made === "number" ? made : 0;
+  }
+  return n;
+}
 
 type ClaimedRow = {
   id: string;
@@ -439,10 +475,11 @@ type ClaimedRow = {
   spot_id: string | null;
   spot_locked: boolean;
   send_after: string;
+  created_at: string;
   attempts: number;
   title: string;
   body: string;
-  payload: { k: string; id: string | null; s: string | null; img: string | null; lvl: "active" | "passive" };
+  payload: { k: string; id: string | null; s: string | null; img: string | null; lvl: "active" | "passive"; ev?: string | null };
   local_date: string;
 };
 
@@ -496,7 +533,17 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
   let waveFailed = 0;
   // Abgeschickt, aber keine Antwort von Apple: eigene Zahl in der Meldung (nicht „abgelehnt").
   let unclear = 0;
-  const res: SendRunResult = { live: pushLive(), claimed: 0, sent: 0, retry: 0, failed: 0, badTokens: 0, expired: 0, outOfHours: false };
+  const res: SendRunResult = {
+    live: pushLive(),
+    claimed: 0,
+    sent: 0,
+    retry: 0,
+    failed: 0,
+    badTokens: 0,
+    expired: 0,
+    outOfHours: false,
+    news: 0,
+  };
 
   // Veraltete Nachzügler (Cron ausgefallen) nie verspätet schicken: „Morgen Sonne" um Mitternacht nervt.
   const staleBefore = new Date(now.getTime() - STALE_AFTER_MS).toISOString();
@@ -518,6 +565,14 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
     .lt("locked_at", lockedBefore);
   if (stuckErr) throw new Error(`expire sending: ${stuckErr.message}`);
   res.expired += stuck ?? 0;
+
+  // Fällige Neuigkeiten zuerst verteilen: Ihre Zeilen gehen gleich in diesem Lauf mit hinaus. Ein Fehler hier
+  // darf die Wetter-Tipps nie aufhalten: melden und weiter.
+  try {
+    res.news = await fanoutDueNews(now);
+  } catch (error) {
+    await logOps("push_news_failed", { error, group: "fanout-run" });
+  }
 
   if (!res.live) return res;
   if (inQuietHours(now)) {
@@ -593,7 +648,7 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
             continue;
           }
           // Nach Wiederholungen nie später als 2 h nach der ursprünglichen Sendezeit (und nie nach 21 Uhr).
-          if (Date.now() >= apnsExpiry(m.payload.k, m.local_date)) {
+          if (Date.now() >= apnsExpiry(m.payload.k, m.local_date, Date.parse(m.created_at))) {
             late.push(m.id);
             continue;
           }
@@ -619,7 +674,7 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
             payload: m.payload,
             token: d.apns_token as string,
             env: d.apns_env as ApnsEnv,
-            expiresAt: apnsExpiry(m.payload.k, m.local_date),
+            expiresAt: apnsExpiry(m.payload.k, m.local_date, Date.parse(m.created_at)),
           });
           if (outcome.kind === "sent") sent.push(m.id);
           else if (outcome.kind === "fatal") {
