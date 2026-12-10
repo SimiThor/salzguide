@@ -190,8 +190,14 @@ begin
    where e.id = v_news.event_id and e.status = 'published'
      and coalesce(e.ends_at, e.starts_at) > now() - interval '12 hours';
 
+  -- Sprache je Gerät: seine eigene, sonst Englisch, sonst Deutsch. Immer Titel UND Text aus derselben Sprache
+  -- (nie „koreanischer Titel, englischer Text"). Die Admin-Aktion verlangt ohnehin jede Sprache; das ist die
+  -- zweite Sicherung.
   with eligible as (
-    select d.id, d.lang
+    select d.id,
+           case when v_news.texts -> d.lang ->> 'title' <> '' and v_news.texts -> d.lang ->> 'body' <> '' then d.lang
+                when v_news.texts -> 'en' ->> 'title' <> '' and v_news.texts -> 'en' ->> 'body' <> '' then 'en'
+                else 'de' end as tl
       from public.push_devices d
      where d.disabled_at is null
        and d.wants_news
@@ -206,8 +212,8 @@ begin
     insert into public.push_messages (device_id, kind, spot_id, local_date, send_after, status, title, body, payload, news_id)
     select e.id, 'news', case when v_slug is null then null else v_news.spot_id end, v_day, now(),
            case when p_dry then 'dry' else 'planned' end,
-           coalesce(v_news.texts -> e.lang ->> 'title', v_news.texts -> 'en' ->> 'title', v_news.texts -> 'de' ->> 'title'),
-           coalesce(v_news.texts -> e.lang ->> 'body', v_news.texts -> 'en' ->> 'body', v_news.texts -> 'de' ->> 'body'),
+           v_news.texts -> e.tl ->> 'title',
+           v_news.texts -> e.tl ->> 'body',
            jsonb_build_object(
              'k', 'news',
              'id', case when v_slug is null then null else v_news.spot_id end,

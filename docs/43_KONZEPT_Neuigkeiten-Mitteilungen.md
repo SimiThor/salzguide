@@ -34,10 +34,17 @@ nerven: Wer abschaltet, verliert auch die Wetter-Tipps.
    wären für Gratis-Nutzer gesperrt), Zielgruppe, Zeitpunkt (sofort oder Tag + Uhrzeit, nur 9 bis 20 Uhr).
 2. **Vorschlag** (KI-Knopf mit AiSparkle): Titel und Text auf Deutsch, als Sperrbildschirm-Vorschau. Beide Felder
    bleiben änderbar, Zähler zeigt die Länge. Neu vorschlagen jederzeit.
-3. **Übersetzen**: nach dem OK in einem Schritt in alle App-Sprachen. Aufklappbar zum Nachlesen, je Sprache änderbar.
+3. **Übersetzen**: nach dem OK in einem Schritt in alle App-Sprachen. Die Liste steht offen da, jede Sprache ist
+   änderbar. Gesendet wird nur, wenn JEDE Sprache einen eigenen, passenden Text hat (`checkNewsTexts` in
+   lib/push/news-config.ts, gleich im Admin und am Server): nicht leer, nicht zu breit, keine Zeilenumbrüche oder
+   Auszeichnung, nicht mehr Deutsch, Chinesisch/Koreanisch in ihrer Schrift. Was nicht passt, steht rot da;
+   „Fehlende übersetzen“ holt nur diese Sprachen neu, oder man trägt sie selbst ein. Übersetzte Titel, die am
+   Sperrbildschirm gekürzt würden (Breite über 36), sind gelb markiert.
 4. **Test an meine Geräte**: wie der Testknopf, mit diesem Text.
 5. **Planen bzw. Jetzt senden**: Rückfrage mit der Zahl („An 214 Geräte senden?“, davon wie viele die 14-Tage-Pause
-   oder heute schon eine Mitteilung ausschließt). Geplante Neuigkeiten lassen sich bis zum Versand absagen.
+   oder heute schon eine Mitteilung ausschließt). Die Rückfrage gilt nur für genau den gezeigten Stand (jede Änderung
+   nimmt sie zurück) und höchstens 10 Minuten. Der Text muss am Tag seiner Übersetzung hinausgehen („heute“,
+   „morgen“ im Text), sonst lehnt der Server ab. Geplante Neuigkeiten lassen sich bis zum Versand absagen.
    Danach ist der Text eingefroren.
 
 Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · geöffnet“.
@@ -45,14 +52,15 @@ Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · g
 ## Server
 
 - **Migration 0080_push_news.sql**
-  - Tabelle `push_news`: id, created_by, status (draft, scheduled, sending, sent, canceled), audience (all, guests,
+  - Tabelle `push_news`: id, created_by, status (scheduled, sent, canceled; „sent“ heisst verteilt), audience (all, guests,
     locals), send_at, spot_id, event_id, source_text, texts jsonb (Sprache → {title, body}), Zähler, Zeitstempel.
     RLS an, keine Policy: nur der Service-Schlüssel (Admin-Aktionen, Versand).
   - `push_devices.wants_news boolean not null default false`. `push_register_device` bekommt `p_wants_news`
     (Standard false, alte App-Fassungen melden nichts und bleiben aus). Alte Signatur ersetzen, nicht überladen.
   - `push_messages.kind` erlaubt zusätzlich `news`, neue Spalte `news_id` (Verweis auf push_news).
   - SQL-Funktion `push_news_fanout(id)`: legt in EINER Anweisung je passendem Gerät eine Zeile in push_messages an
-    (Text in der Gerätesprache, sonst Englisch, sonst Deutsch). Ausgeschlossen: wants_news aus, abgeschaltet,
+    (Titel und Text immer aus derselben Sprache: Gerätesprache, sonst Englisch, sonst Deutsch; der Rückfall ist nur
+    die zweite Sicherung, die Admin-Aktion verlangt jede Sprache). Ausgeschlossen: wants_news aus, abgeschaltet,
     Selbstbremse (3 ungeöffnet), schon eine Neuigkeit in den letzten 14 Tagen, Zielgruppe passt nicht. Heute schon
     eine Mitteilung: `on conflict do nothing` auf (device_id, local_date), die eine-pro-Tag-Regel bleibt hart.
 - **Versand** über dieselbe Warteschlange und denselben push-send wie die Wetter-Tipps (Ruhezeit, Ablauf, Abschalten
@@ -83,7 +91,10 @@ Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · g
 - Vorschlag: eigener kurzer Prompt aus BRAND_VOICE (Kumpel-Ton, nichts erfinden, keine Floskeln), Titel höchstens
   ~32 Zeichen, Text höchstens ~110 Zeichen, eine Botschaft, Rückgabe per Tool, danach stripEmDash. Nur Fakten aus dem
   freien Text und dem gewählten Event oder Spot.
-- Übersetzung: ein Aufruf für alle Sprachen wie bei den Events (event-translate.ts), Längen je Sprache geprüft.
+- Übersetzung: ein Aufruf für alle Sprachen, Sonnet 5.5 mit Glossar (cs/hu/pl/sk-Kanon, „Dom“ = Kathedrale,
+  durchgehend duzen). Vergleich 10.12.2026 an fünf Mitteilungen: Sonnet 4.6 machte Grammatikfehler (cs/sk) und liess
+  „Dom“ stehen, 5.5 nicht. Länge als Breite (Chinesisch, Koreanisch, Emoji doppelt): Titel höchstens 50, Text 150.
+  Abgeschnittene KI-Antworten (max_tokens) gelten als gescheitert.
 - EU AI Act: Admin-Werkzeug mit redaktioneller Prüfung (docs/39 §2 und §4). Ein Mensch gibt jede Fassung frei.
 
 ## App (salzguide-ios, Version 1.4)
@@ -92,7 +103,11 @@ Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · g
 - Schalter „Neuigkeiten“ in Profil › Mitteilungen mit Satz darunter: was kommt, höchstens zweimal im Monat.
 - Einmalige Frage direkt nach dem Erlauben der Mitteilungen (Onboarding bzw. PushInvite): Ja schaltet ein,
   „Nein danke“ lässt aus, beides wird gemerkt, nie wieder gefragt.
-- Tippen: `k == "news"` mit Slug öffnet den Spot, mit `sgEvent` das Event, sonst nur die App (nie das Pro-Fenster).
+- Tippen: mit `sgEvent` das Event, mit Slug den Spot, sonst nur die App. Der Server schickt eine Neuigkeit ohne Ziel
+  ohne Art (`sg.k = null`, apns.ts), damit auch 1.3 nie das Pro-Fenster öffnet. Test in 1.4: „Neuigkeit ohne Ziel
+  öffnet nur die App und meldet geöffnet“.
+- Bekannt: Eine Neuigkeit zu einem Event, das jemand gemerkt hat, kann am selben Tag wie die lokale
+  Event-Erinnerung der App kommen (die kennt der Server nicht).
 - Texte in allen App-Sprachen, Tests für Prefs, Meldung und Tippen.
 
 ## Reihenfolge

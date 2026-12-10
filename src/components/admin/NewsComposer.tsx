@@ -13,7 +13,15 @@ import {
   type NewsAudience,
   type NewsTarget,
 } from "@/lib/push-news-actions";
-import { NEWS_HARD as HARD, NEWS_SOFT as SOFT } from "@/lib/push/news-config";
+import {
+  checkNewsTexts,
+  cleanNewsText,
+  displayWidth,
+  NEWS_HARD as HARD,
+  NEWS_LANGS,
+  NEWS_SOFT as SOFT,
+  NEWS_TITLE_LOCKSCREEN,
+} from "@/lib/push/news-config";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/lib/ui";
 
 // Neuigkeit schreiben (docs/43): Anlass eintippen, KI-Vorschlag, prüfen, übersetzen, testen, senden.
@@ -140,13 +148,16 @@ export default function NewsComposer({
   const [timing, setTiming] = useState<"now" | "later">("now");
   const [later, setLater] = useState("");
   const [de, setDe] = useState<Text>({ title: "", body: "" });
+  // Übersetzungen: je Sprache änderbar. `for` = der deutsche Text, zu dem sie gehören; `day` = Wiener Tag der
+  // Übersetzung („heute", „morgen" im Text gelten für diesen Tag, der Server prüft das beim Senden).
   const [translated, setTranslated] = useState<{
     for: string;
+    day: string;
     texts: Record<string, Text>;
-    failed: string[];
   } | null>(null);
   const [reachFor, setReachFor] = useState<{
     key: string;
+    at: number;
     reach: number;
     paused: number;
     busy: number;
@@ -166,14 +177,16 @@ export default function NewsComposer({
     timing === "later" && later ? new Date(later).toISOString() : null;
   const deKey = JSON.stringify(de);
   const translationFresh = translated?.for === deKey;
-  const deOk =
-    !!de.title.trim() &&
-    !!de.body.trim() &&
-    de.title.length <= HARD.title &&
-    de.body.length <= HARD.body;
+  const deOk = cleanNewsText(de) !== null;
+  // Dieselbe Prüfung wie am Server: jede Sprache da, passend, nicht mehr Deutsch.
+  const checked = translationFresh
+    ? checkNewsTexts({ ...translated.texts, de }, NEWS_LANGS)
+    : null;
+  const problems = checked && !checked.ok ? checked.problems : {};
   const ready =
     deOk &&
     translationFresh &&
+    !!checked?.ok &&
     (timing === "now" || !!later) &&
     (targetKind === "none" || !!targetId);
   // Die Rückfrage gilt nur für genau das, was sie zeigte: Jede Änderung an Text, Übersetzung, Ziel, Zielgruppe
@@ -182,6 +195,7 @@ export default function NewsComposer({
   const sendKey = JSON.stringify([
     deKey,
     translated?.for ?? null,
+    translated ? JSON.stringify(translated.texts) : null,
     target,
     audience,
     timing,
@@ -190,7 +204,7 @@ export default function NewsComposer({
   const reach = reachFor?.key === sendKey ? reachFor : null;
   const setReach = (
     r: { reach: number; paused: number; busy: number } | null,
-  ) => setReachFor(r && { key: sendKey, ...r });
+  ) => setReachFor(r && { key: sendKey, at: Date.now(), ...r });
 
   function run<T>(
     what: NonNullable<typeof busy>,
@@ -221,15 +235,47 @@ export default function NewsComposer({
       },
     );
 
-  const translate = () =>
+  // Frisch übersetzt und nur einzelne Sprachen passen nicht: nur diese neu, die übrigen (auch von Hand
+  // geänderte) bleiben. Sonst alle.
+  const missing = Object.keys(problems).filter((l) => l !== "de");
+  const translate = () => {
+    const only = translationFresh && missing.length ? missing : undefined;
     run(
       "translate",
-      () => translateNewsAction(de),
+      () => translateNewsAction(de, only),
       (r) => {
         if (!r.ok) return setNote({ text: r.error, bad: true });
-        setTranslated({ for: deKey, texts: r.texts, failed: r.failed });
+        const empty = Object.fromEntries(
+          NEWS_LANGS.filter((l) => l !== "de").map((l) => [
+            l,
+            { title: "", body: "" },
+          ]),
+        );
+        // Der Tag hängt am deutschen Text: Neu übersetzen allein macht „morgen" von gestern nicht frisch.
+        // Übrige Sprachen aus dem aktuellen Stand (auch Handänderungen während des Übersetzens).
+        setTranslated((prev) => {
+          const same = prev && prev.for === deKey;
+          return {
+            for: deKey,
+            day: same ? prev.day : r.day,
+            texts: {
+              ...empty,
+              ...(only && same ? prev.texts : {}),
+              ...r.texts,
+            },
+          };
+        });
+        if (r.failed.length)
+          setNote({
+            text: `${r.failed.map((l) => LANG_NAME[l] ?? l).join(", ")}: nicht gelungen. Noch einmal übersetzen oder selbst eintragen.`,
+            bad: true,
+          });
       },
     );
+  };
+  const editTranslation = (lang: string, t: Text) =>
+    translated &&
+    setTranslated({ ...translated, texts: { ...translated.texts, [lang]: t } });
 
   const test = () =>
     run(
@@ -264,31 +310,55 @@ export default function NewsComposer({
       },
     );
 
-  const send = () =>
-    ready &&
+  const send = () => {
+    if (!ready || !translated) return;
+    // Eine alte Rückfrage (Tab offen gelassen) gilt nicht: Zahl und Lage können sich geändert haben.
+    if (reach && Date.now() - reach.at > 10 * 60_000) {
+      setReach(null);
+      setNote({
+        text: "Die Rückfrage ist älter als 10 Minuten. Bitte noch einmal prüfen.",
+        bad: true,
+      });
+      return;
+    }
     run(
       "send",
       () =>
         scheduleNewsAction({
           source,
-          texts: { de, ...(translationFresh ? translated.texts : {}) },
+          texts: { ...translated.texts, de },
           audience,
           target,
           sendAt,
+          textDay: translated.day,
         }),
       (r) => {
+        if (!r.ok && r.stale) {
+          // Über Nacht offen gelassen: Übersetzungen verwerfen, der deutsche Text muss neu gelesen werden.
+          setTranslated(null);
+          return setNote({
+            text: "Der Text ist von einem anderen Tag. Prüf „heute“, „morgen“ und Wochentage im deutschen Text, dann neu übersetzen.",
+            bad: true,
+          });
+        }
         if (!r.ok) return setNote({ text: r.error, bad: true });
         if (!r.live)
           return setDone(
             "Probebetrieb: nichts verschickt (PUSH_MODE ist nicht live).",
           );
+        const n = r.planned === 1 ? "1 Gerät" : `${r.planned} Geräte`;
         setDone(
           r.planned === null
-            ? `Geplant für ${new Date(sendAt!).toLocaleString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.`
-            : `An ${r.planned === 1 ? "1 Gerät" : `${r.planned} Geräte`} verschickt.`,
+            ? `Geplant für ${new Date(sendAt!).toLocaleString("de-AT", { timeZone: "Europe/Vienna", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.`
+            : r.planned === 0
+              ? "Niemand erreicht: Alle hatten schon eine Neuigkeit oder heute eine Mitteilung."
+              : r.sent
+                ? `An ${n} verschickt.`
+                : `An ${n} verteilt. Der Versand hakt gerade, er wird in den nächsten 2 Stunden nachgeholt.`,
         );
       },
     );
+  };
 
   if (done) {
     return (
@@ -437,7 +507,7 @@ export default function NewsComposer({
                 className={`${INPUT} font-semibold`}
               />
               <Counter
-                n={de.title.length}
+                n={displayWidth(de.title)}
                 soft={SOFT.title}
                 hard={HARD.title}
               />
@@ -450,7 +520,11 @@ export default function NewsComposer({
                 rows={3}
                 className={`${INPUT} resize-none leading-snug`}
               />
-              <Counter n={de.body.length} soft={SOFT.body} hard={HARD.body} />
+              <Counter
+                n={displayWidth(de.body)}
+                soft={SOFT.body}
+                hard={HARD.body}
+              />
             </div>
           </div>
 
@@ -459,10 +533,14 @@ export default function NewsComposer({
               loading={busy === "translate"}
               loadingLabel="Übersetzt"
               onClick={translate}
-              disabled={!deOk || busy !== null || translationFresh}
+              disabled={!deOk || busy !== null}
               className={BTN_SECONDARY}
             >
-              {translationFresh ? "Übersetzt" : "In alle Sprachen"}
+              {!translationFresh
+                ? "In alle Sprachen"
+                : missing.length
+                  ? "Fehlende übersetzen"
+                  : "Neu übersetzen"}
             </AiButton>
             <button
               type="button"
@@ -475,13 +553,14 @@ export default function NewsComposer({
           </div>
 
           {translated && translationFresh && (
-            <details className={`${GROUP} group`}>
+            <details open className={`${GROUP} group`}>
               <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
                 <span>
-                  {Object.keys(translated.texts).length} Sprachen
-                  {translated.failed.length > 0 && (
+                  {NEWS_LANGS.length - 1 - missing.length} von{" "}
+                  {NEWS_LANGS.length - 1} Sprachen
+                  {missing.length > 0 && (
                     <span className="ml-1.5 text-accent">
-                      · {translated.failed.length} fehlen, bekommen Englisch
+                      · {missing.length} fehlen
                     </span>
                   )}
                 </span>
@@ -493,19 +572,47 @@ export default function NewsComposer({
                 </span>
               </summary>
               <ul>
-                {Object.entries(translated.texts).map(([lang, t]) => (
-                  <li key={lang} className={`${DIVIDER} px-4 py-2.5`}>
-                    <p className="text-[12px] text-muted">
-                      {LANG_NAME[lang] ?? lang}
-                    </p>
-                    <p className="text-[14px] font-semibold text-ink">
-                      {t.title}
-                    </p>
-                    <p className="text-[14px] leading-snug text-ink/80">
-                      {t.body}
-                    </p>
-                  </li>
-                ))}
+                {NEWS_LANGS.filter((l) => l !== "de").map((lang) => {
+                  const t = translated.texts[lang] ?? { title: "", body: "" };
+                  return (
+                    <li
+                      key={lang}
+                      className={`${DIVIDER} space-y-1 px-4 py-2.5`}
+                    >
+                      <p className="text-[12px] text-muted">
+                        {LANG_NAME[lang] ?? lang}
+                        {problems[lang] && (
+                          <span className="ml-1.5 text-accent">
+                            · {problems[lang]}
+                          </span>
+                        )}
+                        {!problems[lang] &&
+                          displayWidth(t.title) > NEWS_TITLE_LOCKSCREEN && (
+                            <span className="ml-1.5 text-amber-700">
+                              · Titel wird gekürzt
+                            </span>
+                          )}
+                      </p>
+                      <input
+                        value={t.title}
+                        onChange={(e) =>
+                          editTranslation(lang, { ...t, title: e.target.value })
+                        }
+                        aria-label={`Titel ${LANG_NAME[lang] ?? lang}`}
+                        className={`${INPUT} text-[14px] font-semibold`}
+                      />
+                      <textarea
+                        value={t.body}
+                        onChange={(e) =>
+                          editTranslation(lang, { ...t, body: e.target.value })
+                        }
+                        aria-label={`Text ${LANG_NAME[lang] ?? lang}`}
+                        rows={2}
+                        className={`${INPUT} resize-none text-[14px] leading-snug text-ink/80`}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             </details>
           )}

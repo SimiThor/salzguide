@@ -45,6 +45,7 @@ import {
   type SpotInfo,
 } from "@/lib/push/planner";
 import { apnsExpiry, inQuietHours, maybeDelivered } from "@/lib/push/timing";
+import { checkNewsTexts, cleanNewsText, displayWidth, NEWS_LANGS } from "@/lib/push/news-config";
 import { areaPhrase, cleanLake, lakeName, PUSH_LANGS, pushText, snowCm, type PushKind, type TextInput } from "@/lib/push/texts";
 import { shiftDay, viennaDayEnd, viennaDayStart, viennaHour, viennaWallClock } from "@/lib/vienna-day";
 
@@ -854,6 +855,10 @@ abschnitt("6. apns");
   const news = JSON.parse(apnsBody({ messageId: "m-9", title: "T", body: "B", payload: { k: "news", id: null, s: null, img: null, lvl: "active", ev: "ev-1" } }));
   gleich([news.sgEvent, news.aps["thread-id"], news.sg.k], ["ev-1", "news", "news"], "apnsBody Neuigkeit mit Event: sgEvent oben (wie Event-Erinnerung), eigener Stapel");
   gleich("sgEvent" in JSON.parse(apnsBody(msg("active", null))), false, "apnsBody ohne Event: kein sgEvent");
+  const newsBare = JSON.parse(apnsBody({ messageId: "m-8", title: "T", body: "B", payload: { k: "news", id: null, s: null, img: null, lvl: "active", ev: null } }));
+  gleich([newsBare.sg.k, newsBare.sg.m, newsBare.aps["thread-id"]], [null, "m-8", "news"], "apnsBody Neuigkeit ohne Ziel: ohne Art (App öffnet nur sich, kein Pro-Fenster), meldet geöffnet");
+  const newsSpot = JSON.parse(apnsBody({ messageId: "m-7", title: "T", body: "B", payload: { k: "news", id: "sp", s: "slug", img: null, lvl: "active", ev: null } }));
+  gleich([newsSpot.sg.k, newsSpot.sg.s], ["news", "slug"], "apnsBody Neuigkeit mit Spot: Slug bleibt");
   gleich([test.aps["thread-id"], test.aps.sound], ["test", "default"], "apnsBody Test: eigener Stapel, mit Ton");
 
   const voll = { APNS_KEY_ID: "KEY123", APNS_TEAM_ID: "TEAM456", APNS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----" };
@@ -987,6 +992,45 @@ abschnitt("7. geosphere");
     gleich([urls.length, res.series.size, res.missing], [1, 2, ["bad"]], "fetchForecast: Punkt mit NaN wird nicht abgerufen, steht in missing");
   }
   gleich((await fetchForecast([], async () => json({}))).series.size, 0, "fetchForecast: keine Punkte -> leeres Ergebnis");
+}
+
+// ── Neuigkeiten: Texte und Übersetzungen (news-config, Server und Admin prüfen gleich) ──────────────────
+{
+  const de = { title: "Krampuslauf heute", body: "Heute um 18:00 im Zentrum." };
+  const ok = (l: string, title: string, body: string) => ({ [l]: { title, body } });
+  const all: Record<string, { title: string; body: string }> = { de };
+  for (const l of NEWS_LANGS) if (l !== "de") all[l] = { title: `T ${l}`, body: `Text ${l}` };
+  all.zh = { title: "今天克朗普斯游行", body: "今天18:00市中心。" };
+  all.ko = { title: "오늘 크람푸스 행렬", body: "오늘 18:00 중심가." };
+  pruefe(checkNewsTexts(all, NEWS_LANGS).ok, "Neuigkeit: alle 13 Sprachen passend = ok");
+  const { en: _en, ...ohneEn } = all;
+  void _en;
+  const r1 = checkNewsTexts(ohneEn, NEWS_LANGS);
+  gleich(!r1.ok && r1.problems.en, "fehlt", "Neuigkeit: fehlende Sprache sperrt das Senden (kein stiller Rückfall)");
+  const r2 = checkNewsTexts({ ...all, ...ok("it", "T", de.body) }, NEWS_LANGS);
+  gleich(!r2.ok && r2.problems.it, "noch Deutsch", "Neuigkeit: deutscher Text in einer Übersetzung wird erkannt");
+  gleich(checkNewsTexts({ ...all, de: { title: "Krampus", body: "Residenzplatz, 18:00" }, ...ok("it", "Krampus oggi", "Residenzplatz, 18:00") }, NEWS_LANGS).ok, true, "Neuigkeit: kurzer gleicher Text (Ort, Uhrzeit) ist kein Fehler");
+  const r3 = checkNewsTexts({ ...all, ...ok("zh", "Krampus today", "Today 18:00") }, NEWS_LANGS);
+  gleich(!r3.ok && r3.problems.zh, "keine chinesische Schrift", "Neuigkeit: Chinesisch ohne chinesische Schrift");
+  const r4 = checkNewsTexts({ ...all, ...ok("ko", "Krampus", "Heute") }, NEWS_LANGS);
+  gleich(!r4.ok && !!r4.problems.ko, true, "Neuigkeit: Koreanisch ohne Hangul");
+  const r5 = checkNewsTexts({ ...all, ...ok("fr", "今天", "今天18:00") }, NEWS_LANGS);
+  gleich(!r5.ok && r5.problems.fr, "fremde Schrift", "Neuigkeit: chinesische Zeichen im Französischen");
+  const r6 = checkNewsTexts({ ...all, xx: { title: "a", body: "b" } }, NEWS_LANGS);
+  gleich(!r6.ok && r6.problems.xx, "unbekannte Sprache", "Neuigkeit: unbekannte Sprache abgelehnt");
+  gleich(cleanNewsText({ title: "A\nB", body: "x" }), null, "Neuigkeit: Zeilenumbruch im Titel abgelehnt");
+  gleich(cleanNewsText({ title: "**Fett**", body: "x" }), null, "Neuigkeit: Markdown abgelehnt");
+  gleich(cleanNewsText({ title: "  Titel ", body: " Text " }), { title: "Titel", body: "Text" }, "Neuigkeit: Leerraum wird abgeschnitten");
+  gleich(cleanNewsText({ title: "", body: "x" }), null, "Neuigkeit: leerer Titel abgelehnt");
+  gleich(displayWidth("Abc"), 3, "Breite: lateinisch 1 je Zeichen");
+  gleich(displayWidth("今天"), 4, "Breite: Chinesisch doppelt");
+  gleich(displayWidth("오늘"), 4, "Breite: Koreanisch doppelt");
+  gleich(displayWidth("🎧 A"), 4, "Breite: Emoji doppelt");
+  gleich(cleanNewsText({ title: "今".repeat(25), body: "x" }) !== null, true, "Neuigkeit: 25 chinesische Zeichen Titel = Breite 50, erlaubt");
+  gleich(cleanNewsText({ title: "今".repeat(26), body: "x" }), null, "Neuigkeit: 26 chinesische Zeichen Titel = zu breit");
+  gleich(cleanNewsText({ title: "T", body: "가".repeat(76) }), null, "Neuigkeit: 76 koreanische Zeichen Text = zu breit");
+  gleich(cleanNewsText({ title: "T".repeat(50), body: "x".repeat(150) }) !== null, true, "Neuigkeit: 50/150 lateinisch erlaubt");
+  gleich(cleanNewsText({ title: "T".repeat(51), body: "x" }), null, "Neuigkeit: 51 Zeichen Titel abgelehnt");
 }
 
 console.log(`\n${gesamt - fehler} von ${gesamt} Prüfungen bestanden.`);

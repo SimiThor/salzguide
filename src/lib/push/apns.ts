@@ -73,7 +73,15 @@ export function apnsBody(m: PushPayloadInput): string {
       "thread-id": m.payload.k ?? "test",
       ...(m.payload.img ? { "mutable-content": 1 } : {}),
     },
-    sg: { m: m.messageId, k: m.payload.k, id: m.payload.id, s: m.payload.s, img: m.payload.img },
+    // Neuigkeit ohne Ziel (oder Ziel beim Verteilen weggefallen): ohne Art an die App. Die App (ab 1.3) öffnet
+    // bei einer Art ohne Spot das Pro-Fenster; so öffnet sie nur sich selbst und meldet trotzdem „geöffnet".
+    sg: {
+      m: m.messageId,
+      k: m.payload.k === "news" && !m.payload.s && !m.payload.ev ? null : m.payload.k,
+      id: m.payload.id,
+      s: m.payload.s,
+      img: m.payload.img,
+    },
     ...(m.payload.ev ? { sgEvent: m.payload.ev } : {}),
   });
 }

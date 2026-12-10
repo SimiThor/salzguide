@@ -8,15 +8,14 @@ import { logAdminAction, logOps } from "./ops";
 import { createServiceClient } from "./supabase/service";
 import { userRateLimit } from "./user-rate-limit";
 import { viennaDay } from "./vienna-day";
-import { routing } from "@/i18n/routing";
 import { draftNews, translateNews, NEWS_HARD, type NewsTargetFacts, type NewsText } from "./push/news-ai";
 import { fanoutDueNews, pushLive, runSend } from "./push/run";
 import { inQuietHours } from "./push/timing";
-import { NEWS_SCHEDULING_READY } from "./push/news-config";
+import { checkNewsTexts, cleanNewsText, NEWS_LANGS, NEWS_SCHEDULING_READY } from "./push/news-config";
 
 export type NewsAudience = "all" | "guests" | "locals";
 export type NewsTarget = { kind: "event" | "spot"; id: string } | null;
-type Fail = { ok: false; error: string };
+type Fail = { ok: false; error: string; stale?: true };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const AUDIENCES = new Set<NewsAudience>(["all", "guests", "locals"]);
@@ -44,15 +43,6 @@ function cleanTarget(t: unknown): NewsTarget | "invalid" {
   return { kind, id };
 }
 
-function cleanText(t: unknown): NewsText | null {
-  if (!t || typeof t !== "object") return null;
-  const { title, body } = t as { title?: unknown; body?: unknown };
-  if (typeof title !== "string" || typeof body !== "string") return null;
-  const tt = title.trim();
-  const bb = body.trim();
-  if (!tt || !bb || tt.length > NEWS_HARD.title || bb.length > NEWS_HARD.body) return null;
-  return { title: tt, body: bb };
-}
 
 /** Sendezeit prüfen: null = sofort. Sonst ISO-Zeit in der Zukunft, 9 bis 20 Uhr Wien, höchstens 60 Tage voraus. */
 function cleanSendAt(v: unknown, now: Date): Date | null | "invalid" {
@@ -127,17 +117,20 @@ export async function draftNewsAction(input: {
 /** Freigegebene deutsche Fassung in alle Sprachen übersetzen. */
 export async function translateNewsAction(
   de: unknown,
-): Promise<{ ok: true; texts: Record<string, NewsText>; failed: string[] } | Fail> {
+  only?: unknown,
+): Promise<{ ok: true; texts: Record<string, NewsText>; failed: string[]; day: string } | Fail> {
   const gate = await requireAdmin();
   if (!gate.ok) return { ok: false, error: "Nicht mehr angemeldet." };
   if (!(await userRateLimit(gate.userId, "push-news-ai", 3600, 40))) return { ok: false, error: "Zu viele Anfragen in einer Stunde." };
-  const text = cleanText(de);
+  const text = cleanNewsText(de);
   if (!text) return { ok: false, error: `Titel höchstens ${NEWS_HARD.title}, Text höchstens ${NEWS_HARD.body} Zeichen.` };
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "KI-Schlüssel fehlt auf dem Server." };
-  const out = await translateNews(text, key);
+  const langs = Array.isArray(only) ? only.filter((l): l is string => typeof l === "string" && NEWS_LANGS.includes(l)) : undefined;
+  const out = await translateNews(text, key, langs);
   if (!out) return { ok: false, error: "Übersetzen hat nicht geklappt. Noch einmal versuchen." };
-  return { ok: true, ...out };
+  // Der Wiener Tag der Übersetzung: „heute", „morgen" im Text gelten für diesen Tag (scheduleNewsAction prüft).
+  return { ok: true, ...out, day: viennaDay() };
 }
 
 /** Wie viele Geräte bekämen sie (für die Rückfrage vor dem Senden)? */
@@ -171,7 +164,9 @@ export async function scheduleNewsAction(input: {
   audience: unknown;
   target: unknown;
   sendAt: unknown;
-}): Promise<{ ok: true; id: string; planned: number | null; live: boolean } | Fail> {
+  /** Wiener Tag, an dem der Text übersetzt (freigegeben) wurde. */
+  textDay: unknown;
+}): Promise<{ ok: true; id: string; planned: number | null; live: boolean; sent: boolean } | Fail> {
   const gate = await requireAdmin();
   if (!gate.ok) return { ok: false, error: "Nicht mehr angemeldet." };
   if (!(await userRateLimit(gate.userId, "push-news-send", 3600, 6))) return { ok: false, error: "Zu viele Neuigkeiten in einer Stunde." };
@@ -191,15 +186,17 @@ export async function scheduleNewsAction(input: {
     return { ok: false, error: "Sofort geht nur zwischen 9 und 21 Uhr." };
   }
 
-  const raw = input.texts && typeof input.texts === "object" ? (input.texts as Record<string, unknown>) : {};
-  const texts: Record<string, NewsText> = {};
-  for (const l of routing.locales) {
-    if (raw[l] === undefined) continue;
-    const t = cleanText(raw[l]);
-    if (!t) return { ok: false, error: `Text in ${l} fehlt oder ist zu lang.` };
-    texts[l] = t;
+  // Jede App-Sprache braucht ihren eigenen, passenden Text: kein stiller Rückfall auf Englisch oder Deutsch.
+  const checked = checkNewsTexts(input.texts, NEWS_LANGS);
+  if (!checked.ok) {
+    return { ok: false, error: `Text fehlt oder passt nicht: ${Object.keys(checked.problems).join(", ")}. Bitte neu übersetzen.` };
   }
-  if (!texts.de) return { ok: false, error: "Deutscher Text fehlt." };
+  const texts = checked.texts;
+  // „Heute", „morgen" stehen im Text: Er muss am Tag seiner Übersetzung hinausgehen, nie am Tag danach
+  // (offener Tab über Nacht). Später geplante Neuigkeiten prüft das Planen selbst, sobald es das gibt.
+  if (sendAt === null && input.textDay !== viennaDay(now)) {
+    return { ok: false, error: "Der Text ist von einem anderen Tag. Bitte prüfen und neu übersetzen.", stale: true };
+  }
 
   const service = createServiceClient();
   const { data, error } = await service
@@ -221,7 +218,7 @@ export async function scheduleNewsAction(input: {
   const id = data.id as string;
   await logAdminAction(gate.userId, "push_news_scheduled", { id, audience, sendAt: sendAt?.toISOString() ?? "now", langs: Object.keys(texts).length });
 
-  if (sendAt !== null) return { ok: true, id, planned: null, live: pushLive() };
+  if (sendAt !== null) return { ok: true, id, planned: null, live: pushLive(), sent: false };
   let planned: number;
   try {
     planned = await fanoutDueNews(new Date(), id);
@@ -240,10 +237,35 @@ export async function scheduleNewsAction(input: {
       error: undone?.length ? "Senden ging nicht, nichts verschickt. Bitte noch einmal." : "Unklar, ob sie raus ist. Bitte in der Liste nachsehen.",
     };
   }
-  // Gleich verschicken. Fehler hier sind kein Verlust: Die Zeilen bleiben geplant, push-send holt sie.
+  // Nicht verteilt (z. B. Uhren von Server und Datenbank auseinander): absagen statt still liegen lassen.
+  const { data: after } = await service.from("push_news").select("status, devices_planned").eq("id", id).single();
+  // Hat ein gleichzeitiger push-send sie zuerst verteilt, liefert unser Aufruf 0: die echte Zahl steht in der Zeile.
+  if (after?.status === "sent" && typeof after.devices_planned === "number") planned = after.devices_planned;
+  if (after?.status === "scheduled") {
+    const { data: undone } = await service
+      .from("push_news")
+      .update({ status: "canceled", canceled_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("status", "scheduled")
+      .select("id");
+    return {
+      ok: false,
+      error: undone?.length ? "Senden ging nicht, nichts verschickt. Bitte noch einmal." : "Unklar, ob sie raus ist. Bitte in der Liste nachsehen.",
+    };
+  }
+  // Gleich verschicken. Scheitert das, bleiben die Zeilen geplant (nächster push-send, höchstens 2 h), der
+  // Admin sieht es ehrlich: „verteilt", nicht „verschickt".
   const live = pushLive();
-  if (live) await runSend().catch(() => undefined);
-  return { ok: true, id, planned, live };
+  let sent = false;
+  if (live && planned > 0) {
+    try {
+      await runSend();
+      sent = true;
+    } catch (error) {
+      await logOps("push_news_failed", { error, group: "send-now" });
+    }
+  }
+  return { ok: true, id, planned, live, sent };
 }
 
 /** Geplante Neuigkeit absagen (nur solange sie noch nicht verteilt ist). */

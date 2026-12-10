@@ -9,16 +9,25 @@ import { stripEmDash } from "@/lib/em-dash";
 import { localeMeta } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 
-export type NewsText = { title: string; body: string };
 
-import { NEWS_HARD, NEWS_SOFT } from "./news-config";
+import { cleanNewsText, translationProblem, NEWS_HARD, NEWS_SOFT, NEWS_TITLE_LOCKSCREEN, type NewsText } from "./news-config";
+export type { NewsText };
 export { NEWS_HARD, NEWS_SOFT };
 
 /** Vorschlag: neueres Modell, hält die Regeln gegen Ausschmückungen besser (Vergleich 10.12.2026). Es erlaubt keinen
  *  erzwungenen Werkzeug-Aufruf: tool_choice auto, und ohne Werkzeug-Antwort gilt der Vorschlag als gescheitert. */
 const DRAFT_MODEL = "claude-sonnet-5-5";
-/** Übersetzung: wie die Event-Übersetzung, mit erzwungenem Werkzeug (eine Antwort für alle Sprachen). */
-const TRANSLATE_MODEL = "claude-sonnet-4-6";
+/** Übersetzung: ebenfalls das neuere Modell. Sonnet 4.6 machte Grammatikfehler in cs/sk/pl und liess „Dom"
+ *  unübersetzt (Vergleich an fünf Mitteilungen, 10.12.2026). tool_choice auto wie beim Vorschlag. */
+const TRANSLATE_MODEL = "claude-sonnet-5-5";
+
+/** Verbindliche Begriffe (Glossare cs/hu/pl/sk, lektoriert 08/2026), nur was in Mitteilungen vorkommt. */
+const GLOSSARY = `GLOSSARY (binding):
+- Salzburg city / Salzburg province: cs Salcburk / Salcbursko; pl Salzburg / Ziemia Salzburska; sk Salzburg / Salzbursko ("v Salzburgu" = city); hu Salzburg; all others Salzburg.
+- Landmarks with an established name are translated (Salzburger Dom / "Dom" = Salzburg Cathedral; it Duomo, fr cathédrale, es/pt catedral, nl Dom, pl katedra, cs katedrála, sk Dóm, hu Dóm, ko 대성당, zh 大教堂). Names of events, huts, mountains, lakes and car parks stay as in German.
+- Audio tour: cs audioprohlídka, sk audioprehliadka, pl audioprzewodnik, hu audiotúra. Event: sk podujatie (never "akcia"), hu program (never "akció"). Spot stays "spot".
+- Address the reader informally and consistently: cs tykání, sk tykanie, pl "ty", hu tegeződés, ko 반말 throughout (never mix with 요/니다), fr "tu", es "tú", pt "tu"/informal, it "tu", nl "je".
+- Grammar and spelling must be flawless; never copy Czech forms into Slovak.`;
 
 const HEADERS = (key: string) => ({
   "x-api-key": key,
@@ -60,6 +69,8 @@ am nächsten Tag "morgen", sonst den Wochentag. Rechne nur mit den angegebenen D
 Gib Titel und Text über das Werkzeug "mitteilung" zurück.`;
 
 function toolText(data: unknown, name: string): Record<string, unknown> | null {
+  // Abgeschnitten (max_tokens): lieber nichts als eine halbe Antwort.
+  if ((data as { stop_reason?: string }).stop_reason === "max_tokens") return null;
   const content = (data as { content?: { type: string; name?: string; input?: unknown }[] }).content ?? [];
   const block = content.find((b) => b.type === "tool_use" && b.name === name);
   return block && typeof block.input === "object" && block.input ? (block.input as Record<string, unknown>) : null;
@@ -113,7 +124,9 @@ export async function draftNews(
     const out = toolText(await res.json(), "mitteilung");
     const title = typeof out?.title === "string" ? stripEmDash(out.title.trim(), "de").replace(/\.$/, "") : "";
     const body = typeof out?.body === "string" ? stripEmDash(out.body.trim(), "de") : "";
-    return title && body ? { title, body } : null;
+    // Zu lang oder mit Umbruch: trotzdem zeigen, der Zähler im Admin sperrt das Senden, bis gekürzt ist.
+    const flat = (s: string) => s.replace(/\s*\n+\s*/g, " ").replace(/\*\*|__/g, "").trim();
+    return cleanNewsText({ title, body }) ?? (title && body ? { title: flat(title), body: flat(body) } : null);
   } catch {
     return null;
   }
@@ -125,14 +138,17 @@ export function newsTargetLocales(): string[] {
 }
 
 /**
- * Deutsche Fassung in alle Sprachen, ein Aufruf. Liefert die gelungenen Sprachen und die gescheiterten
- * (fehlt, leer oder über NEWS_HARD). Gescheiterte bekommen beim Verteilen den englischen bzw. deutschen Text.
+ * Deutsche Fassung in alle Sprachen (oder nur in `only`), ein Aufruf. Liefert die gelungenen Sprachen und die
+ * gescheiterten (fehlt, leer, zu lang, falsche Schrift, noch Deutsch). Gesendet wird erst, wenn jede Sprache
+ * passt (checkNewsTexts): Der Admin übersetzt die gescheiterten neu oder schreibt sie selbst.
  */
 export async function translateNews(
   de: NewsText,
   key: string,
+  only?: readonly string[],
 ): Promise<{ texts: Record<string, NewsText>; failed: string[] } | null> {
-  const targets = newsTargetLocales();
+  const targets = newsTargetLocales().filter((l) => !only || only.includes(l));
+  if (!targets.length) return { texts: {}, failed: [] };
   const props: Record<string, unknown> = {};
   for (const l of targets) {
     props[l] = {
@@ -154,10 +170,12 @@ export async function translateNews(
           system: `You translate ONE push notification of the SalzGuide app (Salzburg region, Austria) from German into several languages at once.
 It is read on a phone lock screen: a bold title and one or two lines of text.
 STYLE: casual and direct, like a message from a local friend; use the informal "you" where the language has one. Translate meaning, not word for word. Natural phrasing for a traveller, no marketing tone.
-LENGTH: keep it as short as the German. Title at most ${NEWS_HARD.title} characters, text at most ${NEWS_HARD.body} characters (Chinese, Japanese, Korean: much shorter).
+LENGTH: keep it as short as the German. The title shows on ONE line: at most ${NEWS_TITLE_LOCKSCREEN} characters (a Chinese or Korean character counts as two), shorten the wording (drop articles or "today", use the shorter word) rather than go over. Text at most ${NEWS_SOFT.body} characters. Chinese and Korean: much shorter.
 KEEP: names of places, events and dishes, dates, times and numbers. Write times and weekdays the way the language writes them. Keep a leading emoji.
 NEVER use the em dash ("—"); use a comma, period or colon. Only Chinese may use "——".
-Translate only what is given, add nothing. Return EVERY language via the tool "translations". Language keys: ${langList}.`,
+Translate only what is given, add nothing. Keep the time reference exact ("über Nacht" = overnight, not "tonight").
+${GLOSSARY}
+Return EVERY language via the tool "translations". Language keys: ${langList}.`,
           messages: [
             {
               role: "user",
@@ -171,7 +189,7 @@ Translate only what is given, add nothing. Return EVERY language via the tool "t
               input_schema: { type: "object", properties: props, required: targets },
             },
           ],
-          tool_choice: { type: "tool", name: "translations" },
+          tool_choice: { type: "auto" },
         }),
       },
       1,
@@ -186,7 +204,8 @@ Translate only what is given, add nothing. Return EVERY language via the tool "t
       const t = out[l] as { title?: unknown; body?: unknown } | undefined;
       const title = typeof t?.title === "string" ? stripEmDash(t.title.trim(), l) : "";
       const body = typeof t?.body === "string" ? stripEmDash(t.body.trim(), l) : "";
-      if (title && body && title.length <= NEWS_HARD.title && body.length <= NEWS_HARD.body) texts[l] = { title, body };
+      const clean = cleanNewsText({ title, body });
+      if (clean && !translationProblem(l, clean, de)) texts[l] = clean;
       else failed.push(l);
     }
     return { texts, failed };
