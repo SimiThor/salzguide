@@ -74,7 +74,7 @@ export default function AppMoment({
       <a
         href={appStoreUrl(placement)}
         onClick={() => trackAppPromo("click", placement, locale)}
-        className={`sg-only-ios grid-cols-[auto_minmax(0,1fr)_auto] transition-colors active:bg-[#f7f3ea] ${card}`}
+        className={`sg-only-ios grid-cols-[auto_minmax(0,1fr)_auto] transition-transform active:scale-[0.98] ${card}`}
       >
         <AppIcon size={48} />
         {words}
