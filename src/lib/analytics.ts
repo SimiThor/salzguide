@@ -17,6 +17,7 @@ export type AnalyticsType =
   | "pro_gate" // Pro-Hinweis gesehen, target = Stelle (lib/pro-gate-track.ts)
   | "checkout_start" // Stripe-Kasse geöffnet (lib/stripe-actions.ts)
   | "hours_view" // Google-Öffnungszeiten angezeigt, kind = web|app|toni, target = Slug (lib/hours-track.ts)
+  | "app_promo" // App-Hinweis, kind = view|click, target = Stelle (lib/app-promo.ts)
   | "conversion";
 
 export type TrackInput = {
@@ -222,6 +223,10 @@ export function classifyPath(
   // Exakt statt startsWith: /ki hat keine Unterseiten, und seit die 404-Beacons echte
   // Müll-Adressen melden, darf ein Tippfehler wie /kirche nicht hier einsortiert werden.
   if (p === "/ki") return { kind: "ai", target: null };
+  // Kurzlink zur iOS-App (Videos, Bio, Flyer). Gezählt werden hier Computer und andere Handys;
+  // am iPhone springt die Seite schon vor dem Zähl-Beacon in den Store, dort zählt Apple
+  // (Kampagne web-link-…, lib/app-promo.ts).
+  if (p === "/iphone") return { kind: "iphone", target: null };
   // Bleibt "other" dauerhaft gross, fehlt oben eine Zeile. scripts/analytics-check.ts
   // schlägt Alarm, sobald eine neue Route hier landet.
   return { kind: "other", target: null };

@@ -756,5 +756,23 @@
       "backToRoute": "Terug naar de route.",
       "arrived": "Je bent er."
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide-app",
+    "barTitle": "Nieuw: SalzGuide-app",
+    "barText": "Plekken en tours, ook offline",
+    "barTextShort": "Wandelroutes offline",
+    "get": "Download",
+    "close": "Sluiten",
+    "badgeAlt": "Download in de App Store",
+    "endTitle": "Salzburg in je broekzak.",
+    "endText": "Plekken en tours, ook offline.",
+    "qrTitle": "SalzGuide voor iPhone",
+    "qrText": "Scan met de camera van je iPhone.",
+    "qrAlt": "QR-code voor de SalzGuide-app",
+    "footer": "SalzGuide voor iPhone",
+    "pageTitle": "SalzGuide voor iPhone",
+    "otherPhones": "De app is er voor iPhone. Op andere telefoons werkt SalzGuide gewoon hier in je browser.",
+    "toMap": "Naar de kaart"
   }
 }

@@ -11,6 +11,10 @@ import LoginGateProvider from "@/components/auth/LoginGate";
 import ProGateProvider from "@/components/ProGate";
 import { APPLE_SPLASH_LINKS } from "@/lib/apple-splash";
 import { siteUrl } from "@/lib/site-url";
+import { BASE_META_OTHER } from "@/lib/metadata";
+import { getAppPromoConfig } from "@/lib/app-promo-config";
+import { appPromoBootScript } from "@/lib/app-promo-boot";
+import { smartBannerContent } from "@/lib/app-promo";
 import "../globals.css";
 
 const inter = Inter({
@@ -26,6 +30,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Meta" });
+  const promo = await getAppPromoConfig();
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: "SalzGuide", template: "%s · SalzGuide" },
@@ -46,7 +51,12 @@ export async function generateMetadata({
     // trotzdem mit Adressleiste, also genau der Fehler, den wir vermeiden wollen. Beide
     // zusammen sind auch richtig herum: Chrome mahnt die Apple-Variante nur an, wenn die
     // neutrale FEHLT.
-    other: { "apple-mobile-web-app-capable": "yes" },
+    //
+    // `apple-itunes-app`: Apples eigenes App-Banner in Safari, Schalter im Admin (Einstellungen ›
+    // App). /pro, /iphone und die App-Ansicht lassen es weg (BASE_META_OTHER in lib/metadata.ts).
+    other: promo.smartBanner
+      ? { ...BASE_META_OTHER, "apple-itunes-app": smartBannerContent() }
+      : { ...BASE_META_OTHER },
     // BEWUSST KEIN `alternates` hier: Next vererbt Metadata nach unten, ein Canonical im
     // Layout gilt also für JEDE Unterseite und weist sie alle als Kopie der Startseite
     // aus -> sie werden nicht sauber indexiert. Jede Seite setzt ihr eigenes Canonical
@@ -89,6 +99,10 @@ export default async function LocaleLayout({
   // zusammen, sonst wächst die Nutzlast jeder Seite um Texte, die nur das Handy-Programm braucht.
   // `NavVoice`: Ansagetexte der Wanderführung, nur der Server liest sie (lib/nav-voice-files.ts).
   const SERVER_ONLY_NAMESPACES = new Set(["Mail", "App", "NavVoice"]);
+  // Schalter der App-Werbung. Sonst holt dieses Layout bewusst nichts aus Supabase: Wer hier
+  // Cookies liest (etwa auth.getUser), macht JEDE Seite dynamisch. Das hier liest ohne Cookies
+  // aus einem Cache-Eintrag (lib/app-promo-config.ts), die Seiten bleiben vorberechnet.
+  const promo = await getAppPromoConfig();
   const messages = Object.fromEntries(
     Object.entries(await getMessages()).filter(
       ([namespace]) => !SERVER_ONLY_NAMESPACES.has(namespace),
@@ -100,7 +114,19 @@ export default async function LocaleLayout({
   // Safaris Leisten mit. svh ist der Bildschirm mit ausgefahrenen Leisten und steht
   // still – die Regel dazu steht in globals.css unter "VIEWPORT-HÖHE".
   return (
-    <html lang={locale} dir={localeDir(locale)} className={`${inter.variable} h-full`}>
+    // suppressHydrationWarning: Das Startskript setzt data-sg-os/-appbar am <html>, bevor React
+    // übernimmt. Gilt nur für dieses eine Element, nicht für die Seite darunter.
+    <html
+      lang={locale}
+      dir={localeDir(locale)}
+      className={`${inter.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Gerät erkennen und die Launch-Leiste ein- oder ausblenden, BEVOR gezeichnet wird
+            (lib/app-promo-boot.ts). Klein, ohne Netz, ohne Speicher ausser dem ×-Merker. */}
+        <script dangerouslySetInnerHTML={{ __html: appPromoBootScript(promo) }} />
+      </head>
       <body className="flex min-h-viewport flex-col bg-cream text-ink antialiased">
         {/* iOS-Startbildschirme. React 19 hebt <link> von selbst in den <head>, deshalb
             stehen sie hier und nicht in generateMetadata: Sobald dort `icons` gesetzt ist,

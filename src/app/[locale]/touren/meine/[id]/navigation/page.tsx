@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BASE_META_OTHER } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { getUserTourDetail } from "@/lib/user-tours";
@@ -9,7 +10,8 @@ import { getProPrice, formatProPrice } from "@/lib/pro";
 // Bildschirm wie bei den kuratierten Runden; nur die Quelle der Daten und der Rueckweg
 // sind andere. RLS laesst nur den Eigentuemer laden, deshalb nicht indexierbar, wie die
 // Uebersicht daneben.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+// Ohne Apples App-Banner wie die Navigation der kuratierten Runden.
+export const metadata: Metadata = { robots: { index: false, follow: false }, other: { ...BASE_META_OTHER } };
 
 export default async function MyTourNavigationPage({
   params,

@@ -15,6 +15,7 @@ import ToniSection from "@/components/landing/ToniSection";
 import FoundersSection from "@/components/landing/FoundersSection";
 import ProSection from "@/components/landing/ProSection";
 import SocialSection from "@/components/landing/SocialSection";
+import AppSection from "@/components/landing/AppSection";
 import { getSocialPosts } from "@/lib/social-feed";
 import { CTA_PRIMARY } from "@/components/landing/cta";
 import { LANDING_SECTION_Y } from "@/components/landing/layout";
@@ -111,6 +112,11 @@ export default async function HomePage({
           gehört nichts Fremdes.
           Ohne gespiegelte Beiträge blendet sich die Section selbst aus. */}
       <SocialSection texts={texts} posts={socialPosts} />
+
+      {/* Die iOS-App, gebaut wie das Ende-Bild der Launch-Videos. Vor dem Schluss-CTA: Wer bis
+          hier gelesen hat, bekommt das Ganze zum Mitnehmen, der letzte Schritt bleibt die Karte.
+          Am iPhone mit Badge, am Computer mit QR-Code, auf Android blendet sie sich aus. */}
+      <AppSection />
 
       {/* Schluss-CTA: wer bis hier gelesen hat, ist überzeugt — nicht noch ein Argument,
           sondern der Weg raus.

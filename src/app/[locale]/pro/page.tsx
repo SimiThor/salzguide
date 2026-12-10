@@ -5,7 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProPrice, formatProPrice } from "@/lib/pro";
 import { getProShowcase } from "@/lib/pro-showcase";
-import { alternatesFor, ogFor } from "@/lib/metadata";
+import { alternatesFor, BASE_META_OTHER, ogFor } from "@/lib/metadata";
 import ProLanding from "@/components/ProLanding";
 import { ProWordmark } from "@/components/ProBadge";
 
@@ -24,6 +24,8 @@ export async function generateMetadata({
     title: { absolute: t("proTitle") },
     description: t("proDescription"),
     alternates: alternatesFor(locale, "/pro"),
+    // Ohne Apples App-Banner: Pro kauft man hier (lib/routes.ts, isAppPromoRoute).
+    other: { ...BASE_META_OTHER },
     ...ogFor({
       locale,
       path: "/pro",

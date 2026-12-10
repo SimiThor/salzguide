@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BASE_META_OTHER } from "@/lib/metadata";
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AUTH_ERROR_PARAM, OTP_TYPES } from "@/lib/auth-link";
@@ -28,6 +29,7 @@ export async function generateMetadata({
     // auth/callback lehnte am 18.10.2026 jede echte Anmeldung als „fremde Herkunft" ab.
     // "same-origin" gibt Referer und Origin nur an uns selbst weiter.
     referrer: "same-origin",
+    other: { ...BASE_META_OTHER }, // ohne Apples App-Banner
   };
 }
 

@@ -40,6 +40,7 @@ import {
 } from "@/lib/analytics";
 import { isProGateSurface } from "@/lib/pro-gate-track";
 import { isHoursSlug } from "@/lib/hours-track";
+import { isAppPromoPlacement } from "@/lib/app-promo";
 
 export const runtime = "nodejs";
 
@@ -171,6 +172,20 @@ export async function POST(req: Request) {
     after(async () => {
       if (!(await withinTrackLimit(ip))) return;
       await trackEvent({ type: "pro_gate", kind: "pro", target, device, locale, country });
+    });
+    return new NextResponse(null, { status: 204 });
+  }
+
+  // ── App-Hinweis gezeigt oder angetippt (lib/app-promo.ts) ───────────────────
+  // Eine Anzahl wie der Pro-Hinweis, ohne Besucher-Hash. Stelle und Aktion nur aus den festen
+  // Listen; `kind` ist hier die Aktion (view|click), `target` die Stelle.
+  if (body.type === "app_promo") {
+    const target = isAppPromoPlacement(body.target) ? body.target : null;
+    const kind = body.kind === "view" || body.kind === "click" ? body.kind : null;
+    if (!target || !kind) return new NextResponse(null, { status: 204 });
+    after(async () => {
+      if (!(await withinTrackLimit(ip))) return;
+      await trackEvent({ type: "app_promo", kind, target, device, locale, country });
     });
     return new NextResponse(null, { status: 204 });
   }

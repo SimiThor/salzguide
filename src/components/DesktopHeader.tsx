@@ -76,7 +76,7 @@ export default function DesktopHeader() {
     }`;
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 hidden h-[var(--sg-header-h)] grid-cols-[1fr_auto_1fr] items-center border-b border-black/5 bg-cream/80 px-6 backdrop-blur-xl md:grid">
+    <header className="sg-appbar-follow fixed inset-x-0 top-0 z-50 hidden h-[var(--sg-header-h)] grid-cols-[1fr_auto_1fr] items-center border-b border-black/5 bg-cream/80 px-6 backdrop-blur-xl md:grid">
       {/* Logo -> /explore, NICHT „/": „/" ist seit 07/2026 die Verkaufs-Startseite. Wer schon
           in der App ist, will beim Tippen aufs Logo zur Karte, nicht zurück in den Pitch.
           Muss mit MobileHeader identisch bleiben. */}

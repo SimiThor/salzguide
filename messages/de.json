@@ -799,5 +799,23 @@
       "backToRoute": "Zurück zur Route.",
       "arrived": "Ziel erreicht."
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide-App",
+    "barTitle": "Neu: SalzGuide-App",
+    "barText": "Spots und Touren, auch ohne Netz",
+    "barTextShort": "Wandern auch ohne Netz",
+    "get": "Laden",
+    "close": "Schließen",
+    "badgeAlt": "Laden im App Store",
+    "endTitle": "Salzburg in deiner Hosentasche.",
+    "endText": "Spots und Touren, auch ohne Netz.",
+    "qrTitle": "SalzGuide fürs iPhone",
+    "qrText": "Mit der iPhone-Kamera scannen.",
+    "qrAlt": "QR-Code zur SalzGuide-App",
+    "footer": "SalzGuide fürs iPhone",
+    "pageTitle": "SalzGuide fürs iPhone",
+    "otherPhones": "Die App gibt es fürs iPhone. Auf anderen Handys läuft SalzGuide hier im Browser.",
+    "toMap": "Zur Karte"
   }
 }

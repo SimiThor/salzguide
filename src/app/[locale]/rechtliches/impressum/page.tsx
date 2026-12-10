@@ -115,6 +115,13 @@ export default async function ImpressumPage({
         schriftlichen Zustimmung von {LEGAL.company}. Kartendaten stammen von Mapbox und
         OpenStreetMap-Mitwirkenden.
       </p>
+      {/* Apples Markenhinweis: einmal auf der Website, dort, wo die rechtlichen Angaben stehen
+          (App Store Marketing Guidelines, nicht neben dem Badge). Nennt Apple und das Apple-Logo,
+          weil die Seite das Badge zeigt; App Store ist bei Apple eine Dienstleistungsmarke. */}
+      <p>
+        Apple, das Apple-Logo und iPhone sind Marken der Apple Inc., eingetragen in den USA und
+        weiteren Ländern. App Store ist eine Dienstleistungsmarke der Apple Inc.
+      </p>
 
       <h2>Datenschutz</h2>
       <p>

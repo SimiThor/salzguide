@@ -756,5 +756,23 @@
       "backToRoute": "请回到路线上。",
       "arrived": "已到达目的地。"
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide App",
+    "barTitle": "全新 SalzGuide App",
+    "barText": "地点和路线，离线也能用",
+    "barTextShort": "徒步路线，离线也能用",
+    "get": "获取",
+    "close": "关闭",
+    "badgeAlt": "在 App Store 下载",
+    "endTitle": "把萨尔茨堡装进口袋。",
+    "endText": "地点和路线，离线也能用。",
+    "qrTitle": "SalzGuide iPhone 版",
+    "qrText": "用 iPhone 相机扫一扫。",
+    "qrAlt": "SalzGuide App 的二维码",
+    "footer": "SalzGuide iPhone 版",
+    "pageTitle": "SalzGuide iPhone 版",
+    "otherPhones": "这款 App 适用于 iPhone。在其他手机上，可直接在浏览器里使用 SalzGuide。",
+    "toMap": "打开地图"
   }
 }

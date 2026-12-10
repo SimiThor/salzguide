@@ -62,3 +62,12 @@ export function ogFor(opts: {
     },
   };
 }
+
+/**
+ * Die `other`-Metadaten, die jede Seite trägt (Layout). Wer `other` in einer Seite setzt,
+ * ERSETZT damit die des Layouts (Next verschmilzt Metadaten nur eine Ebene tief), also muss er
+ * diese Grundzeile mitnehmen. Genau das nutzen /pro, /iphone und die App-Ansicht: Sie setzen
+ * nur die Grundzeile und lassen so Apples App-Banner (apple-itunes-app) weg.
+ * Warum die Zeile nötig ist, steht am Layout.
+ */
+export const BASE_META_OTHER = { "apple-mobile-web-app-capable": "yes" } as const;

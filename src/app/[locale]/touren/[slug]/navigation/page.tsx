@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BASE_META_OTHER } from "@/lib/metadata";
 import { setRequestLocale } from "next-intl/server";
 import { getTourDetail } from "@/lib/tours";
 import BikeNavScreen from "@/components/tours/nav/BikeNavScreen";
@@ -8,6 +10,10 @@ import { getProPrice, formatProPrice } from "@/lib/pro";
 // gab es ihn nur fuer mode="bike", eine Geh-Runde antwortete hier mit 404 und ihr grosser
 // Knopf spielte bloss den ersten Stopp. Jetzt entscheidet `tour.mode` im Bildschirm ueber
 // Routing-Profil, Zahlentabelle und Kamera, die Seite ist fuer beide dieselbe.
+// Ohne Apples App-Banner: Auf dem Fahrbildschirm ist jede Fläche, die wegführt, ein Risiko
+// (lib/routes.ts, isImmersiveRoute).
+export const metadata: Metadata = { other: { ...BASE_META_OTHER } };
+
 export default async function TourNavigationPage({
   params,
 }: {

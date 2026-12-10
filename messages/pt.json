@@ -756,5 +756,23 @@
       "backToRoute": "Volta à rota.",
       "arrived": "Chegaste."
     }
+  },
+  "AppPromo": {
+    "barLabel": "App SalzGuide",
+    "barTitle": "Novo: a app SalzGuide",
+    "barText": "Sítios e percursos, mesmo offline",
+    "barTextShort": "Trilhos, mesmo offline",
+    "get": "Obter",
+    "close": "Fechar",
+    "badgeAlt": "Descarregar na App Store",
+    "endTitle": "Salzburgo no teu bolso.",
+    "endText": "Sítios e percursos, mesmo offline.",
+    "qrTitle": "SalzGuide para iPhone",
+    "qrText": "Lê com a câmara do iPhone.",
+    "qrAlt": "Código QR da app SalzGuide",
+    "footer": "SalzGuide para iPhone",
+    "pageTitle": "SalzGuide para iPhone",
+    "otherPhones": "A app existe para iPhone. Noutros telemóveis, o SalzGuide funciona aqui no navegador.",
+    "toMap": "Ir para o mapa"
   }
 }

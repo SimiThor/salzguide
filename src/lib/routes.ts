@@ -79,3 +79,17 @@ export function isImmersiveRoute(pathname: string): boolean {
 export function isAppEmbedRoute(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
 }
+
+// Wo die Launch-Leiste der iOS-App stehen darf (components/app/LaunchBar.tsx). NICHT:
+//   · Vollbild-Karten und Navigation: Die Leiste liegt im Seitenfluss, dort läge sie hinter
+//     der fixen Karte und schöbe nur unsichtbaren Platz ein. Dort übernimmt, wenn er an ist,
+//     Apples eigenes Banner.
+//   · Pro und alles rund um den Kauf: Pro kaufen die Leute auf der Website (kein Apple-Anteil),
+//     ein App-Hinweis daneben wäre ein zweiter Weg weg von der Kasse.
+//   · Admin, Anmeldung, App-Ansicht und /iphone selbst (dort IST die Seite der Hinweis).
+export function isAppPromoRoute(pathname: string): boolean {
+  if (isFullscreenMapRoute(pathname) || isImmersiveRoute(pathname) || isAppEmbedRoute(pathname)) {
+    return false;
+  }
+  return !/^\/(admin|pro|auth|iphone)(\/|$)/.test(pathname);
+}

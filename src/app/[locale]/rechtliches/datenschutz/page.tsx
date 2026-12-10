@@ -181,7 +181,8 @@ export default async function DatenschutzPage({
         <li>
           welche Spots und Events gemerkt, welche Event-Links angeklickt, wie viele Fragen an
           den KI-Assistenten gestellt, wie oft ein Hinweis auf SalzGuide Pro angezeigt (und
-          an welcher Stelle der Seite), wie oft Öffnungszeiten von Google angezeigt wurden (und
+          an welcher Stelle der Seite), wie oft ein Hinweis auf unsere iPhone-App angezeigt und
+          angetippt wurde (und an welcher Stelle), wie oft Öffnungszeiten von Google angezeigt wurden (und
           bei welchem Spot), wie oft der Bezahlvorgang gestartet und wie viele Käufe
           abgeschlossen wurden, jeweils nur als Anzahl.
         </li>
@@ -206,13 +207,24 @@ export default async function DatenschutzPage({
         zusammengefasste Zahlen aus; eine Ansicht einzelner Personen gibt es nicht und ist mit
         diesen Daten auch nicht herstellbar.
       </p>
+      {/* App-Werbung (lib/app-promo.ts): Geräteerkennung nur im Browser (lib/app-promo-boot.ts),
+          Kampagnenname im Link (appCampaign) ist immer nur der Name der Stelle. */}
+      <p>
+        <strong>Hinweise auf unsere iPhone-App:</strong> Ob du ein iPhone, ein anderes Handy oder
+        einen Computer nutzt, erkennt die Seite in deinem Browser, damit sie den passenden Hinweis
+        zeigt (oder keinen). Diese Angabe verlässt dein Gerät dafür nicht. Tippst du auf einen
+        Link zur App, öffnet sich Apples App Store; dort gelten Apples Datenschutzbestimmungen. Der
+        Link trägt nur den Namen der Stelle, an der du getippt hast (z. B. „web-footer“), damit
+        Apple uns Downloads je Stelle als Summe zeigt. Angaben über dich enthält er nicht.
+      </p>
       <h3>i) Cookies und ähnliche Technologien</h3>
       {/* Hieß bis 07/2026 nur „Cookies" und nannte nur Cookies. § 165 Abs. 3 TKG (und die
           EDPB-Leitlinien 2/2023 zu Art. 5 Abs. 3 ePrivacy) erfassen JEDE Speicherung im
           Endgerät und jeden Zugriff darauf, also auch localStorage und sessionStorage. Die
           Aufzählung unten ist die vollständige Liste dessen, was der Code wirklich ablegt:
           supabase/server.ts (Session), api/ai/chat/route.ts (sg_aid), stripe-actions.ts
-          (sg_buy), Explore.tsx (sg-season), toni-chat-store.ts, ToniLauncher.tsx, plus
+          (sg_buy), Explore.tsx (sg-season), toni-chat-store.ts, ToniLauncher.tsx,
+          app/LaunchBar.tsx (sg-app-bar), plus
           mapbox-gl selbst.
           Wer hier etwas hinzufügt, das nicht für eine aufgerufene Funktion nötig ist,
           braucht eine Einwilligung und damit einen Banner. Genau deshalb steht die Liste
@@ -244,7 +256,9 @@ export default async function DatenschutzPage({
         <li>
           <strong>Deine Einstellungen (lokaler Speicher):</strong> deine Wahl zwischen Sommer
           und Winter, dein laufender Chat mit Toni (damit er da ist, wenn du zurückkommst)
-          und ein Merker, dass der Hinweis auf Toni in dieser Sitzung schon erschienen ist.
+          ein Merker, dass der Hinweis auf Toni in dieser Sitzung schon erschienen ist, und, falls
+          du die Leiste zu unserer iPhone-App weggetippt hast, der Zeitpunkt dafür (damit sie 30
+          Tage nicht wieder erscheint; gespeichert erst mit dem Tipp aufs ×).
           Das bleibt auf deinem Gerät und wird nicht an uns übertragen.
         </li>
         <li>
