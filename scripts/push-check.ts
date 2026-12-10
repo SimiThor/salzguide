@@ -29,6 +29,7 @@ import { dayWeather, dayWindow, evaluate, firstSunHour, RULES, windowStats, type
 import { parseDeviceInput, parseInstallationId, parseMessageId, validDay } from "@/lib/push/device-input";
 import { fetchForecast, forecastUrl, parseGeoJson, POINTS_PER_REQUEST, type HourSeries } from "@/lib/push/geosphere";
 import {
+  conditionSpots,
   conditionsAudience,
   isBraked,
   LIMITS,
@@ -295,6 +296,19 @@ const spot = (id: string, o: Partial<SpotInfo> = {}): SpotInfo => ({
   image: `https://img.example/${id}.jpg`,
   ...o,
 });
+
+// Wetter-Tipps nur in der Jahreszeit des Spots (10.12.2026: Sommerwanderung sonst als Nebel-Tipp im Dezember).
+{
+  const liste = [
+    spot("sommer-nebel", { traits: ["nebel"], seasons: ["summer"] }),
+    spot("winter-nebel", { traits: ["nebel"], seasons: ["winter"] }),
+    spot("beides", { traits: ["aussicht"] }),
+    spot("nur-drinnen", { traits: ["drinnen"] }),
+    spot("ohne", {}),
+  ];
+  gleich(conditionSpots(liste, "2026-12-11").map((s) => s.id), ["winter-nebel", "beides"], "conditionSpots Dezember: nur Winter-Spots mit Wetter-Merkmal");
+  gleich(conditionSpots(liste, "2026-07-11").map((s) => s.id), ["sommer-nebel", "beides"], "conditionSpots Juli: nur Sommer-Spots mit Wetter-Merkmal");
+}
 const dev = (id: string, o: Partial<DeviceRow> = {}): DeviceRow => ({
   id,
   userId: `u-${id}`,

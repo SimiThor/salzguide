@@ -138,6 +138,13 @@ export function seasonOf(day: string): "summer" | "winter" {
   return m >= 5 && m <= 10 ? "summer" : "winter";
 }
 
+/** Spots, deren Wetter für den Zieltag geprüft wird: mit Merkmal UND in der Jahreszeit des Zieltags. Sonst käme eine
+ *  Sommerwanderung im Dezember als Nebel-Tipp (Saison steht am Spot, die Monate der Art allein reichen nicht). */
+export function conditionSpots(spots: Iterable<SpotInfo>, day: string): SpotInfo[] {
+  const season = seasonOf(day);
+  return [...spots].filter((s) => s.seasons.includes(season) && s.traits.some((t) => TRAIT_KIND[t]));
+}
+
 /** Stabile Streuung: verschiedene Geräte bekommen verschiedene Spots, dasselbe Gerät am selben Tag denselben. */
 function spread(...parts: string[]): number {
   let h = 2166136261;

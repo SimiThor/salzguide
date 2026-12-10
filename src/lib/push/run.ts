@@ -7,6 +7,7 @@ import { getWaterMaps, lookupLake } from "@/lib/water-temp";
 import { fetchForecast, type GeoPoint } from "./geosphere";
 import { CONDITION_KINDS, TRAIT_KIND, dayWeather, evaluate, type Evaluation } from "./conditions";
 import {
+  conditionSpots,
   plan,
   stillWanted,
   type Candidate,
@@ -105,7 +106,7 @@ export type ConditionsResult = {
   missing: number;
 };
 
-/** Wetter holen und alle Bedingungen für morgen an allen Spots mit Merkmal prüfen. */
+/** Wetter holen und alle Bedingungen für morgen an allen Spots mit Merkmal prüfen, die zur Jahreszeit passen. */
 export async function evaluateConditions(
   spots: Map<string, SpotInfo>,
   coords: Map<string, GeoPoint>,
@@ -115,7 +116,7 @@ export async function evaluateConditions(
   priorWashMm: Map<string, number> = new Map(),
 ): Promise<ConditionsResult> {
   const target = shiftDay(today, 1);
-  const traitSpots = [...spots.values()].filter((s) => s.traits.some((t) => TRAIT_KIND[t]) && coords.has(s.id));
+  const traitSpots = conditionSpots(spots.values(), target).filter((s) => coords.has(s.id));
   const fc = await fetchForecast([VALLEY, ...traitSpots.map((s) => coords.get(s.id)!)]);
   const valley = fc.series.get("valley");
 
