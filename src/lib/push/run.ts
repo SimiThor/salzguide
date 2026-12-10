@@ -7,6 +7,8 @@ import { getWaterMaps, lookupLake } from "@/lib/water-temp";
 import { fetchForecast, type GeoPoint } from "./geosphere";
 import { CONDITION_KINDS, TRAIT_KIND, dayWeather, evaluate, type Evaluation } from "./conditions";
 import {
+  HISTORY_DAYS,
+  conditionSpots,
   plan,
   stillWanted,
   type Candidate,
@@ -35,8 +37,8 @@ export { SEND_TIME, inQuietHours, apnsExpiry } from "./timing";
 export const VALLEY: GeoPoint = { key: "valley", lat: 47.7995, lng: 13.0446 };
 const PAGE = 1000;
 const ID_CHUNK = 200;
-/** Verlauf: höchstens 14 Zeilen je Gerät (eine je Tag), 60 × 14 = 840 bleibt unter Supabases 1000er-Grenze. */
-const HISTORY_CHUNK = 60;
+/** Verlauf: höchstens HISTORY_DAYS (30) Zeilen je Gerät (eine je Tag), 30 × 30 = 900 bleibt unter Supabases 1000er-Grenze. */
+const HISTORY_CHUNK = 30;
 const INSERT_CHUNK = 500;
 
 /** Probebetrieb, solange nicht ausdrücklich PUSH_MODE=live gesetzt ist. Fail-safe: nichts geht hinaus. */
@@ -105,7 +107,7 @@ export type ConditionsResult = {
   missing: number;
 };
 
-/** Wetter holen und alle Bedingungen für morgen an allen Spots mit Merkmal prüfen. */
+/** Wetter holen und alle Bedingungen für morgen an allen Spots mit Merkmal prüfen, die zur Jahreszeit passen. */
 export async function evaluateConditions(
   spots: Map<string, SpotInfo>,
   coords: Map<string, GeoPoint>,
@@ -115,7 +117,7 @@ export async function evaluateConditions(
   priorWashMm: Map<string, number> = new Map(),
 ): Promise<ConditionsResult> {
   const target = shiftDay(today, 1);
-  const traitSpots = [...spots.values()].filter((s) => s.traits.some((t) => TRAIT_KIND[t]) && coords.has(s.id));
+  const traitSpots = conditionSpots(spots.values(), target).filter((s) => coords.has(s.id));
   const fc = await fetchForecast([VALLEY, ...traitSpots.map((s) => coords.get(s.id)!)]);
   const valley = fc.series.get("valley");
 
@@ -219,7 +221,7 @@ async function loadHistory(deviceIds: string[], today: string): Promise<HistoryR
       .from("push_messages")
       .select("device_id, local_date, kind, spot_id, spot_locked, status, error, sent_at, opened_at")
       .in("device_id", ids)
-      .gte("local_date", shiftDay(today, -13))
+      .gte("local_date", shiftDay(today, -(HISTORY_DAYS - 1)))
       .order("local_date", { ascending: false })
       .limit(PAGE);
     if (error) throw new Error(`push_messages: ${error.message}`);

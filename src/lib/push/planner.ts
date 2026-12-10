@@ -9,7 +9,8 @@
 //              2. Nur 8:30 (T, leise) und 18:30 (B, aktiv). Ruhezeit regelt der Versand.
 //              3. Selbstbremse: 3 gesendete in Folge ungeöffnet → nichts mehr, bis die App wieder
 //                 geöffnet wird (Zähler unopened_streak am Gerät, dauerhaft, nicht nur im Verlauf).
-//              4. Ein Spot nie zweimal in 14 Tagen.
+//              4. Ein Spot nie zweimal in 14 Tagen, bei Locals in 30 Tagen (Anton 10.12.2026: sonst kommt
+//                 im Winter alle zwei Wochen derselbe Gaisberg, und Mitteilungen werden nicht mehr gelesen).
 //   Pro        Gratis-Nutzer: höchstens ein Pro-Spot (gesperrt, ohne Namen) in 7 Tagen, nie an Reisetagen,
 //              nie als erste Mitteilung (mayLock). Derzeit ganz aus (PlanContext.lockedTeasers).
 //
@@ -120,6 +121,8 @@ export type PlanResult = { messages: NewMessage[]; skipped: Partial<Record<SkipR
 export const LIMITS = {
   conditionsPerWeek: 2,
   spotRepeatDays: 14,
+  /** Locals haben die App länger: derselbe Spot höchstens einmal im Monat. */
+  spotRepeatDaysLocal: 30,
   brakeUnopened: 3,
   /** Gratis-Nutzer: höchstens ein 🤫 Geheimtipp in so vielen Tagen. */
   lockedEveryDays: 7,
@@ -136,6 +139,13 @@ const KIND_ORDER = new Map(CONDITION_KINDS.map((k, i) => [k, i]));
 export function seasonOf(day: string): "summer" | "winter" {
   const m = Number(day.slice(5, 7));
   return m >= 5 && m <= 10 ? "summer" : "winter";
+}
+
+/** Spots, deren Wetter für den Zieltag geprüft wird: mit Merkmal UND in der Jahreszeit des Zieltags. Sonst käme eine
+ *  Sommerwanderung im Dezember als Nebel-Tipp (Saison steht am Spot, die Monate der Art allein reichen nicht). */
+export function conditionSpots(spots: Iterable<SpotInfo>, day: string): SpotInfo[] {
+  const season = seasonOf(day);
+  return [...spots].filter((s) => s.seasons.includes(season) && s.traits.some((t) => TRAIT_KIND[t]));
 }
 
 /** Stabile Streuung: verschiedene Geräte bekommen verschiedene Spots, dasselbe Gerät am selben Tag denselben. */
@@ -179,8 +189,12 @@ function weekFull(hist: HistoryRow[], today: string, counts: Set<HistoryRow["sta
     >= LIMITS.conditionsPerWeek;
 }
 
-function recentSpots(hist: HistoryRow[], today: string, counts: Set<HistoryRow["status"]>): Set<string> {
-  const from = shiftDay(today, -(LIMITS.spotRepeatDays - 1));
+/** So viele Tage Verlauf braucht der Planer (längste Spot-Sperre). run.ts lädt genau so viel. */
+export const HISTORY_DAYS = Math.max(LIMITS.spotRepeatDays, LIMITS.spotRepeatDaysLocal);
+
+function recentSpots(d: DeviceRow, hist: HistoryRow[], today: string, counts: Set<HistoryRow["status"]>): Set<string> {
+  const days = d.isLocal ? LIMITS.spotRepeatDaysLocal : LIMITS.spotRepeatDays;
+  const from = shiftDay(today, -(days - 1));
   return new Set(
     hist.filter((h) => h.spotId && counts.has(h.status) && h.localDate >= from).map((h) => h.spotId as string),
   );
@@ -216,7 +230,7 @@ function chooseCondition(
 ): { c: Candidate; locked: boolean } | null {
   const pro = ctx.proUsers.has(d.userId);
   const counts = countsFor(ctx.status);
-  const recent = recentSpots(hist, ctx.today, counts);
+  const recent = recentSpots(d, hist, ctx.today, counts);
   // Gratis ohne Geheimtipp-Erlaubnis: nur freie Spots (nie ein gesperrter als Rückfall).
   const lockOk = !pro && mayLock(ctx, d, hist, userHist, counts);
   const usable = ctx.candidates.filter(
@@ -259,7 +273,7 @@ function tripPool(ctx: PlanContext): { spot: SpotInfo; rank: number }[] {
 
 function chooseTrip(ctx: PlanContext, d: DeviceRow, hist: HistoryRow[]): { spot: SpotInfo; locked: boolean } | null {
   const counts = countsFor(ctx.status);
-  const recent = recentSpots(hist, ctx.today, counts);
+  const recent = recentSpots(d, hist, ctx.today, counts);
   const pool = tripPool(ctx).filter((p) => !recent.has(p.spot.id));
   if (pool.length === 0) return null;
   const pro = ctx.proUsers.has(d.userId);
