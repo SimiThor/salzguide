@@ -210,6 +210,15 @@ export async function POST(req: Request) {
           water: "der Wassertemperaturen-Übersicht",
           saved: "seiner Merkliste",
           profile: "Profil / Einstellungen",
+          // Seit 10.12.2026 mit Namen, damit „was ist das hier?" eine Antwort hat (Toni-Wissen).
+          tour: "der Seite einer Audio-Tour",
+          tours: "der Übersicht der Audio-Touren",
+          pro: "der Seite von SalzGuide Pro",
+          about: "der Seite Über uns (Anton und Simon)",
+          support: "der Hilfe-Seite",
+          legal: "einer Rechtsseite (Impressum, Datenschutz, AGB oder Widerruf)",
+          ai: "der Seite „Mit Liebe und KI gemacht“",
+          iphone: "der Seite SalzGuide fürs iPhone",
           other: "einer anderen Seite der App",
         };
         pageContext = LABELS[info.kind] ?? null;

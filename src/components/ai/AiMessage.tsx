@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
+import { TONI_PAGE_TARGETS } from "@/lib/ai-links";
 import AiCards from "./AiCards";
 import type { AiUiMessage, SavedApi } from "@/lib/ai-types";
 
@@ -33,7 +34,7 @@ function renderInline(
       // SalzGuide-Antwort, und die sieht damit aus wie von uns. Wer ihn wieder
       // braucht, baut ihn NICHT hier ein, sondern erweitert die Erlaubnis-Liste in
       // lib/ai-links.ts — sonst gibt es die Entscheidung an zwei Stellen.
-      if (/^\/spot\/[a-z0-9-]+$/.test(url) || url === "/wasser") {
+      if (/^\/spot\/[a-z0-9-]+$/.test(url) || url === "/wasser" || TONI_PAGE_TARGETS.includes(url)) {
         nodes.push(
           <Link
             key={`${keyPrefix}-l${i}`}

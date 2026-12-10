@@ -18,7 +18,7 @@
 //
 // WARUM EINE ERLAUBNIS-LISTE UND KEINE VERBOTSLISTE:
 // Dieselbe Begründung wie bei der Karten-Beschriftung: Eine Verbotsliste muss jede neue
-// fremde Adresse kennen, eine Erlaubnis-Liste kennt nur unsere drei eigenen Ziele und
+// fremde Adresse kennen, eine Erlaubnis-Liste kennt nur unsere eigenen Ziele (Spots, Wasser, TONI_PAGES) und
 // fällt bei allem Unbekannten auf die sichere Seite.
 
 /** Ein Markdown-Link, so wie ihn AiMessage.tsx später auch liest. */
@@ -34,6 +34,28 @@ const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
 const VOUCHED_TARGETS = [/^\/spot\/[a-z0-9-]+$/, /^\/wasser$/];
 
 /**
+ * Unsere eigenen Seiten, auf die Toni bei Fragen zu SalzGuide verweist (lib/toni-knowledge.ts nimmt sie von hier).
+ * Genau diese Pfade, ohne Anhang. Die EINE Liste: Server (stripUnvouchedLinks) und Client (AiMessage.tsx) lesen sie.
+ * Seit 10.12.2026 (Plan „Toni soll SalzGuide kennen“).
+ */
+export const TONI_PAGES = {
+  about: "/ueber-uns",
+  pro: "/pro",
+  support: "/support",
+  travel: "/gut-zu-wissen",
+  privacy: "/rechtliches/datenschutz",
+  terms: "/rechtliches/agb",
+  withdrawal: "/rechtliches/widerruf",
+  ai: "/ki",
+  profile: "/profil",
+  tours: "/touren",
+  saved: "/gespeichert",
+  iphone: "/iphone",
+} as const;
+
+export const TONI_PAGE_TARGETS: readonly string[] = Object.values(TONI_PAGES);
+
+/**
  * Darf dieses Ziel ein klickbarer Link bleiben?
  *
  * Bewusst OHNE `trim()`: AiMessage.tsx prüft denselben rohen Wert aus derselben Klammer
@@ -44,7 +66,7 @@ const VOUCHED_TARGETS = [/^\/spot\/[a-z0-9-]+$/, /^\/wasser$/];
  * und scripts/i18n-check.mjs: dieselbe Regel, wortgleich, an beiden Enden.
  */
 export function isVouchedLinkTarget(target: string): boolean {
-  return VOUCHED_TARGETS.some((re) => re.test(target));
+  return VOUCHED_TARGETS.some((re) => re.test(target)) || TONI_PAGE_TARGETS.includes(target);
 }
 
 /**
