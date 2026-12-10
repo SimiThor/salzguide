@@ -837,6 +837,22 @@
       "pro-done": {
         "title": "Alle Geheimtipps auch offline",
         "text": "Einfach mit deinem Konto anmelden"
+      },
+      "toni-hike": {
+        "title": "Wanderungen in der App",
+        "text": "Navigation, auch ohne Netz"
+      },
+      "toni-audio": {
+        "title": "Audio-Touren in der App",
+        "text": "Zum Hören unterwegs, auch ohne Netz"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline dabeihaben",
+        "text": "Spots mit Fotos und Karte in der App"
+      },
+      "toni-app": {
+        "title": "SalzGuide fürs iPhone",
+        "text": "Spots, Wanderungen und Touren, auch ohne Netz"
       }
     }
   }

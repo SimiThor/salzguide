@@ -277,6 +277,8 @@ export default function AiAssistant({
             conversationId,
             locale,
             page: pathname,
+            // Höchstens eine App-Karte je Gespräch (api/ai/chat/route.ts).
+            appShown: prev.some((m) => Boolean(m.cards.app)),
           }),
         });
 

@@ -56,6 +56,16 @@ export type AiOpening = {
   source: "google" | "manual";
 };
 
+/**
+ * Thema der App-Karte unter einer Toni-Antwort (nur im Web, lib/ai-assistant.ts › appNote):
+ * Wanderung mit Führung, Audio-Tour, offline allgemein, direkte Frage nach der App.
+ */
+export const AI_APP_TOPICS = ["hike", "audio", "offline", "app"] as const;
+export type AiAppTopic = (typeof AI_APP_TOPICS)[number];
+export function isAiAppTopic(v: unknown): v is AiAppTopic {
+  return typeof v === "string" && (AI_APP_TOPICS as readonly string[]).includes(v);
+}
+
 // Karten/Widgets, die Toni zu einer Antwort zeigt.
 export type AiCards = {
   spots: AiSpotCard[];
@@ -64,6 +74,8 @@ export type AiCards = {
   directions?: AiDirections;
   weather?: AiWeather;
   opening?: AiOpening;
+  /** App-Karte (SalzGuide fürs iPhone), höchstens eine je Gespräch, nur im Web. */
+  app?: AiAppTopic;
 };
 
 // Eine reine Textnachricht (Verlauf an die KI geschickt).

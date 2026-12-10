@@ -45,7 +45,9 @@ import type {
   AiWeather,
   AiWeatherDay,
   AiOpening,
+  AiAppTopic,
 } from "./ai-types";
+import { isAiAppTopic } from "./ai-types";
 
 export type { AiSpotCard, AiCards, AiChatMessage } from "./ai-types";
 
@@ -401,6 +403,7 @@ export function buildSystemPrompt(ctx: {
   locale: string;
   interests?: string | null;
   page?: string | null;
+  appPromo?: AppPromoMode;
 }): { stable: string; dynamic: string } {
   const dateRefNote = ctx.dateRef
     ? `\nDATUMS-REFERENZ (Europe/Vienna) – nimm Wochentag & Datum IMMER von hier, rechne NIE selbst:\n${ctx.dateRef}\n- „diese Woche" = Mo–So dieser Kalenderwoche · „dieses Wochenende" = kommender Sa & So · „nächste Woche" = die Woche danach.\n- Bei Fragen zu einem Wochentag (z.B. „diesen Sonntag"): bestimme das genaue Datum aus dieser Referenz und wähle NUR Events, deren Feld 'day'/'date' exakt dazu passt. Jedes Event bringt seinen Wochentag im Feld 'day' mit – verlass dich darauf, nicht auf eigenes Kopfrechnen.
@@ -484,8 +487,38 @@ ${dateRefNote}
 ${pageNote}
 ${interestNote}
 ${proNote}`;
-  return { stable, dynamic };
+  return { stable, dynamic: ctx.appPromo ? `${dynamic}\n${APP_NOTES[ctx.appPromo]}` : dynamic };
 }
+
+/**
+ * Die SalzGuide-App fürs iPhone in Tonis Antworten (Teil 3 der App-Werbung, docs: Plan 10.12.2026).
+ *
+ * - `offer`: Toni darf EINMAL eine App-Karte setzen (Marker [[app:…]], runAssistant macht daraus
+ *   `cards.app`). Nur das Web setzt das, nur am iPhone oder Computer, nur wenn der Admin-Schalter
+ *   „Hinweise bei Wanderungen und Co." an ist, noch keine Karte im Gespräch stand und das Konto die
+ *   App nicht schon nutzt (api/ai/chat/route.ts).
+ * - `quiet`: Web ohne Karte (Android, schon gezeigt, App schon da, Schalter aus). Toni antwortet nur
+ *   auf die direkte Frage ehrlich und wirbt nicht.
+ * - `inApp`: die App selbst (api/app/v1/toni). Toni weiss, dass er in der App läuft, und wirbt
+ *   nicht; eine Karte gibt es dort nie, ein Marker wird trotzdem entfernt.
+ *
+ * Steht im wechselnden Teil der Anleitung, nicht im festen: Sonst gälte der Zwischenspeicher je
+ * Fall getrennt. Was die App kann, steht hier genau so, wie Store-Version 1.2 es kann: Toni soll
+ * nichts versprechen, was die App nicht hält (Mitteilungen erst mit 1.3).
+ */
+export type AppPromoMode = "offer" | "quiet" | "inApp";
+const APP_FACTS =
+  "SalzGuide gibt es als App fürs iPhone (App Store, gratis zu laden, nicht für Android). Sie kann: Wanderungen und Audio-Touren vorher aufs Handy laden und dann ohne Netz gehen, mit Führung auf der Route bzw. zum Hören unterwegs; Spots mit Fotos und Karte offline speichern; mit demselben Konto die Merkliste und Pro nutzen; dich (Toni) gibt es dort auch. Keine Mitteilungen, keine Erinnerungen.";
+const APP_NOTES: Record<AppPromoMode, string> = {
+  offer: `SALZGUIDE FÜRS IPHONE (nur wenn es wirklich hilft): ${APP_FACTS}
+- Geht es um kein Netz oder Empfang am Berg, offline, den Weg oder die Navigation bei einer Wanderung, Audio-Touren unterwegs, oder fragt der User direkt nach einer App: höchstens EIN kurzer Satz dazu im Text (nur aus den Fakten oben), und ans ENDE der Antwort in eine eigene Zeile GENAU EINER dieser Marker: [[app:hike]] (Wanderung, Weg, Navigation), [[app:audio]] (Audio-Tour), [[app:offline]] (offline, kein Netz allgemein), [[app:app]] (direkte Frage nach der App). Die Seite macht daraus eine Karte zum App Store, nenn also keinen Link.
+- NIE bei allem anderen, nie bei Fragen zum Kauf von Pro, kein Verkaufston.`,
+  inApp: `DU LÄUFST GERADE IN DER SALZGUIDE-APP FÜRS IPHONE. Fragt der User nach der App, ist er schon drin. Was sie kann: Wanderungen und Audio-Touren vorher aufs Handy laden und dann ohne Netz gehen, mit Führung auf der Route bzw. zum Hören unterwegs; Spots mit Fotos und Karte offline speichern; Merkliste und Pro mit demselben Konto wie auf salzguide.com. Wirb nicht für die App und setze keinen Marker.`,
+  quiet: `SALZGUIDE FÜRS IPHONE: Nur wenn der User direkt nach einer App fragt, antworte ehrlich in einem Satz: ${APP_FACTS} Sonst erwähne die App nicht und setze keinen Marker.`,
+};
+
+/** Marker für die App-Karte, großzügig gelesen (Leerzeichen, Großschreibung). */
+const APP_MARK_RE = /\[\[\s*app\s*:\s*([^\]\n]*?)\s*\]\]/gi;
 
 // Kompakte, token-sparsame Sicht für die KI (Tool-Ergebnis).
 // kind/area werden übersetzt übergeben: Toni zitiert diese Felder gern wörtlich, und ein
@@ -668,6 +701,8 @@ export async function runAssistant(
      * Ohne Pro-Spots (isPro) ohnehin aus.
      */
     lockedCards?: boolean;
+    /** App-Karte anbieten (nur Web), siehe AppPromoMode. */
+    appPromo?: AppPromoMode;
   },
 ): Promise<AiTurnResult | { error: string }> {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -1163,6 +1198,19 @@ export async function runAssistant(
   }
 
   if (!finalText) return { error: "Keine Antwort" };
+  // App-Marker IMMER entfernen, eine Karte gibt es nur bei `offer` und nur die erste.
+  let app: AiAppTopic | undefined;
+  finalText = finalText
+    .replace(APP_MARK_RE, (_m, topic: string) => {
+      const k = topic.toLowerCase();
+      if (ctx.appPromo === "offer" && !app && isAiAppTopic(k)) app = k;
+      return "";
+    })
+    // Reste eines Markers mitten im Satz oder in Fettdruck: doppelte Leerzeichen, leeres „****".
+    .replace(/\*\*\s*\*\*/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  if (!finalText) return { error: "Keine Antwort" };
   const base = extractCards(finalText, spotBySlug, eventById, lockedByRef);
   // Wassertemperaturen (falls das Tool genutzt wurde): wärmste zuerst, gedeckelt.
   const water = [...waterBySlug.values()]
@@ -1189,6 +1237,7 @@ export async function runAssistant(
       directions: pendingDirections ?? undefined,
       weather: pendingWeather ?? undefined,
       opening: pendingOpening ?? undefined,
+      app,
     },
   };
 }

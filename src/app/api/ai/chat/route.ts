@@ -7,7 +7,8 @@ import { LOCALE_CODES } from "@/i18n/locales";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { runAssistant } from "@/lib/ai-assistant";
+import { runAssistant, type AppPromoMode } from "@/lib/ai-assistant";
+import { getAppPromoConfig } from "@/lib/app-promo-config";
 import {
   ADMIN_LIMIT,
   FREE_LIMIT,
@@ -84,11 +85,13 @@ export async function POST(req: Request) {
     conversationId: rawConvId,
     locale: rawLocale,
     page: rawPage,
+    appShown,
   } = (body ?? {}) as {
     messages?: unknown;
     conversationId?: unknown;
     locale?: unknown;
     page?: unknown;
+    appShown?: unknown;
   };
 
   // Volle Locale nutzen (nicht mehr auf en/de stauchen!): so antwortet Toni + alle Datum-/
@@ -214,6 +217,31 @@ export async function POST(req: Request) {
     }
   }
 
+  // App-Karte (SalzGuide fürs iPhone, lib/ai-assistant.ts › AppPromoMode): nur mit dem
+  // Admin-Schalter „Hinweise bei Wanderungen und Co.", nie auf Android (dort gibt es die App
+  // nicht), höchstens einmal je Gespräch (`appShown` schickt der Chat, sobald eine Karte darin
+  // steht; gefälscht nimmt es sich nur selbst die Karte) und nicht für ein Konto mit einem für
+  // Mitteilungen angemeldeten iPhone (push_devices). Das erkennt nur Nutzer der App ab 1.3, die
+  // Mitteilungen erlauben; mehr weiss der Server über installierte Apps nicht. Hakt etwas, bleibt
+  // Toni still (quiet).
+  let appPromo: AppPromoMode = "quiet";
+  try {
+    const android = /Android/i.test(req.headers.get("user-agent") ?? "");
+    if (!android && appShown !== true && (await getAppPromoConfig()).moments) {
+      let hasApp = false;
+      if (user) {
+        const { count, error } = await service
+          .from("push_devices")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id);
+        hasApp = Boolean(error) || (count ?? 0) > 0;
+      }
+      if (!hasApp) appPromo = "offer";
+    }
+  } catch {
+    appPromo = "quiet";
+  }
+
   // ── Toni laufen lassen ──────────────────────────────────────────────────────
   const result = await runAssistant(messages, {
     isPro,
@@ -224,6 +252,7 @@ export async function POST(req: Request) {
     page: pageContext,
     // Das Web stellt gesperrte Geheimtipp-Karten dar (LockedSpotCard -> ProGate).
     lockedCards: true,
+    appPromo,
   });
 
   if ("error" in result) {

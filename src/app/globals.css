@@ -1433,8 +1433,16 @@ html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-fit {
   flex: none;
   width: var(--s);
   height: var(--s);
-  filter: drop-shadow(0 calc(var(--s) * 0.05) calc(var(--s) * 0.07) rgb(80 12 8 / 0.32))
-    drop-shadow(0 1px 1px rgb(60 10 5 / 0.18));
+}
+/* Schatten als fertiges Bild (scripts/app/icon-shadow.mjs), nicht per filter: drop-shadow. Safari
+   schneidet Filter am Rahmen des Elements ab, unter den runden Ecken blieb ein hartes Quadrat
+   (Anton 10.12.2026, Mac). Das Bild ist 30 % je Seite grösser als das Icon und wächst mit --s. */
+.sg-appicon::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--s) * -0.3);
+  background: url(/app/iconshadow.webp) center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 .sg-appicon > i {
   position: absolute;

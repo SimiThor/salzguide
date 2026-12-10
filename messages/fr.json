@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Coins secrets, même hors ligne",
         "text": "Connecte-toi avec ton compte"
+      },
+      "toni-hike": {
+        "title": "Les randos dans l’app",
+        "text": "Navigation, même hors ligne"
+      },
+      "toni-audio": {
+        "title": "Les visites audio dans l’app",
+        "text": "À écouter en route, même hors ligne"
+      },
+      "toni-offline": {
+        "title": "SalzGuide hors ligne",
+        "text": "Spots avec photos et carte dans l’app"
+      },
+      "toni-app": {
+        "title": "SalzGuide pour iPhone",
+        "text": "Spots, randos et visites, même hors ligne"
       }
     }
   }

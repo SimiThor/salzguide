@@ -4,6 +4,7 @@
 // Dienst (wie ein offener Warenkorb) -> kein Tracking, kein Consent-Banner nötig.
 // Nichts verlässt das Gerät; „Neuer Chat" und Logout löschen es.
 import type { AiUiMessage } from "./ai-types";
+import { isAiAppTopic } from "./ai-types";
 
 const KEY = "sg_toni_chat_v1";
 const MAX_MESSAGES = 50;
@@ -39,6 +40,8 @@ export function readToniChat(): ToniChat | null {
             m.cards?.opening && typeof m.cards.opening === "object"
               ? m.cards.opening
               : undefined,
+          // Sonst fiele die App-Karte nach dem Neuladen weg und Toni zeigte eine zweite.
+          app: isAiAppTopic(m.cards?.app) ? m.cards.app : undefined,
         },
       }));
     return { conversationId: parsed.conversationId ?? null, messages };

@@ -25,9 +25,12 @@ import {
 // So bleibt die Seite vorberechnet und nichts springt nach dem Laden.
 export default function AppMoment({
   placement,
+  textKey = placement,
   className = "",
 }: {
   placement: AppMomentPlacement;
+  /** Eigener Text unter AppPromo.moment.<textKey>, sonst der der Stelle (Toni: je Thema). */
+  textKey?: string;
   className?: string;
 }) {
   const t = useTranslations("AppPromo");
@@ -52,8 +55,8 @@ export default function AppMoment({
     return () => io.disconnect();
   }, [placement, locale]);
 
-  const title = t(`moment.${placement}.title`);
-  const text = t(`moment.${placement}.text`);
+  const title = t(`moment.${textKey}.title`);
+  const text = t(`moment.${textKey}.text`);
   const card =
     "grid items-center gap-x-3.5 rounded-[18px] bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-20px_rgba(0,0,0,0.28)]";
   const words = (
@@ -86,12 +89,10 @@ export default function AppMoment({
       <div className={`sg-only-desktop grid-cols-[auto_minmax(0,1fr)_auto] ${card}`}>
         <AppIcon size={52} />
         {words}
-        <div className="relative ml-2 size-[96px] shrink-0 rounded-[12px] border border-[#eee3d2] bg-white p-1.5">
+        {/* Schlichter Code ohne Icon in der Mitte: Das Icon steht schon links (Anton 10.12.2026). */}
+        <div className="ml-2 size-[96px] shrink-0 rounded-[12px] border border-[#eee3d2] bg-white p-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element -- statisches SVG */}
           <img src="/app/qr-iphone.svg" alt={t("qrAlt")} className="block size-full" />
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[7px] bg-white p-[2px]">
-            <AppIcon size={22} />
-          </span>
         </div>
       </div>
     </div>

@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Všechny tajné tipy i bez signálu",
         "text": "Stačí se přihlásit svým účtem"
+      },
+      "toni-hike": {
+        "title": "Túry v aplikaci",
+        "text": "Navigace i bez signálu"
+      },
+      "toni-audio": {
+        "title": "Audioprohlídky v aplikaci",
+        "text": "K poslechu cestou, i bez signálu"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline",
+        "text": "Spoty s fotkami a mapou v aplikaci"
+      },
+      "toni-app": {
+        "title": "SalzGuide pro iPhone",
+        "text": "Spoty, túry a prohlídky i bez signálu"
       }
     }
   }

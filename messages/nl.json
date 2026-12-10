@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Geheime plekken, ook offline",
         "text": "Log gewoon in met je account"
+      },
+      "toni-hike": {
+        "title": "Wandelingen in de app",
+        "text": "Navigatie, ook offline"
+      },
+      "toni-audio": {
+        "title": "Audiotours in de app",
+        "text": "Luisteren onderweg, ook offline"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline bij je",
+        "text": "Spots met foto’s en kaart in de app"
+      },
+      "toni-app": {
+        "title": "SalzGuide voor iPhone",
+        "text": "Spots, wandelingen en tours, ook offline"
       }
     }
   }

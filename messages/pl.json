@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Wszystkie sekretne spoty, także offline",
         "text": "Po prostu zaloguj się na swoje konto"
+      },
+      "toni-hike": {
+        "title": "Wędrówki w aplikacji",
+        "text": "Nawigacja, także offline"
+      },
+      "toni-audio": {
+        "title": "Audioprzewodniki w aplikacji",
+        "text": "Do słuchania w drodze, także offline"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline",
+        "text": "Spoty ze zdjęciami i mapą w aplikacji"
+      },
+      "toni-app": {
+        "title": "SalzGuide na iPhone’a",
+        "text": "Spoty, wędrówki i trasy, także offline"
       }
     }
   }

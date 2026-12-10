@@ -25,6 +25,7 @@ const COUNTED: { p: AppPromoPlacement; label: string }[] = [
   { p: "tour", label: "Audio-Tour" },
   { p: "saved", label: "Merkliste" },
   { p: "pro-done", label: "Nach dem Pro-Kauf" },
+  { p: "toni", label: "Toni" },
 ];
 const APPLE_ONLY = [
   appCampaign("qr"),
