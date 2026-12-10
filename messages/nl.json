@@ -773,6 +773,28 @@
     "footer": "SalzGuide voor iPhone",
     "pageTitle": "SalzGuide voor iPhone",
     "otherPhones": "De app is er voor iPhone. Op andere telefoons werkt SalzGuide gewoon hier in je browser.",
-    "toMap": "Naar de kaart"
+    "toMap": "Naar de kaart",
+    "moment": {
+      "hike": {
+        "title": "Deze wandeling in de app",
+        "text": "Navigatie, ook offline"
+      },
+      "spot": {
+        "title": "Deze spot offline bij je",
+        "text": "Met foto’s en kaart in de app"
+      },
+      "tour": {
+        "title": "Deze tour in de app",
+        "text": "Luisteren onderweg, ook offline"
+      },
+      "saved": {
+        "title": "Je lijst offline bij je",
+        "text": "Alles met één tik bewaren in de app"
+      },
+      "pro-done": {
+        "title": "Geheime plekken, ook offline",
+        "text": "Log gewoon in met je account"
+      }
+    }
   }
 }

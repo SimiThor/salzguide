@@ -7,7 +7,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { getAdminUserId } from "@/lib/admin-guard";
 import { redirect } from "next/navigation";
 
-// Die App-Werbung auf der Website (lib/app-promo.ts): zwei Schalter und je Stelle, wie oft der
+// Die App-Werbung auf der Website (lib/app-promo.ts): drei Schalter und je Stelle, wie oft der
 // Hinweis gezeigt und angetippt wurde. Downloads je Stelle zeigt nur Apple (App Store Connect ›
 // App-Analysen › Kampagnen), unter dem Kampagnennamen in der letzten Spalte.
 // Liest mit der Service-Rolle, darum prüft die Seite selbst noch einmal (wie /admin/push).
@@ -20,6 +20,11 @@ const COUNTED: { p: AppPromoPlacement; label: string }[] = [
   { p: "launch-bar", label: "Leiste oben" },
   { p: "home", label: "Startseite Ende" },
   { p: "footer", label: "Fusszeile" },
+  { p: "hike", label: "Wanderkarte" },
+  { p: "spot", label: "Spot offline" },
+  { p: "tour", label: "Audio-Tour" },
+  { p: "saved", label: "Merkliste" },
+  { p: "pro-done", label: "Nach dem Pro-Kauf" },
 ];
 const APPLE_ONLY = [
   appCampaign("qr"),

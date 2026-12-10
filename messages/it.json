@@ -773,6 +773,28 @@
     "footer": "SalzGuide per iPhone",
     "pageTitle": "SalzGuide per iPhone",
     "otherPhones": "L’app è disponibile per iPhone. Sugli altri telefoni SalzGuide funziona qui nel browser.",
-    "toMap": "Apri la mappa"
+    "toMap": "Apri la mappa",
+    "moment": {
+      "hike": {
+        "title": "Questa escursione nell’app",
+        "text": "Navigazione, anche offline"
+      },
+      "spot": {
+        "title": "Porta questo spot offline",
+        "text": "Con foto e mappa nell’app"
+      },
+      "tour": {
+        "title": "Questo tour nell’app",
+        "text": "Da ascoltare in giro, anche offline"
+      },
+      "saved": {
+        "title": "Porta la tua lista offline",
+        "text": "Salva tutto con un tocco nell’app"
+      },
+      "pro-done": {
+        "title": "Tutti i posti segreti, anche offline",
+        "text": "Accedi semplicemente con il tuo account"
+      }
+    }
   }
 }

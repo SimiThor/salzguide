@@ -773,6 +773,28 @@
     "footer": "SalzGuide pre iPhone",
     "pageTitle": "SalzGuide pre iPhone",
     "otherPhones": "Aplikácia je pre iPhone. Na iných telefónoch beží SalzGuide priamo tu v prehliadači.",
-    "toMap": "Na mapu"
+    "toMap": "Na mapu",
+    "moment": {
+      "hike": {
+        "title": "Táto túra v aplikácii",
+        "text": "Navigácia aj bez signálu"
+      },
+      "spot": {
+        "title": "Maj tento spot offline",
+        "text": "S fotkami a mapou v aplikácii"
+      },
+      "tour": {
+        "title": "Táto audioprehliadka v aplikácii",
+        "text": "Na počúvanie po ceste, aj bez signálu"
+      },
+      "saved": {
+        "title": "Maj svoj zoznam offline",
+        "text": "V aplikácii uložíš všetko jedným ťuknutím"
+      },
+      "pro-done": {
+        "title": "Všetky tajné tipy aj bez signálu",
+        "text": "Stačí sa prihlásiť svojím účtom"
+      }
+    }
   }
 }

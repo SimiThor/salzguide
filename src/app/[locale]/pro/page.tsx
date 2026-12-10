@@ -8,6 +8,7 @@ import { getProShowcase } from "@/lib/pro-showcase";
 import { alternatesFor, BASE_META_OTHER, ogFor } from "@/lib/metadata";
 import ProLanding from "@/components/ProLanding";
 import { ProWordmark } from "@/components/ProBadge";
+import AppMoment from "@/components/app/AppMoment";
 
 export async function generateMetadata({
   params,
@@ -101,7 +102,12 @@ export default async function ProPage({
   if (isResultState(checkout)) {
     if (checkout === "success") {
       return (
-        <ProResult emoji="🎉" title={t("successTitle")} body={t("successBody")}>
+        <ProResult
+          emoji="🎉"
+          title={t("successTitle")}
+          body={t("successBody")}
+          after={<AppMoment placement="pro-done" className="mt-4" />}
+        >
           {/* Welche Adresse sein Konto trägt, weiss der Käufer nach einem Gast-Kauf sonst
               nur aus dem Stripe-Formular. Sie steht hier, damit er auf jedem weiteren
               Gerät weiss, womit er sich anmeldet. */}
@@ -152,7 +158,13 @@ export default async function ProPage({
   // Schon Pro -> kein Kauf nötig.
   if (profile?.is_pro) {
     return (
-      <ProResult emoji={null} wordmark={t("title")} title={t("alreadyPro")} body={null}>
+      <ProResult
+        emoji={null}
+        wordmark={t("title")}
+        title={t("alreadyPro")}
+        body={null}
+        after={<AppMoment placement="pro-done" className="mt-4" />}
+      >
         <Cta href="/explore" label={t("exploreCta")} />
       </ProResult>
     );
@@ -180,6 +192,7 @@ function ProResult({
   title,
   body,
   children,
+  after,
 }: {
   /** Das Zeichen im Kreis. null = statt dessen die Wortmarke (der Fall „schon Pro"). */
   emoji: string | null;
@@ -187,6 +200,8 @@ function ProResult({
   title: string;
   body: string | null;
   children?: ReactNode;
+  /** Unter der Karte, z. B. der App-Hinweis nach dem Kauf (nie im Kauf selbst). */
+  after?: ReactNode;
 }) {
   return (
     <div className="mx-auto w-full max-w-[480px] px-4 pt-[var(--sg-page-top)] md:pt-8">
@@ -211,6 +226,7 @@ function ProResult({
         )}
         {children}
       </div>
+      {after}
     </div>
   );
 }

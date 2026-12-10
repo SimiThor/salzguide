@@ -1352,7 +1352,8 @@ input[type="number"] {
 html:not([data-sg-os="ios"]) .sg-only-ios,
 html:not([data-sg-os="desktop"]) .sg-only-desktop,
 html:not([data-sg-os="ios"]):not([data-sg-os="desktop"]) .sg-app-promo,
-html:not([data-sg-appbar="on"]) .sg-appbar {
+html:not([data-sg-appbar="on"]) .sg-appbar,
+html:not([data-sg-moments="on"]) .sg-app-moment {
   display: none !important;
 }
 
