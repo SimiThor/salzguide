@@ -37,6 +37,7 @@ export const APP_PROMO_PLACEMENTS = [
   "tour",
   "saved",
   "pro-done",
+  "toni",
 ] as const;
 export type AppPromoPlacement = (typeof APP_PROMO_PLACEMENTS)[number];
 
@@ -53,11 +54,13 @@ export type AppPromoPlacement = (typeof APP_PROMO_PLACEMENTS)[number];
  * - `pro-done`: nach dem Pro-Kauf. App: liest Pro aus dem Konto (GET /me, canSeePro), dann
  *   lassen sich auch die Geheimtipps offline speichern. Nicht „Pro gilt auch in der App":
  *   Davon geht jeder aus (Anton 10.12.2026), der Hinweis sagt, was die App dazu bringt.
+ * - `toni`: unter einer Toni-Antwort im Web, Text je Thema (AppPromo.moment.toni-<thema>,
+ *   ai-types.ts AI_APP_TOPICS). Wann Toni sie setzt: lib/ai-assistant.ts › AppPromoMode.
  * Bewusst noch nicht: Event-Erinnerung am Vortag und Badewetter/Nebel-Mitteilungen (erst ab
  * App 1.3 und wenn der Server sendet, PUSH_MODE=live) und der Fahrbildschirm (dort führt
  * nichts weg, siehe touren/[slug]/navigation).
  */
-export const APP_MOMENT_PLACEMENTS = ["hike", "spot", "tour", "saved", "pro-done"] as const;
+export const APP_MOMENT_PLACEMENTS = ["hike", "spot", "tour", "saved", "pro-done", "toni"] as const;
 export type AppMomentPlacement = (typeof APP_MOMENT_PLACEMENTS)[number];
 
 export function isAppPromoPlacement(v: unknown): v is AppPromoPlacement {

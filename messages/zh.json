@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "所有秘密地点，离线也能用",
         "text": "用你的账户登录即可"
+      },
+      "toni-hike": {
+        "title": "徒步路线尽在 App",
+        "text": "导航，离线也能用"
+      },
+      "toni-audio": {
+        "title": "在 App 中收听语音导览",
+        "text": "边走边听，离线也能用"
+      },
+      "toni-offline": {
+        "title": "离线使用 SalzGuide",
+        "text": "App 中的地点含照片和地图"
+      },
+      "toni-app": {
+        "title": "iPhone 版 SalzGuide",
+        "text": "地点、徒步和导览，离线也能用"
       }
     }
   }

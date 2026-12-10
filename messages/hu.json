@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Minden titkos hely térerő nélkül is",
         "text": "Csak lépj be a fiókoddal"
+      },
+      "toni-hike": {
+        "title": "Túrák az appban",
+        "text": "Navigáció térerő nélkül is"
+      },
+      "toni-audio": {
+        "title": "Audiotúrák az appban",
+        "text": "Hallgasd útközben, térerő nélkül is"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline",
+        "text": "Spotok fotókkal és térképpel az appban"
+      },
+      "toni-app": {
+        "title": "SalzGuide iPhone-ra",
+        "text": "Spotok, túrák és útvonalak, térerő nélkül is"
       }
     }
   }

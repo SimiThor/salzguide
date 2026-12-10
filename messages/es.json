@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Rincones secretos, sin conexión",
         "text": "Solo inicia sesión con tu cuenta"
+      },
+      "toni-hike": {
+        "title": "Las excursiones en la app",
+        "text": "Navegación, también sin conexión"
+      },
+      "toni-audio": {
+        "title": "Los tours de audio en la app",
+        "text": "Para escuchar por el camino, también sin conexión"
+      },
+      "toni-offline": {
+        "title": "SalzGuide sin conexión",
+        "text": "Sitios con fotos y mapa en la app"
+      },
+      "toni-app": {
+        "title": "SalzGuide para iPhone",
+        "text": "Sitios, excursiones y tours, también sin conexión"
       }
     }
   }

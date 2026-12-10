@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AiCards, AiConversationMeta, AiHistory, AiUiMessage } from "./ai-types";
+import { isAiAppTopic } from "./ai-types";
 
 // Toni-Verlauf lesen: EINE Quelle für Web (Server-Actions in ai-actions.ts, Cookie-Client) und
 // App (/api/app/v1/toni/conversations, Bearer-Client). Beide übergeben den Client des
@@ -24,6 +25,7 @@ export function normalizeCards(raw: unknown): AiCards {
     directions?: unknown;
     weather?: unknown;
     opening?: unknown;
+    app?: unknown;
   };
   const weather = c.weather as { days?: unknown } | null | undefined;
   return {
@@ -42,6 +44,7 @@ export function normalizeCards(raw: unknown): AiCards {
       c.opening && typeof c.opening === "object"
         ? (c.opening as AiCards["opening"])
         : undefined,
+    app: isAiAppTopic(c.app) ? c.app : undefined,
   };
 }
 

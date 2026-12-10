@@ -9,6 +9,7 @@ import AiWaterChips from "./AiWaterChips";
 import AiDirectionsWidget from "./AiDirectionsWidget";
 import AiWeatherWidget from "./AiWeatherWidget";
 import AiOpeningWidget from "./AiOpeningWidget";
+import AppMoment from "@/components/app/AppMoment";
 import type { AiCards as AiCardsType, SavedApi } from "@/lib/ai-types";
 
 // Karten unter einer Toni-Antwort: passende Spots (horizontales Karussell) +
@@ -32,8 +33,9 @@ export default function AiCards({
   const hasDirections = Boolean(cards.directions);
   const hasWeather = (cards.weather?.days.length ?? 0) > 0;
   const hasOpening = Boolean(cards.opening);
+  const hasApp = Boolean(cards.app);
   if (
-    !hasSpots && !hasEvents && !hasWater && !hasDirections && !hasWeather && !hasOpening
+    !hasSpots && !hasEvents && !hasWater && !hasDirections && !hasWeather && !hasOpening && !hasApp
   )
     return null;
 
@@ -105,6 +107,9 @@ export default function AiCards({
 
       {/* Attribution/Screenreader-Kontext: diese Vorschläge kommen aus SalzGuide. */}
       <span className="sr-only">{t("more")}</span>
+      {/* App-Karte zuletzt: dieselbe Zeile wie bei den Wanderungen (AppMoment), versteckt sich
+          selbst auf Android und ohne Schalter. Höchstens eine je Gespräch (api/ai/chat). */}
+      {hasApp && <AppMoment placement="toni" textKey={`toni-${cards.app}`} className={cap} />}
     </div>
   );
 }

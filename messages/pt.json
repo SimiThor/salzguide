@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Sítios secretos, mesmo offline",
         "text": "Basta iniciar sessão com a tua conta"
+      },
+      "toni-hike": {
+        "title": "Os trilhos na app",
+        "text": "Navegação, mesmo offline"
+      },
+      "toni-audio": {
+        "title": "Os tours áudio na app",
+        "text": "Para ouvir pelo caminho, mesmo offline"
+      },
+      "toni-offline": {
+        "title": "SalzGuide offline",
+        "text": "Spots com fotos e mapa na app"
+      },
+      "toni-app": {
+        "title": "SalzGuide para iPhone",
+        "text": "Spots, trilhos e tours, mesmo offline"
       }
     }
   }

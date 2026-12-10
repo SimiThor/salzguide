@@ -199,6 +199,9 @@ export async function POST(req: Request) {
       // Geheimtipp-Karten nur für Apps, die sie kennen (seit 11/2026 schicken sie
       // `lockedCards: true`). Ältere Versionen würden sie als offene Karte ohne Bild zeigen.
       lockedCards: body.lockedCards === true,
+      // Toni weiss, dass er IN der iPhone-App läuft (ohne das sagte er auf „gibt es eine App?",
+      // es gebe keine). Eine App-Karte gibt es hier nie (lib/ai-assistant.ts › AppPromoMode).
+      appPromo: "inApp",
     });
     if ("error" in result) {
       await logOps("ai_provider_error", {

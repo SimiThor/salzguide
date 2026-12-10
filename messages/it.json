@@ -794,6 +794,22 @@
       "pro-done": {
         "title": "Tutti i posti segreti, anche offline",
         "text": "Accedi semplicemente con il tuo account"
+      },
+      "toni-hike": {
+        "title": "Le escursioni nell’app",
+        "text": "Navigazione, anche offline"
+      },
+      "toni-audio": {
+        "title": "I tour audio nell’app",
+        "text": "Da ascoltare in giro, anche offline"
+      },
+      "toni-offline": {
+        "title": "SalzGuide anche offline",
+        "text": "Spot con foto e mappa nell’app"
+      },
+      "toni-app": {
+        "title": "SalzGuide per iPhone",
+        "text": "Spot, escursioni e tour, anche offline"
       }
     }
   }
