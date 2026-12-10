@@ -46,10 +46,12 @@ export function apnsJwt(cfg: ApnsConfig, nowMs = Date.now()): string {
 }
 
 export type PushPayloadInput = {
-  messageId: string;
+  /** null = Testmitteilung aus dem Admin: kein Eintrag in push_messages, die App meldet kein „geöffnet". */
+  messageId: string | null;
   title: string;
   body: string;
-  payload: { k: string; id: string | null; s: string | null; img: string | null; lvl: "active" | "passive" };
+  /** k null = Testmitteilung: Tippen öffnet nur die App (mit Art, aber ohne Spot zeigte sie das Pro-Fenster). */
+  payload: { k: string | null; id: string | null; s: string | null; img: string | null; lvl: "active" | "passive" };
 };
 
 /** Der JSON-Inhalt der Mitteilung. Nie Time Sensitive (doku/MITTEILUNGEN.md › Regeln gegen Nerven). */
@@ -60,7 +62,7 @@ export function apnsBody(m: PushPayloadInput): string {
       alert: { title: m.title, body: m.body },
       ...(active ? { sound: "default" } : {}),
       "interruption-level": active ? "active" : "passive",
-      "thread-id": m.payload.k,
+      "thread-id": m.payload.k ?? "test",
       ...(m.payload.img ? { "mutable-content": 1 } : {}),
     },
     sg: { m: m.messageId, k: m.payload.k, id: m.payload.id, s: m.payload.s, img: m.payload.img },
@@ -155,7 +157,7 @@ export class ApnsSender {
           "apns-push-type": "alert",
           "apns-priority": job.payload.lvl === "active" ? "10" : "5",
           "apns-expiration": String(Math.floor(job.expiresAt / 1000)),
-          "apns-collapse-id": job.messageId,
+          ...(job.messageId ? { "apns-collapse-id": job.messageId } : {}),
           "content-type": "application/json",
         });
         // Ohne Antwort: Noch nicht losgeschickt (Stream wartet auf die Verbindung) heisst sicher nichts bei

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import PushTestButton from "@/components/admin/PushTestButton";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { getAdminUserId } from "@/lib/admin-guard";
@@ -467,6 +468,8 @@ export default async function AdminPushPage({
           ))}
         </p>
       </div>
+
+      <PushTestButton />
 
       {nextDay && (
         <section>
