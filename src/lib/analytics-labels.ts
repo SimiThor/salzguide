@@ -45,6 +45,7 @@ export const KIND_LABELS: Record<string, string> = {
   profile: "Profil",
   about: "Über uns",
   support: "Hilfe",
+  iphone: "iPhone-Kurzlink",
   legal: "Rechtliches",
   ai: "KI-Transparenz",
   // „Sonstige" ist KEIN Sammelbecken für vergessene Routen mehr (dafür sorgt der Check),

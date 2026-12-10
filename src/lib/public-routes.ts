@@ -17,7 +17,7 @@
 // brauchen KEINE eigene Zeile, das Slug-Muster deckt ihre Form mit ab.
 const PUBLIC_ROUTES: RegExp[] = [
   /^\/$/, // Startseite
-  /^\/(explore|events|wasser|ki|gespeichert|support|ueber-uns|gut-zu-wissen|touren|pro|profil)$/,
+  /^\/(explore|events|wasser|ki|gespeichert|support|ueber-uns|gut-zu-wissen|touren|pro|profil|iphone)$/,
   /^\/pro\/(aktivieren|rechnung)$/,
   /^\/profil\/daten$/,
   /^\/rechtliches\/(agb|datenschutz|impressum|widerruf)$/,
@@ -42,7 +42,7 @@ const PUBLIC_ROUTES: RegExp[] = [
   /^\/admin$/,
   /^\/admin\/(events|push|settings|tours|users)$/,
   /^\/admin\/events\/[^/]+$/,
-  /^\/admin\/settings\/(analytics|home|intro-videos|mails|system|voices)$/,
+  /^\/admin\/settings\/(analytics|app|home|intro-videos|mails|system|voices)$/,
   /^\/admin\/spots\/[^/]+$/,
   /^\/admin\/tours\/[^/]+$/,
   /^\/admin\/tours\/gebiete\/[^/]+$/,

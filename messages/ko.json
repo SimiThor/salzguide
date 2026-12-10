@@ -756,5 +756,23 @@
       "backToRoute": "경로로 돌아가세요.",
       "arrived": "목적지에 도착했어요."
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide 앱",
+    "barTitle": "새로 나온 SalzGuide 앱",
+    "barText": "스팟과 투어를 오프라인에서도",
+    "barTextShort": "하이킹 코스, 오프라인에서도",
+    "get": "받기",
+    "close": "닫기",
+    "badgeAlt": "App Store에서 다운로드",
+    "endTitle": "주머니 속 잘츠부르크.",
+    "endText": "스팟과 투어를 오프라인에서도.",
+    "qrTitle": "iPhone용 SalzGuide",
+    "qrText": "iPhone 카메라로 스캔하세요.",
+    "qrAlt": "SalzGuide 앱 QR 코드",
+    "footer": "iPhone용 SalzGuide",
+    "pageTitle": "iPhone용 SalzGuide",
+    "otherPhones": "앱은 iPhone용으로 나와 있어요. 다른 휴대폰에서는 여기 브라우저에서 SalzGuide를 쓸 수 있어요.",
+    "toMap": "지도 열기"
   }
 }

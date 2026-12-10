@@ -756,5 +756,23 @@
       "backToRoute": "Head back to the route.",
       "arrived": "You have arrived."
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide app",
+    "barTitle": "New: the SalzGuide app",
+    "barText": "Spots and tours, even offline",
+    "barTextShort": "Hiking routes, even offline",
+    "get": "Get",
+    "close": "Close",
+    "badgeAlt": "Download on the App Store",
+    "endTitle": "Salzburg in your pocket.",
+    "endText": "Spots and tours, even offline.",
+    "qrTitle": "SalzGuide for iPhone",
+    "qrText": "Scan with your iPhone camera.",
+    "qrAlt": "QR code for the SalzGuide app",
+    "footer": "SalzGuide for iPhone",
+    "pageTitle": "SalzGuide for iPhone",
+    "otherPhones": "The app is available for iPhone. On other phones, SalzGuide runs right here in your browser.",
+    "toMap": "Open the map"
   }
 }

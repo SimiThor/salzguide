@@ -20,7 +20,7 @@ export default function Hero({ texts, media }: { texts: HomeTexts; media: HomeMe
     // darunter rutscht einem mitten in der Bewegung weg, und durch justify-end wandert
     // sogar der Hero-Text selbst mit. svh ist der Bildschirm mit ausgefahrenen Leisten
     // und damit konstant. Siehe globals.css, Abschnitt "VIEWPORT-HÖHE".
-    <section className="relative flex min-h-viewport flex-col justify-end overflow-hidden">
+    <section className="sg-appbar-fit relative flex min-h-viewport flex-col justify-end overflow-hidden">
       {/* Bild-Ebene. Das Umschalten Hoch-/Querformat sitzt auf WRAPPERN, nicht auf dem
           MediaSlot selbst: eine durchgereichte `md:block`-Klasse würde sonst das `grid`
           des Platzhalters überschreiben und sein `place-items-center` wirkungslos machen.

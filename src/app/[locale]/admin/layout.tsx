@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BASE_META_OTHER } from "@/lib/metadata";
 import { getAdminUserId } from "@/lib/admin-guard";
 import { getOpenSupportCount } from "@/lib/admin";
 import { countPendingEventDrafts } from "@/lib/event-review";
@@ -16,6 +18,9 @@ import MailChannelBanner from "@/components/admin/MailChannelBanner";
 // Nicht gecacht (siehe unten): Ein Zähler, der eine alte Zahl zeigt, ist schlimmer als
 // keiner — man verlässt sich darauf und übersieht dann jemanden, der wartet.
 export const dynamic = "force-dynamic";
+
+// Ohne Apples App-Banner.
+export const metadata: Metadata = { other: { ...BASE_META_OTHER } };
 
 export default async function AdminLayout({
   children,

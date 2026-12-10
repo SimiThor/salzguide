@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { LEGAL_LINKS } from "@/lib/legal-links";
-import { isFullscreenMapRoute } from "@/lib/routes";
+import { isAppPromoRoute, isFullscreenMapRoute } from "@/lib/routes";
+import AppFooterLine from "./app/AppFooterLine";
 import SocialLinks from "./SocialLinks";
 import PartnerCredits from "./PartnerCredits";
 
@@ -47,6 +48,10 @@ export default function LegalFooter() {
           dürfen leiser sein. Ein „Folge uns" davor wäre ein Wort, das zwei Glyphen schon
           sagen. Quelle der Profile: lib/social.ts. */}
       <SocialLinks className="justify-center gap-1" />
+
+      {/* Die iOS-App als leise Zeile, wo sie hin darf (lib/routes.ts, isAppPromoRoute: nicht
+          auf Pro). Am iPhone in den Store, am Computer zum QR-Code, auf Android nichts. */}
+      {isAppPromoRoute(pathname) && <AppFooterLine />}
 
       {/* KI-Motto: ein Satz, ganz verlinkt auf /ki. Die warme Kurzfassung der
           KI-Transparenz (Art. 50 KI-VO); die Seite dahinter erklärt ehrlich, wo KI

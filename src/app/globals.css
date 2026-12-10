@@ -1343,3 +1343,205 @@ input[type="number"] {
 .sg-nav .mapboxgl-ctrl-bottom-right {
   padding-bottom: calc(env(safe-area-inset-bottom) + 2px);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════
+   APP-WERBUNG (lib/app-promo.ts). Das Startskript im <head> (lib/app-promo-boot.ts) setzt
+   data-sg-os und data-sg-appbar am <html>, BEVOR gezeichnet wird. Hier hängt nur daran, was
+   wo sichtbar ist. Ohne die Merkmale (kein JavaScript, Server) ist alles aus.
+   ═══════════════════════════════════════════════════════════════════════════════════════ */
+html:not([data-sg-os="ios"]) .sg-only-ios,
+html:not([data-sg-os="desktop"]) .sg-only-desktop,
+html:not([data-sg-os="ios"]):not([data-sg-os="desktop"]) .sg-app-promo,
+html:not([data-sg-appbar="on"]) .sg-appbar {
+  display: none !important;
+}
+
+/* Die Launch-Leiste liegt im Fluss ganz oben, die fixen Kopfleisten darunter. Beim Scrollen
+   wandert die Leiste mit dem Inhalt weg und die Kopfleiste rückt nach, bis sie oben steht:
+   genau wie Apples eigenes Banner in Safari. Nur die Kopfleisten tragen .sg-appbar-follow.
+   --sg-appbar-y ist der Versatz: voll, solange die Leiste ganz zu sehen ist, dann weniger.
+   Wo die Seite das kann, rechnet der Browser ihn selbst aus der Scrollposition (ruckelfrei,
+   ohne JavaScript); sonst setzt ihn LaunchBar.tsx beim Scrollen. Auf Seiten ohne Leiste
+   (Karten, Navigation, Admin) greift nichts davon: :has() findet sie dort nicht. */
+/* Feste Pixel statt calc()/var(): Safari (iOS 27) nimmt eine berechnete animation-range bzw.
+   var() im Keyframe nicht an und lief dann über die ganze Seitenlänge, die Kopfleiste blieb
+   stehen und zwischen ihr und der Leiste klaffte eine Lücke (Simulator, 10.12.2026). Die
+   safe-area oben braucht es nicht: In der Web-App vom Home-Bildschirm, wo sie > 0 ist, zeigt
+   das Startskript keine Leiste, und in Safari liegt die Seite unter der Statusleiste. */
+:root {
+  --sg-appbar-h: 68px;
+}
+@media (min-width: 768px) {
+  :root {
+    --sg-appbar-h: 56px;
+  }
+}
+html[data-sg-appbar="on"]:has(.sg-appbar) {
+  --sg-appbar-y: var(--sg-appbar-h);
+}
+.sg-appbar-follow {
+  transform: translateY(var(--sg-appbar-y, 0px));
+}
+@supports (animation-timeline: scroll()) {
+  html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-follow {
+    animation: sg-appbar-follow-68 linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 68px;
+  }
+  @media (min-width: 768px) {
+    html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-follow {
+      animation-name: sg-appbar-follow-56;
+      animation-range: 0 56px;
+    }
+  }
+}
+@keyframes sg-appbar-follow-68 {
+  from {
+    transform: translateY(68px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sg-appbar-follow-56 {
+  from {
+    transform: translateY(56px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.sg-appbar {
+  height: var(--sg-appbar-h);
+}
+/* Bildschirmhohe Flächen (Startseiten-Hero) schrumpfen um die Leiste, sonst rutscht ihr Knopf
+   unten aus dem Bild. Weiter über --sg-vh (svh), also unabhängig von Safaris Leisten. */
+html[data-sg-appbar="on"]:has(.sg-appbar) .sg-appbar-fit {
+  min-height: calc(var(--sg-vh) - var(--sg-appbar-h));
+}
+
+/* Das App-Icon, gebaut wie in den Launch-Videos (05_Arbeit/skripte/icon_anim.py): Apples
+   Eckenform (Maske), feine Lichtkante oben, Schatten unten, weicher Schlagschatten, ein Glanz
+   zieht alle paar Sekunden darüber. Gross kommt der rote Schein dazu, und es kippt beim ersten
+   Erscheinen aus der Tiefe nach vorn. EIN Baustein für alle Grössen (components/app/AppIcon). */
+.sg-appicon {
+  --s: 44px;
+  --e: max(1px, calc(var(--s) * 0.012));
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  filter: drop-shadow(0 calc(var(--s) * 0.05) calc(var(--s) * 0.07) rgb(80 12 8 / 0.32))
+    drop-shadow(0 1px 1px rgb(60 10 5 / 0.18));
+}
+.sg-appicon > i {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url(/app/iconform.png) center / 100% 100% no-repeat;
+  mask: url(/app/iconform.png) center / 100% 100% no-repeat;
+}
+.sg-appicon > .sg-appicon-art {
+  background: url(/app/icon-512.webp) center / 100% 100%;
+}
+.sg-appicon > .sg-appicon-lite {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0.06));
+}
+.sg-appicon > .sg-appicon-edge {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.75),
+    rgb(255 255 255 / 0.18) 22%,
+    rgb(255 255 255 / 0) 45%,
+    rgb(0 0 0 / 0) 70%,
+    rgb(40 0 0 / 0.28)
+  );
+  -webkit-mask:
+    url(/app/iconform.png) center / 100% 100% no-repeat,
+    url(/app/iconform.png) center / calc(100% - 2 * var(--e)) calc(100% - 2 * var(--e)) no-repeat;
+  -webkit-mask-composite: xor;
+  mask:
+    url(/app/iconform.png) center / 100% 100% no-repeat exclude,
+    url(/app/iconform.png) center / calc(100% - 2 * var(--e)) calc(100% - 2 * var(--e)) no-repeat;
+}
+.sg-appicon > .sg-appicon-sheen {
+  background: linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0) 35%,
+      rgb(255 255 255 / 0.05) 41%,
+      rgb(255 255 255 / 0.12) 46%,
+      rgb(255 255 255 / 0.16) 50%,
+      rgb(255 255 255 / 0.12) 54%,
+      rgb(255 255 255 / 0.05) 59%,
+      rgb(255 255 255 / 0) 65%
+    )
+    0 0 / 300% 100% no-repeat;
+  background-position: 110% 0;
+  animation: sg-appicon-sheen 7s cubic-bezier(0.45, 0, 0.55, 1) 1.2s infinite;
+}
+@keyframes sg-appicon-sheen {
+  0% {
+    background-position: 110% 0;
+  }
+  16%,
+  100% {
+    background-position: -10% 0;
+  }
+}
+.sg-appicon-glow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: max-content;
+}
+.sg-appicon-glow::before {
+  content: "";
+  position: absolute;
+  width: 260%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(226 44 38 / 0.62), rgb(226 44 38 / 0.22) 55%, rgb(226 44 38 / 0));
+  animation: sg-appicon-pulse 4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes sg-appicon-pulse {
+  50% {
+    opacity: 0.82;
+  }
+}
+/* Kippen erst, wenn das Icon in Sicht kommt (AppIcon setzt data-in). Vorher unsichtbar, damit
+   es nicht erst steht und dann noch einmal hereinkippt. */
+.sg-appicon-glow[data-tilt] .sg-appicon {
+  opacity: 0;
+}
+.sg-appicon-glow[data-tilt][data-in] .sg-appicon {
+  animation: sg-appicon-tilt 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes sg-appicon-tilt {
+  from {
+    opacity: 0;
+    transform: perspective(500px) translateY(22%) rotateX(31deg) rotateY(12deg) scale(0.78);
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-appicon > .sg-appicon-sheen,
+  .sg-appicon-glow::before,
+  .sg-appicon-glow[data-tilt][data-in] .sg-appicon {
+    animation: none;
+  }
+  .sg-appicon-glow[data-tilt] .sg-appicon {
+    opacity: 1;
+  }
+}
+/* Gegenstück für Android und alles Unbekannte, z. B. der ehrliche Satz auf /iphone. */
+html[data-sg-os="ios"] .sg-only-other,
+html[data-sg-os="desktop"] .sg-only-other {
+  display: none !important;
+}

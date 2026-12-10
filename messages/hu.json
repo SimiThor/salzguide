@@ -756,5 +756,23 @@
       "backToRoute": "Térj vissza az útvonalra.",
       "arrived": "Megérkeztél."
     }
+  },
+  "AppPromo": {
+    "barLabel": "SalzGuide app",
+    "barTitle": "Új: a SalzGuide app",
+    "barText": "Helyek és túrák, térerő nélkül is",
+    "barTextShort": "Túrák térerő nélkül is",
+    "get": "Letöltés",
+    "close": "Bezárás",
+    "badgeAlt": "Letöltés az App Store-ból",
+    "endTitle": "Salzburg a zsebedben.",
+    "endText": "Helyek és túrák, térerő nélkül is.",
+    "qrTitle": "SalzGuide iPhone-ra",
+    "qrText": "Szkenneld be az iPhone kamerájával.",
+    "qrAlt": "QR-kód a SalzGuide apphoz",
+    "footer": "SalzGuide iPhone-ra",
+    "pageTitle": "SalzGuide iPhone-ra",
+    "otherPhones": "Az app iPhone-ra érhető el. Más telefonokon a SalzGuide itt, a böngészőben működik.",
+    "toMap": "Irány a térkép"
   }
 }

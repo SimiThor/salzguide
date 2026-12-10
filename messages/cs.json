@@ -756,5 +756,23 @@
       "backToRoute": "Vrať se na trasu.",
       "arrived": "Jsi v cíli."
     }
+  },
+  "AppPromo": {
+    "barLabel": "Aplikace SalzGuide",
+    "barTitle": "Nová appka SalzGuide",
+    "barText": "Místa a trasy, i bez signálu",
+    "barTextShort": "Trasy i bez signálu",
+    "get": "Získat",
+    "close": "Zavřít",
+    "badgeAlt": "Stáhnout v App Store",
+    "endTitle": "Salcburk v kapse.",
+    "endText": "Místa a trasy, i bez signálu.",
+    "qrTitle": "SalzGuide pro iPhone",
+    "qrText": "Naskenuj fotoaparátem iPhonu.",
+    "qrAlt": "QR kód aplikace SalzGuide",
+    "footer": "SalzGuide pro iPhone",
+    "pageTitle": "SalzGuide pro iPhone",
+    "otherPhones": "Aplikace je pro iPhone. Na jiných telefonech běží SalzGuide přímo tady v prohlížeči.",
+    "toMap": "Na mapu"
   }
 }

@@ -62,6 +62,15 @@ export default async function AdminSettingsPage({
         description="Besucher, Spots, Kampagnen und die KI-Auswertung."
       />
 
+      {/* Die App-Werbung auf der Website: Launch-Leiste, Apples Banner und was jede Stelle
+          bringt (lib/app-promo.ts). Neben Analytics, weil man hier vor allem nachschaut. */}
+      <AdminNavCard
+        href="/admin/settings/app"
+        emoji="📱"
+        title="App"
+        description="Launch-Leiste, Apple-Banner und Klicks je Stelle."
+      />
+
       {/* Das Logbuch. Steht bewusst WEIT OBEN, direkt nach Startseite und Analytics: Wer
           eine Alarm-Mail bekommen hat, klickt zwar den Link darin — aber wer ohne Anlass
           nachsehen will, ob alles läuft, soll nicht scrollen müssen. Es ist die einzige
