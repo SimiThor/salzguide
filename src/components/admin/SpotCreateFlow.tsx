@@ -82,12 +82,15 @@ import {
 
 const field =
   "w-full rounded-[14px] border border-black/10 bg-white px-4 py-3 text-[17px] text-ink outline-none focus:border-accent";
+// Nur transform animieren, nie die Deckkraft: Blenden Trefferkarten beim Vorbereiten auf halbe
+// Deckkraft und verschwinden dann, liess Safari ihre Schattenkanten als senkrechte Striche
+// stehen (iPhone, 11.12.2026, neben „Hallstatt" und „Anderer Ort").
 const primaryBtn =
-  "block w-full cursor-pointer rounded-full bg-accent px-5 py-3.5 text-center text-[16px] font-semibold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
+  "block w-full cursor-pointer rounded-full bg-accent px-5 py-3.5 text-center text-[16px] font-semibold text-white transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
 const quietBtn =
-  "cursor-pointer rounded-full bg-black/[0.06] px-4 py-2 text-[14px] font-semibold text-ink transition active:scale-[0.98] disabled:opacity-40";
+  "cursor-pointer rounded-full bg-black/[0.06] px-4 py-2 text-[14px] font-semibold text-ink transition-transform active:scale-[0.98] disabled:opacity-40";
 const chip = (on: boolean) =>
-  `cursor-pointer rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition active:scale-[0.98] ${
+  `cursor-pointer rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-transform active:scale-[0.98] ${
     on ? "bg-accent text-white" : "bg-black/[0.06] text-ink"
   }`;
 
@@ -114,7 +117,7 @@ function Option({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
-      className={`flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[16px] bg-white px-4 py-3 text-left shadow-sm transition active:scale-[0.99] disabled:opacity-50 ${
+      className={`flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[16px] bg-white px-4 py-3 text-left shadow-sm transition-transform active:scale-[0.99] disabled:opacity-50 ${
         selected ? "ring-2 ring-accent" : "ring-1 ring-black/[0.05]"
       }`}
     >
@@ -724,7 +727,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
           onClick={back}
           disabled={!!saving}
           aria-label="Zurück"
-          className="sg-hit flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/85 text-ink shadow-md backdrop-blur-md transition active:scale-95"
+          className="sg-hit flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/85 text-ink shadow-md backdrop-blur-md transition-transform active:scale-95"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -765,7 +768,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
               <div className="flex gap-2">
                 <button
                   type="button"
-                  className="cursor-pointer rounded-full bg-accent px-4 py-2 text-[14px] font-semibold text-white transition active:scale-[0.98]"
+                  className="cursor-pointer rounded-full bg-accent px-4 py-2 text-[14px] font-semibold text-white transition-transform active:scale-[0.98]"
                   onClick={() => {
                     setW(resume);
                     setResume(null);
@@ -794,7 +797,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
                         { ...blank(), kind: k.key, images: w.images, videoUrl: w.videoUrl, posterUrl: w.posterUrl, isPro: w.isPro },
                   );
                 }}
-                className={`flex min-h-[104px] cursor-pointer flex-col items-start justify-between rounded-[16px] bg-white p-4 text-left shadow-sm transition active:scale-[0.98] ${
+                className={`flex min-h-[104px] cursor-pointer flex-col items-start justify-between rounded-[16px] bg-white p-4 text-left shadow-sm transition-transform active:scale-[0.98] ${
                   w.kind === k.key ? "ring-2 ring-accent" : "ring-1 ring-black/[0.05]"
                 }`}
               >
@@ -862,7 +865,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
               />
               <button
                 type="submit"
-                className="shrink-0 cursor-pointer rounded-full bg-accent px-5 text-[15px] font-semibold text-white transition active:scale-[0.98] disabled:opacity-40"
+                className="shrink-0 cursor-pointer rounded-full bg-accent px-5 text-[15px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
                 disabled={!!busy || w.query.trim().length < 2}
               >
                 {busy === "search" ? <Busy>{""}</Busy> : "Suchen"}
@@ -1204,7 +1207,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
                         },
                   )
                 }
-                className={`flex min-h-[56px] cursor-pointer items-center justify-between gap-2 rounded-[14px] bg-white px-3.5 py-2.5 text-left text-[15px] font-semibold text-ink shadow-sm transition active:scale-[0.98] ${
+                className={`flex min-h-[56px] cursor-pointer items-center justify-between gap-2 rounded-[14px] bg-white px-3.5 py-2.5 text-left text-[15px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98] ${
                   w.subtype === s ? "ring-2 ring-accent" : "ring-1 ring-black/[0.05]"
                 }`}
               >
@@ -1718,14 +1721,14 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
             {w.saved && (
               <Link
                 href={`/admin/spots/${w.saved.id}`}
-                className="block w-full rounded-full bg-black/[0.06] px-5 py-3.5 text-center text-[16px] font-semibold text-ink transition active:scale-[0.98]"
+                className="block w-full rounded-full bg-black/[0.06] px-5 py-3.5 text-center text-[16px] font-semibold text-ink transition-transform active:scale-[0.98]"
               >
                 Im Formular öffnen
               </Link>
             )}
             <button
               type="button"
-              className="block w-full cursor-pointer rounded-full px-5 py-3 text-center text-[16px] font-semibold text-accent transition active:scale-[0.98]"
+              className="block w-full cursor-pointer rounded-full px-5 py-3 text-center text-[16px] font-semibold text-accent transition-transform active:scale-[0.98]"
               onClick={restart}
             >
               Nächster Spot
@@ -1791,7 +1794,7 @@ function AutoRow({ label, value, children }: { label: string; value: string; chi
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 active:bg-black/[0.03] [&::-webkit-details-marker]:hidden">
         <span className="w-28 shrink-0 text-[14px] text-muted">{label}</span>
         <span className="min-w-0 flex-1 break-words text-[15px] font-semibold text-ink">{value || "Keine"}</span>
-        <span className="text-muted transition group-open:rotate-90" aria-hidden>
+        <span className="text-muted transition-transform group-open:rotate-90" aria-hidden>
           ›
         </span>
       </summary>

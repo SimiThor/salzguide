@@ -122,9 +122,17 @@ export default function BottomSheet({
   // State beim Prop-Wechsel (nicht im Effect), wie React es für "State an geänderte Prop
   // anpassen" empfiehlt – vermeidet eine zweite Render-Runde.
   const [wasOpen, setWasOpen] = useState(open);
+  // Geschlossen und unten angekommen: unsichtbar. Das Sheet bleibt im Baum (das Login-Gate
+  // hängt an jeder Seite), wartet aber nicht mehr sichtbar unter der Kante. Vorher schien
+  // es am iPhone durch die durchscheinende Tastatur (11.12.2026, 👋 des Login-Gates unter
+  // der Eingabeleiste), und beim Überziehen der Seite konnte seine Kante auftauchen.
+  const [parked, setParked] = useState(!open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setAtFull(initialDetent >= detents.length - 1);
+    if (open) {
+      setAtFull(initialDetent >= detents.length - 1);
+      setParked(false);
+    }
   }
   const bodyRef = useRef<HTMLDivElement>(null);
   const bodyDrag = useBodyDrag(dragControls, bodyRef, atFull);
@@ -195,7 +203,12 @@ export default function BottomSheet({
     if (isDesktop || !vh) return;
     if (open) idxRef.current = initialDetent;
     const target = open ? snapY(steps[initialDetent]) : closedY;
-    const controls = animate(y, target, SPRING);
+    const controls = animate(y, target, {
+      ...SPRING,
+      onComplete: () => {
+        if (!open) setParked(true);
+      },
+    });
     return () => controls.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, vh, isDesktop]);
@@ -379,7 +392,14 @@ export default function BottomSheet({
           // bottom statt der Klasse bottom-0, sobald die Tastatur offen ist: Ein fixiertes
           // Element hängt am Dokument-Viewport, und der reicht unter der Tastatur weiter.
           // Ohne diesen Abstand steht das Sheet dahinter.
-          style={{ y, height: sheetH, bottom: kb.inset }}
+          // Geschlossen hebt die Tastatur nichts an: Sonst säße die Oberkante direkt über
+          // ihr statt unter dem Bildschirmrand.
+          style={{
+            y,
+            height: sheetH,
+            bottom: open ? kb.inset : undefined,
+            visibility: parked ? "hidden" : undefined,
+          }}
           drag="y"
           dragListener={false}
           dragControls={dragControls}
