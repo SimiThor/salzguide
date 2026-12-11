@@ -13,7 +13,7 @@ import {
   type SpotTexts,
 } from "@/lib/admin-actions";
 import { adminErrorText } from "@/lib/admin-errors";
-import { SPOT_KINDS, cleanPlaceName, subtypesForKind, type Candidate } from "@/lib/spot-create";
+import { SPOT_KINDS, cleanPlaceName, subtypesForKind, type PlaceChoice } from "@/lib/spot-create";
 import {
   findSpotPlaces,
   loadSpotCreateStock,
@@ -46,6 +46,7 @@ import BackButton from "@/components/BackButton";
 import Busy from "@/components/Busy";
 import { ChevronLeft } from "@/components/icons";
 import {
+  OLD_STORES,
   STORE,
   answered,
   blank,
@@ -161,7 +162,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
   const [stock, setStock] = useState<StockRow[]>([]);
 
   // Suche (nicht gemerkt)
-  const [results, setResults] = useState<Candidate[]>([]);
+  const [results, setResults] = useState<PlaceChoice[]>([]);
   const [named, setNamed] = useState<{ id: string; title: string }[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [searched, setSearched] = useState<{ q: string; wide: boolean } | null>(null);
@@ -182,7 +183,9 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
   const [naming, setNaming] = useState(false);
   const nameTried = useRef("");
   const searchSeq = useRef(0);
-  const locateTried = useRef("");
+  const seekTried = useRef("");
+  // Jede Wahl sucht neu, auch derselbe Treffer nach Verwerfen oder Wechsel der Art.
+  const [seekRun, setSeekRun] = useState(0);
   const snapSeq = useRef(0);
   const trTried = useRef("");
 
@@ -195,10 +198,11 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
       })
       .catch(() => {});
     try {
+      for (const k of OLD_STORES) localStorage.removeItem(k);
       const raw = localStorage.getItem(STORE);
       const saved = raw ? (JSON.parse(raw) as W) : null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage gibt es erst im Browser
-      if (saved && saved.v === 2 && saved.kind && saved.step !== "done") setResume(saved);
+      if (saved && saved.v === 3 && saved.kind && saved.step !== "done") setResume(saved);
     } catch {
       /* kaputter Stand: neu anfangen */
     }
@@ -304,7 +308,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
   useEffect(() => {
     if (!locKey || !start || factsKey === locKey) return;
     const key = locKey;
-    const input = { type, lat: start.lat, lng: start.lng, line: route ? line : [], locality: w.draft?.locality ?? "" };
+    const input = { type, lat: start.lat, lng: start.lng, line: route ? line : [] };
     const t = setTimeout(async () => {
       try {
         const r = await placeFacts(input);
@@ -359,31 +363,43 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nameKey]);
 
-  // ── „Wo genau?": Pin gleich auf den gewählten Ort (Lage aus OpenStreetMap, siehe osmPoint) ──
-  const locateKey =
-    w.step === "place" && !route && !w.pin && w.focus && w.focusName
-      ? `${w.focusName}@${w.focus.lat},${w.focus.lng}`
-      : "";
+  // ── Gewählter Treffer → Lage aus OpenStreetMap (locatePlace), gleich nach der Wahl ──
+  // Die Suchdienste liefern dem Browser keine Koordinaten (lib/place-search.ts). Darum sucht
+  // OSM nach Name und Adresse: Kartenmitte für Punkt und Route, dazu die genaue Stelle, die
+  // „Wo genau?" als Pin setzt. Findet OSM nichts, steht die Karte nah dran und der Admin tippt.
+  const seekKey = w.seek ? JSON.stringify(w.seek) : "";
   useEffect(() => {
-    if (!locateKey || locateTried.current === locateKey || !w.focus || !w.focusName) return;
-    locateTried.current = locateKey;
-    const { lat, lng } = w.focus;
-    const name = w.focusName;
+    const run = `${seekRun}:${seekKey}`;
+    if (!seekKey || seekTried.current === run || !w.seek) return;
+    seekTried.current = run;
+    const key = seekKey;
+    const seek = w.seek;
     const t = setTimeout(() => {
       setLocating(true);
-      locatePlace(name, lat, lng)
+      locatePlace(seek)
         .then((r) => {
-          const pt = r.ok ? r.point : null;
-          // Nur, wenn der Admin inzwischen nicht selbst getippt hat.
-          if (pt) setW((x) => (x.pin || x.focusName !== name ? x : { ...x, pin: pt, focus: pt }));
+          if (!r.ok) return;
+          setW((x) =>
+            !x.seek || JSON.stringify(x.seek) !== key
+              ? x
+              : { ...x, focus: x.focus ?? r.place.focus, found: r.place.pin },
+          );
         })
         .catch(() => {})
-        .finally(() => setLocating(false));
+        // Ein überholter Lauf blendet den Hinweis nicht aus, solange der neue noch sucht.
+        .finally(() => seekTried.current === run && setLocating(false));
     }, 0);
     return () => clearTimeout(t);
-    // w.focus und w.focusName hängen am locateKey
+    // w.seek hängt am seekKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locateKey]);
+  }, [seekKey, seekRun]);
+
+  // „Wo genau?" (Punkt): die gefundene Stelle als Pin, solange der Admin keinen gesetzt hat.
+  useEffect(() => {
+    if (w.step !== "place" || route || w.pin || !w.found) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Vorschlag übernehmen, sobald der Schritt da ist
+    setW((x) => (x.pin || !x.found ? x : { ...x, pin: x.found, focus: x.found }));
+  }, [w.step, route, w.pin, w.found]);
 
   // ── Texte und Übersetzungen im Hintergrund ──
   const catTitles = categories.filter((c) => categoryIds.includes(c.id)).map((c) => c.title);
@@ -513,7 +529,7 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
       });
   }
 
-  function pick(c: Candidate | null) {
+  function pick(c: PlaceChoice | null) {
     if (!w.kind) return;
     setError("");
     setBusy("draft");
@@ -526,8 +542,9 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
           return;
         }
         const d = r.draft;
-        // Ein anderer Ort: Was am alten Ort hing, beginnt neu. Die Karte fliegt nur hin, den
-        // Punkt setzt der Admin selbst (Google-Bedingungen; Bergbahnen liegen oft im Tal).
+        setSeekRun((n) => n + 1);
+        // Ein anderer Ort: Was am alten Ort hing, beginnt neu. Lage und Kartenmitte sucht danach
+        // OSM (seek), der Admin kann den Pin jederzeit versetzen (Bergbahnen liegen oft im Tal).
         // Bleibt auf „name": Der Admin bestätigt den Namen (Google schreibt oft „Hotel Restaurant …").
         setW((x) =>
           ({
@@ -536,8 +553,11 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
             title: d.title,
             // Eine schon gewählte Unterkategorie bleibt (Review 11.12.2026).
             subtype: x.subtype || d.subtype,
-            focus: c ? { lat: c.lat, lng: c.lng } : null,
-            focusName: c ? c.name : "",
+            focus: null,
+            seek: c
+              ? { name: c.name, address: c.address, locality: c.locality, wide: !c.inSalzburg }
+              : null,
+            found: null,
             pin: null,
             outPoints: [],
             shape: null,
@@ -886,6 +906,18 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
                     )}
                   </div>
                 ))}
+              {searched && results.length > 0 && (
+                // Pflicht-Nennung: Google verlangt sie, wenn Places-Treffer ohne Google-Karte
+                // erscheinen; Mapbox ebenso für Suchtreffer ausserhalb der Karte.
+                <p className="px-1 pt-1 text-[12px] text-muted">
+                  {[
+                    results.some((c) => c.sources.includes("google")) ? "Google Maps" : "",
+                    results.some((c) => c.sources.includes("mapbox")) ? "© Mapbox" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
               {busy === "draft" && (
                 <p className="py-2 text-[15px] text-muted">
                   <Busy>Wird vorbereitet</Busy>
@@ -968,7 +1000,8 @@ export default function SpotCreateFlow({ categories }: { categories: AdminCatego
             focus={w.focus}
             searchMovesPin
             onSet={(which, lat, lng) => {
-              if (which === "spot") patch({ pin: lat != null && lng != null ? { lat, lng } : null });
+              // Was der Admin selbst setzt oder wegnimmt, gilt; der OSM-Vorschlag kommt nicht zurück.
+              if (which === "spot") patch({ pin: lat != null && lng != null ? { lat, lng } : null, found: null });
             }}
             onRouteChange={(outPoints) => patch({ outPoints })}
             onPoiChange={() => {}}

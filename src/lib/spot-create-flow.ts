@@ -55,15 +55,18 @@ export type Overrides = Partial<{
 }>;
 
 export type W = {
-  v: 2;
+  v: 3;
   step: Step;
   /** Vom Prüf-Bildschirm aus geöffnet: nach der Antwort dorthin zurück. */
   editing: boolean;
   kind: SpotKind | null;
   query: string;
+  /** Wohin die Karte schaut: nur aus OpenStreetMap oder vom Admin, nie Koordinaten der Suchdienste. */
   focus: Pt | null;
-  /** Name des gewählten Suchtreffers: damit sucht „Wo genau?" den Pin in OpenStreetMap. */
-  focusName?: string;
+  /** Was nach der Wahl eines Treffers in OpenStreetMap gesucht wird (Text, keine Koordinaten). */
+  seek: { name: string; address: string; locality: string; wide: boolean } | null;
+  /** Gefundene genaue Stelle; „Wo genau?" setzt sie als Pin, solange der Admin keinen gesetzt hat. */
+  found: Pt | null;
   draft: Draft | null;
   title: string;
   subtype: string;
@@ -96,16 +99,21 @@ export type W = {
   saved: { id: string; slug: string; published: boolean } | null;
 };
 
-export const STORE = "sg:spot-create:v2";
+// v3 (11.12.2026): Kartenmitte nur noch aus OSM. Ältere Stände (v2) können Koordinaten der
+// Suchdienste enthalten und werden verworfen.
+export const STORE = "sg:spot-create:v3";
+export const OLD_STORES = ["sg:spot-create:v2"];
 
 export function blank(): W {
   return {
-    v: 2,
+    v: 3,
     step: "kind",
     editing: false,
     kind: null,
     query: "",
     focus: null,
+    seek: null,
+    found: null,
     draft: null,
     title: "",
     subtype: "",

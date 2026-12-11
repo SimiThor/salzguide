@@ -236,6 +236,29 @@ export type Candidate = {
 };
 
 /**
+ * Ein Treffer, wie ihn der Browser sieht: ohne Koordinaten. Die Lagen der Dienste bleiben auf dem
+ * Server (Google erlaubt sie nicht auf einer fremden Karte); Pin und Kartenmitte kommen aus OSM.
+ */
+export type PlaceChoice = Omit<Candidate, "lat" | "lng">;
+
+/** Feld für Feld übernommen, damit ein neues Koordinatenfeld nie aus Versehen mitreist. */
+export function toPlaceChoice(c: Candidate): PlaceChoice {
+  return {
+    key: c.key,
+    name: c.name,
+    names: c.names,
+    address: c.address,
+    region: c.region,
+    locality: c.locality,
+    inSalzburg: c.inSalzburg,
+    sources: c.sources,
+    googlePlaceId: c.googlePlaceId,
+    kind: c.kind,
+    existing: c.existing,
+  };
+}
+
+/**
  * Gleicher Ort? Zwei Google-Treffer nie (jeder hat seine eigene Place-ID: Café Tomaselli und
  * Café Fürst liegen 30 m auseinander). Sonst: praktisch dieselbe Stelle, oder nah mit
  * Namensbezug, oder etwas weiter mit ähnlichem Namen.
@@ -302,13 +325,14 @@ export function mergeHits(
     else groups.push({ hits: [h], order: order++ });
   }
 
-  const out = groups.map(({ hits, order: o }) => {
+  const out = groups.map(({ hits, order: o }, i) => {
     const g = hits.find((h) => h.source === "google");
     const best = g ?? hits[0];
     const names = [...new Set(hits.map((h) => h.name.trim()))];
     const region = hits.find((h) => h.region)?.region ?? "";
     const c: Candidate = {
-      key: g?.googlePlaceId ?? `${best.source}:${best.lat.toFixed(5)},${best.lng.toFixed(5)}`,
+      // Ohne Place-ID nur die Reihenfolge: Der Schlüssel reist in den Browser, Lagen nicht.
+      key: g?.googlePlaceId ?? `${best.source}:${i}`,
       name: best.name.trim(),
       names,
       lat: best.lat,

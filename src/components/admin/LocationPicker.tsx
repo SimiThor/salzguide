@@ -150,6 +150,18 @@ export default function LocationPicker({
   const focusRef = useLatestRef(focus);
   const parkingRef = useLatestRef(parking);
 
+  // Kommt die Kartenmitte erst nach dem Laden (Neuer Spot: Lage aus OSM), fliegt die Karte hin,
+  // solange der Admin noch nichts gesetzt oder gezeichnet hat.
+  const focusLat = focus?.lat;
+  const focusLng = focus?.lng;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || focusLat == null || focusLng == null) return;
+    if (routeRef.current.length) return;
+    if (spotRef.current && (spotRef.current.lat !== focusLat || spotRef.current.lng !== focusLng)) return;
+    map.flyTo({ center: [focusLng, focusLat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
+  }, [focusLat, focusLng, routeRef, spotRef]);
+
   // "Zentrieren": auf alle relevanten Punkte/die Route zoomen
   const recenterRef = useLatestRef(() => {
     const map = mapRef.current;
@@ -176,7 +188,7 @@ export default function LocationPicker({
 
   // Orts-/POI-Suche (Mapbox Search Box API): Land Salzburg samt Grenzgebiet (Bayern, Tirol,
   // Oberösterreich, Steiermark, Kärnten), dasselbe Gebiet wie „Neuer Spot“ (lib/spot-create.ts).
-  type Hit = { name: string; detail: string; center: [number, number]; poi: boolean };
+  type Hit = { name: string; detail: string; address: string; center: [number, number]; poi: boolean };
   const [q, setQ] = useState("");
   const [fetched, setFetched] = useState<Hit[]>([]);
   // Bei zu kurzer Eingabe zeigen wir nichts. Das ist aus q ableitbar und braucht keinen
@@ -202,7 +214,7 @@ export default function LocationPicker({
         const data = await res.json();
         if (id !== reqRef.current) return;
         const feats = (data.features ?? []) as {
-          properties?: { name?: string; place_formatted?: string; feature_type?: string };
+          properties?: { name?: string; full_address?: string; place_formatted?: string; feature_type?: string };
           geometry?: { coordinates?: [number, number] };
         }[];
         setFetched(
@@ -211,6 +223,7 @@ export default function LocationPicker({
             .map((f) => ({
               name: f.properties?.name ?? "",
               detail: f.properties?.place_formatted ?? "",
+              address: f.properties?.full_address ?? "",
               center: f.geometry!.coordinates!,
               poi: f.properties?.feature_type === "poi",
             })),
@@ -224,8 +237,7 @@ export default function LocationPicker({
 
   // Ein Treffer aus der Suche setzt den Punkt gleich selbst (Anton 11.12.2026: „hat nur
   // hingezoomt, aber nicht die Stelle markiert"). Die Lage kommt aus OpenStreetMap, nicht aus
-  // Mapbox' Suche: deren Koordinaten dürfen nicht gespeichert werden (lib/place-search.ts,
-  // osmPoint). Findet OpenStreetMap den Ort nicht, steht die Karte nah dran und der Admin tippt.
+  // Mapbox' Suche: deren Koordinaten dürfen nicht gespeichert werden (lib/osm-nominatim.ts). Findet OpenStreetMap den Ort nicht, steht die Karte nah dran und der Admin tippt.
   const [locating, setLocating] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const locateSeq = useRef(0);
@@ -246,10 +258,11 @@ export default function LocationPicker({
     }
     map?.flyTo({ center: hit.center, zoom: 17, duration: 800 });
     setLocating(true);
-    locatePlace(hit.name, hit.center[1], hit.center[0])
+    // Mapbox-Mitte nur als Suchmitte (die Karte ist Mapbox); gespeichert wird nur, was OSM liefert.
+    locatePlace({ name: hit.name, address: hit.address, center: { lat: hit.center[1], lng: hit.center[0] } })
       .then((r) => {
         if (my !== locateSeq.current) return;
-        const pt = r.ok ? r.point : null;
+        const pt = r.ok ? r.place.pin : null;
         if (!pt) {
           setNotFound(true);
           return;

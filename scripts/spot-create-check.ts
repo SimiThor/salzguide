@@ -21,6 +21,7 @@ import {
   SPOT_KINDS,
   subtypesForKind,
   kindForSubtype,
+  toPlaceChoice,
   type RawHit,
   type ExistingSpot,
 } from "@/lib/spot-create";
@@ -29,6 +30,7 @@ import fs from "node:fs";
 import {
   bestSeasonFor,
   carouselKeys,
+  localityFromOsm,
   normalizeArea,
   routePointsFor,
   stockHints,
@@ -37,6 +39,7 @@ import {
   suggestSeasons,
   type StockRow,
 } from "@/lib/spot-create-rules";
+import { hasHouseNumber } from "@/lib/osm-nominatim";
 import { districtAt, lakeNear, poisAlongRoute, type OsmData } from "@/lib/osm-geo";
 import { slugify } from "@/lib/slug";
 import { blank, firstOpen, nextStep, prevStep, sequence, type W } from "@/lib/spot-create-flow";
@@ -280,6 +283,10 @@ console.log("9. Gegend");
   const a = { type: "activity" as const, neighbourArea: "", isCity: true, district: "Nonntal", locality: "Salzburg" };
   expect("Stadt: Stadtteil für Aktivitäten", suggestArea(a) === "Nonntal");
   expect("Stadt: Lokale bleiben Stadt Salzburg", suggestArea({ ...a, type: "food" }) === "Stadt Salzburg");
+  expect("OSM: Gemeindegrenze heißt city_block, ihr Name zählt",
+    localityFromOsm({ addresstype: "city_block", name: "Bad Gastein", address: { city_block: "Bad Gastein", state: "Salzburg" } }) === "Bad Gastein");
+  expect("OSM: Stadt", localityFromOsm({ addresstype: "city", name: "Salzburg", address: { city: "Salzburg" } }) === "Salzburg");
+  expect("OSM: Bundesland ist keine Gemeinde", localityFromOsm({ addresstype: "state", name: "Salzburg", address: { state: "Salzburg" } }) === "");
   expect("Nachbar-Spot gewinnt", suggestArea({ ...a, neighbourArea: "Mönchsberg" }) === "Mönchsberg");
 }
 
@@ -365,6 +372,19 @@ expect("Akzente werden zum Grundbuchstaben", slugify("Café Bazar") === "cafe-ba
 expect("Umlaute bleiben ae/oe/ue/ss", slugify("Hallstätter Straße") === "hallstaetter-strasse");
 expect("zerlegtes ä wird ae", slugify("Hallsta\u0308tt") === "hallstaett", slugify("Hallsta\u0308tt"));
 expect("gültiger Slug bleibt gleich", slugify("cafe-bazar") === "cafe-bazar");
+
+console.log("14. Keine fremden Koordinaten im Browser");
+{
+  const google: RawHit[] = [{ source: "google", name: "Café Bazar", lat: 47.8019, lng: 13.0438, address: "Schwarzstraße 3, 5020 Salzburg", region: "Salzburg", locality: "Salzburg", googlePlaceId: "ChIJabcdefghijk" }];
+  const choice = mergeHits(google, [], []).map(toPlaceChoice)[0];
+  expect("Treffer ohne lat/lng", !!choice && !("lat" in choice) && !("lng" in choice), JSON.stringify(choice));
+  const mb: RawHit[] = [{ source: "mapbox", name: "Gaisberg Zistelalm", lat: 47.7945, lng: 13.1150, address: "5026 Salzburg, Österreich", region: "Salzburg", locality: "Salzburg" }];
+  const only = mergeHits([], mb, []).map(toPlaceChoice)[0];
+  expect("Mapbox-Treffer: Schlüssel ohne Lage", !!only && !/\d+\.\d{3}/.test(only.key) && !("lat" in only), only?.key);
+  expect("Hausnummer erkannt", hasHouseNumber("Schwarzstraße 3, 5020 Salzburg") && hasHouseNumber("Gaisberg 16a, 5026 Salzburg"));
+  expect("Ohne Hausnummer kein Pin aus der Adresse", !hasHouseNumber("5026 Salzburg, Österreich") && !hasHouseNumber("Gaisbergstraße, Salzburg"));
+  expect("Text und Place-ID bleiben", choice?.address === "Schwarzstraße 3, 5020 Salzburg" && choice?.googlePlaceId === "ChIJabcdefghijk");
+}
 
 console.log(failed ? `\n${failed} Prüfung(en) fehlgeschlagen.` : "\nAlles grün.");
 process.exit(failed ? 1 : 0);
