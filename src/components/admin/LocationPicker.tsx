@@ -653,11 +653,11 @@ export default function LocationPicker({
   // Farbe/Text des aktiven Setz-Schritts an einer Stelle.
   const placingInfo =
     placing === "parking"
-      ? { color: "#2563eb", banner: "📍 Parkplatz: Ort auf der Karte antippen", hint: "📍 Tippe jetzt den Parkplatz auf der Karte." }
+      ? { color: "#2563eb", banner: "🅿️ Parkplatz antippen", hint: "🅿️ Tippe jetzt den Parkplatz auf der Karte." }
       : placing === "water"
-        ? { color: POI_STYLE.water.color, banner: `${POI_STYLE.water.emoji} Wasserstellen antippen (mehrere möglich)`, hint: `${POI_STYLE.water.emoji} Tippe Wasserstellen auf die Karte. Fertig-Knopf beendet.` }
+        ? { color: POI_STYLE.water.color, banner: `${POI_STYLE.water.emoji} Wasserstellen antippen`, hint: `${POI_STYLE.water.emoji} Tippe Wasserstellen auf die Karte. Fertig-Knopf beendet.` }
         : placing === "hut"
-          ? { color: POI_STYLE.hut.color, banner: `${POI_STYLE.hut.emoji} Hütten antippen (mehrere möglich)`, hint: `${POI_STYLE.hut.emoji} Tippe Hütten auf die Karte. Fertig-Knopf beendet.` }
+          ? { color: POI_STYLE.hut.color, banner: `${POI_STYLE.hut.emoji} Hütten antippen`, hint: `${POI_STYLE.hut.emoji} Tippe Hütten auf die Karte. Fertig-Knopf beendet.` }
           : null;
 
   const hint = placingInfo
@@ -676,7 +676,7 @@ export default function LocationPicker({
         </div>
 
         {/* Ortssuche: Enter oder „Suchen“ sucht, Enter auf der Liste nimmt den ersten Treffer. */}
-        <div className="absolute left-2 top-2 w-[min(300px,78%)]">
+        <div className="absolute left-2 top-2 z-10 w-[min(300px,78%)]">
           {/* Kein <form>: Die Karte steckt im Spot-Formular, Enter darf das nicht absenden. */}
           <div
             role="search"
@@ -692,7 +692,7 @@ export default function LocationPicker({
                 } else if (e.key === "Escape") setSearched(null);
               }}
               enterKeyHint="search"
-              placeholder="Ort suchen, z. B. Café Bazar"
+              placeholder="Ort suchen"
               className="min-w-0 flex-1 bg-transparent py-2 pl-3.5 pr-1 text-sm text-ink outline-none"
             />
             <button
@@ -728,11 +728,15 @@ export default function LocationPicker({
           )}
         </div>
 
-        {/* Deutliches Banner im aktiven Setz-Schritt (Parkplatz/Wasser/Hütte) */}
+        {/* Deutliches Banner im aktiven Setz-Schritt (Parkplatz/Wasser/Hütte). Unter dem
+            Suchfeld, nicht darauf (Anton 11.12.2026: verdeckte die Suche am iPhone); eine
+            offene Trefferliste liegt darüber. */}
         {placingInfo && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+          // Rechts bleibt Platz für die Kartenknöpfe; der Banner ist kurz, die Erklärung steht
+          // im Hinweis unter der Karte.
+          <div className="pointer-events-none absolute left-2 right-14 top-[52px] flex justify-start">
             <span
-              className="rounded-full px-3.5 py-1.5 text-sm font-semibold text-white shadow-md"
+              className="max-w-full truncate rounded-full px-3.5 py-1.5 text-sm font-semibold text-white shadow-md"
               style={{ background: placingInfo.color }}
             >
               {placingInfo.banner}
