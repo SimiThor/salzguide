@@ -191,49 +191,59 @@ export default function LocationPicker({
   type Hit = { name: string; detail: string; address: string; center: [number, number]; poi: boolean };
   const [q, setQ] = useState("");
   const [fetched, setFetched] = useState<Hit[]>([]);
-  // Bei zu kurzer Eingabe zeigen wir nichts. Das ist aus q ableitbar und braucht keinen
-  // eigenen State — sonst müsste der Effekt unten synchron setState aufrufen und würde
-  // eine zweite Render-Runde auslösen (react-hooks/set-state-in-effect).
-  const results = q.trim().length < 2 ? [] : fetched;
+  // Gesucht wird erst bei Enter oder „Suchen“: eine Mapbox-Anfrage je Suche statt je Tipp-Pause.
+  // Die Liste gehört zu genau diesem Suchtext; tippt der Admin weiter, verschwindet sie.
+  const [searched, setSearched] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const listOpen = searched !== null && searched === q.trim();
+  const results = listOpen ? fetched : [];
   const reqRef = useRef(0);
-  useEffect(() => {
+  function submitSearch() {
+    if (listOpen && results[0]) goTo(results[0]);
+    else void runSearch();
+  }
+  async function runSearch() {
     const query = q.trim();
-    if (query.length < 2) return;
+    if (query.length < 2 || searching) return;
     const id = ++reqRef.current;
-    const timer = setTimeout(async () => {
-      try {
-        const url = `https://api.mapbox.com/search/searchbox/v1/forward?q=${encodeURIComponent(
-          query,
-        )}&access_token=${TOKEN}&language=de&country=${SEARCH_COUNTRIES.join(",")}&bbox=${[
-          SEARCH_BOX.west,
-          SEARCH_BOX.south,
-          SEARCH_BOX.east,
-          SEARCH_BOX.north,
-        ].join(",")}&proximity=${SEARCH_CENTER.lng},${SEARCH_CENTER.lat}&limit=6`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (id !== reqRef.current) return;
-        const feats = (data.features ?? []) as {
-          properties?: { name?: string; full_address?: string; place_formatted?: string; feature_type?: string };
-          geometry?: { coordinates?: [number, number] };
-        }[];
-        setFetched(
-          feats
-            .filter((f) => f.geometry?.coordinates)
-            .map((f) => ({
-              name: f.properties?.name ?? "",
-              detail: f.properties?.place_formatted ?? "",
-              address: f.properties?.full_address ?? "",
-              center: f.geometry!.coordinates!,
-              poi: f.properties?.feature_type === "poi",
-            })),
-        );
-      } catch {
-        if (id === reqRef.current) setFetched([]);
+    setSearching(true);
+    try {
+      const url = `https://api.mapbox.com/search/searchbox/v1/forward?q=${encodeURIComponent(
+        query,
+      )}&access_token=${TOKEN}&language=de&country=${SEARCH_COUNTRIES.join(",")}&bbox=${[
+        SEARCH_BOX.west,
+        SEARCH_BOX.south,
+        SEARCH_BOX.east,
+        SEARCH_BOX.north,
+      ].join(",")}&proximity=${SEARCH_CENTER.lng},${SEARCH_CENTER.lat}&limit=6`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const data = res.ok ? await res.json() : {};
+      if (id !== reqRef.current) return;
+      const feats = (data.features ?? []) as {
+        properties?: { name?: string; full_address?: string; place_formatted?: string; feature_type?: string };
+        geometry?: { coordinates?: [number, number] };
+      }[];
+      setFetched(
+        feats
+          .filter((f) => f.geometry?.coordinates)
+          .map((f) => ({
+            name: f.properties?.name ?? "",
+            detail: f.properties?.place_formatted ?? "",
+            address: f.properties?.full_address ?? "",
+            center: f.geometry!.coordinates!,
+            poi: f.properties?.feature_type === "poi",
+          })),
+      );
+      setSearched(query);
+    } catch {
+      if (id === reqRef.current) {
+        setFetched([]);
+        setSearched(query);
       }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [q]);
+    } finally {
+      if (id === reqRef.current) setSearching(false);
+    }
+  }
 
   // Ein Treffer aus der Suche setzt den Punkt gleich selbst (Anton 11.12.2026: „hat nur
   // hingezoomt, aber nicht die Stelle markiert"). Die Lage kommt aus OpenStreetMap, nicht aus
@@ -244,6 +254,7 @@ export default function LocationPicker({
   function goTo(hit: Hit) {
     const map = mapRef.current;
     setFetched([]);
+    setSearched(null);
     setQ("");
     setNotFound(false);
     // Jede neue Suche beendet eine laufende (sonst flöge die Karte später zurück).
@@ -664,22 +675,38 @@ export default function LocationPicker({
           {mapDead ? <MapUnavailableScreen /> : <MapLoadingScreen {...loading} />}
         </div>
 
-        {/* Ortssuche */}
-        <div className="absolute left-2 top-2 w-[min(280px,72%)]">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (results[0]) goTo(results[0]);
-              }
-            }}
-            placeholder="Ort/POI suchen (z. B. Café Bazar)…"
-            className="w-full rounded-full border border-black/10 bg-white/95 px-3.5 py-2 text-sm text-ink shadow-sm outline-none backdrop-blur focus:border-accent"
-          />
-          {results.length > 0 && (
+        {/* Ortssuche: Enter oder „Suchen“ sucht, Enter auf der Liste nimmt den ersten Treffer. */}
+        <div className="absolute left-2 top-2 w-[min(300px,78%)]">
+          {/* Kein <form>: Die Karte steckt im Spot-Formular, Enter darf das nicht absenden. */}
+          <div
+            role="search"
+            className="flex items-center rounded-full border border-black/10 bg-white/95 shadow-sm backdrop-blur focus-within:border-accent"
+          >
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  submitSearch();
+                } else if (e.key === "Escape") setSearched(null);
+              }}
+              enterKeyHint="search"
+              placeholder="Ort suchen, z. B. Café Bazar"
+              className="min-w-0 flex-1 bg-transparent py-2 pl-3.5 pr-1 text-sm text-ink outline-none"
+            />
+            <button
+              type="button"
+              onClick={submitSearch}
+              disabled={q.trim().length < 2 || searching}
+              className="sg-hit m-0.5 shrink-0 cursor-pointer rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-40"
+            >
+              {searching ? "Sucht …" : "Suchen"}
+            </button>
+          </div>
+          {listOpen && (
             <ul className="mt-1 overflow-hidden rounded-[12px] border border-black/10 bg-white shadow-lg">
+              {results.length === 0 && <li className="px-3 py-2 text-sm text-muted">Nichts gefunden.</li>}
               {results.map((r, i) => (
                 <li key={i}>
                   <button
