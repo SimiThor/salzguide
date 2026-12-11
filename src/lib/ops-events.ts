@@ -433,6 +433,16 @@ export const OPS_EVENTS = {
     quietMinutes: 60,
     hint: "status.anthropic.com prüfen und das Guthaben in der Anthropic-Konsole. Toni antwortet solange nicht.",
   },
+  spot_create_ai_failed: {
+    area: "ai",
+    severity: "warn",
+    title: "Neuer Spot: KI-Vorschlag fehlt",
+    // Admin › Neuer Spot fragt die KI nach Name und Unterkategorie (lib/spot-create-actions.ts).
+    // Fällt sie aus, geht der Ablauf mit der Heuristik weiter, nur ohne Vorauswahl.
+    alertAfter: 3,
+    quietMinutes: 180,
+    hint: "Status in der Meldung ansehen: 400 heißt meist, das Modell nimmt die Anfrage so nicht (Modellname, tool_choice), 401/403 der Schlüssel, 429/529 Last.",
+  },
   tts_spoken_failed: {
     area: "ai",
     severity: "warn",

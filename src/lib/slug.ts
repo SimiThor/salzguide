@@ -15,11 +15,16 @@
 
 export function slugify(s: string): string {
   return s
+    .normalize("NFC") // ein zerlegtes „ä" (a + Punkte, z. B. aus macOS-Dateinamen) zählt wie ä
     .toLowerCase()
     .replace(/ä/g, "ae")
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
+    // Akzente auf den Grundbuchstaben („Café" → cafe, wie die bestehenden Spots). Vorher fiel
+    // das é ganz weg: „Café Bazar" wurde „caf-bazar" (gefunden 11.12.2026 bei „Neuer Spot").
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }
