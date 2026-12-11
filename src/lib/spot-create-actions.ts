@@ -6,7 +6,9 @@ import { cachedJson } from "./api-cache";
 import { fetchWithRetry, safeJsonParse } from "./ai-fetch";
 import { stripEmDash } from "./em-dash";
 import { getOpeningWeek } from "./opening-hours-server";
-import { osmPoint, reverseLocality, searchGoogle, searchMapbox } from "./place-search";
+import { createHash } from "node:crypto";
+import { searchGoogle, searchMapbox } from "./place-search";
+import { locateOsm, osmLocality, type LocateResult } from "./osm-nominatim";
 import { cityDistrict, lakeFor, routePois } from "./osm-pois";
 import type { RoutePoi } from "./osm-geo";
 import { findLake } from "./lakes";
@@ -22,8 +24,9 @@ import {
   nameSimilarity,
   nameTokens,
   subtypesForKind,
-  type Candidate,
+  toPlaceChoice,
   type ExistingSpot,
+  type PlaceChoice,
   type SpotKind,
 } from "./spot-create";
 import { suggestArea, type StockRow } from "./spot-create-rules";
@@ -52,7 +55,7 @@ async function loadExisting(supabase: Db): Promise<ExistingSpot[]> {
 export type FindResult =
   | {
       ok: true;
-      candidates: Candidate[];
+      candidates: PlaceChoice[];
       /** Spots, die schon so heißen, auch wenn kein Dienst sie findet. */
       named: { id: string; slug: string; title: string }[];
       /** Ein Dienst fiel aus; die Liste kommt dann nur vom anderen. */
@@ -72,7 +75,8 @@ export async function findSpotPlaces(query: string, wide = false): Promise<FindR
     searchMapbox(q, !!wide),
     loadExisting(gate.supabase),
   ]);
-  const candidates = mergeHits(g.hits, m.hits, existing, { wide: !!wide });
+  // Koordinaten der Dienste bleiben hier (lib/place-search.ts): An den Browser geht nur Text.
+  const candidates = mergeHits(g.hits, m.hits, existing, { wide: !!wide }).map(toPlaceChoice);
   const shown = new Set(candidates.map((c) => c.existing?.id).filter(Boolean));
   const named = existingByName(q, existing)
     .filter((s) => !shown.has(s.id))
@@ -89,7 +93,7 @@ export async function findSpotPlaces(query: string, wide = false): Promise<FindR
 export type DraftInput = {
   kind: SpotKind;
   /** Gewählter Treffer, oder null bei „selbst auf der Karte setzen" / „Wanderung zeichnen". */
-  candidate: Pick<Candidate, "name" | "names" | "lat" | "lng" | "address" | "locality" | "inSalzburg" | "googlePlaceId" | "kind"> | null;
+  candidate: Pick<PlaceChoice, "name" | "names" | "address" | "locality" | "inSalzburg" | "googlePlaceId" | "kind"> | null;
   /** Bei „ohne Treffer": was der Admin gesucht hat (als Name). */
   query: string;
 };
@@ -104,7 +108,7 @@ export type Draft = {
   /** Google hat echte Zeiten für diesen Ort (ob sie passen, entscheidet die Unterkategorie). */
   googleHours: boolean;
   googlePlaceId: string;
-  /** Gemeinde laut Kartendienst, für die Gegend. */
+  /** Gemeinde laut Suchtreffer, nur als Hinweis für Namens-Recherche und Ortssuche (nie gespeichert). */
   locality: string;
   /** Adresse des gewählten Treffers, für die Namens-Recherche (officialName). */
   address: string;
@@ -279,7 +283,6 @@ export async function placeFacts(input: {
   lng: number;
   /** Route als [lng, lat], leer bei einem Punkt. */
   line: [number, number][];
-  locality: string;
 }): Promise<{ ok: true; facts: PlaceFacts } | { ok: false; error: string }> {
   const gate = await requireAdmin();
   if (!gate.ok) return { ok: false, error: gate.error };
@@ -293,7 +296,8 @@ export async function placeFacts(input: {
   const [{ data: spots }, { data: titles }, localityRaw] = await Promise.all([
     gate.supabase.from("spots").select("id, type, lat, lng, area"),
     gate.supabase.from("spot_translations").select("spot_id, title").eq("lang", "de"),
-    cleanStr(input.locality, 80) ? Promise.resolve(cleanStr(input.locality, 80)) : reverseLocality(lat, lng),
+    // Gemeinde immer aus OSM am gesetzten Punkt: Sie landet in der Gegend, also gespeichert.
+    osmLocality(lat, lng),
   ]);
   const t = new Map((titles ?? []).map((x) => [x.spot_id as string, (x.title as string) ?? ""]));
   const placed = (spots ?? [])
@@ -341,19 +345,29 @@ export async function placeFacts(input: {
 }
 
 /**
- * Pin für einen gesuchten Ort: dieselbe Stelle aus OpenStreetMap (speicherbar), gesucht rund um
- * den Treffer der Ortssuche. Für die Suche in der Karte (LocationPicker) und „Wo genau?" im
- * Ablauf. Ohne Treffer null: Dann setzt der Admin den Punkt selbst.
+ * Pin und Kartenmitte für einen gesuchten Ort aus OpenStreetMap (lib/osm-nominatim.ts). Für die
+ * Kartensuche (LocationPicker, mit Mapbox-Mitte) und „Neuer Spot" (nur Name und Adresse des
+ * gewählten Treffers). Ohne Pin setzt der Admin den Punkt selbst.
  */
-export async function locatePlace(
-  name: string,
-  lat: number,
-  lng: number,
-): Promise<{ ok: true; point: { lat: number; lng: number } | null } | { ok: false; error: string }> {
+export async function locatePlace(input: {
+  name: string;
+  address?: string;
+  locality?: string;
+  center?: { lat: number; lng: number } | null;
+  wide?: boolean;
+}): Promise<{ ok: true; place: LocateResult } | { ok: false; error: string }> {
   const gate = await requireAdmin();
   if (!gate.ok) return { ok: false, error: gate.error };
-  if (typeof name !== "string" || !Number.isFinite(lat) || !Number.isFinite(lng)) return { ok: false, error: "required" };
-  return { ok: true, point: await osmPoint(name, lat, lng) };
+  const name = cleanStr(input?.name, 120);
+  const address = cleanStr(input?.address, 200);
+  if (name.length < 2 && !address) return { ok: false, error: "required" };
+  const c = input.center;
+  const center =
+    c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && Math.abs(c.lat) <= 90 && Math.abs(c.lng) <= 180
+      ? { lat: c.lat, lng: c.lng }
+      : null;
+  const place = await locateOsm({ name, address, locality: cleanStr(input.locality, 80), center, wide: !!input.wide });
+  return { ok: true, place };
 }
 
 // ── Offizieller Name ───────────────────────────────────────────────────────────────────────
@@ -388,7 +402,11 @@ export async function officialName(input: {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "ai_unavailable" };
 
-  const cacheKey = `spotcreate:v1:name:${kind}:${[query, ...names, address].join("|").toLowerCase()}`;
+  // Gehasht: Im Cache steht dann kein Text der Kartendienste, nur unser Ergebnis.
+  const cacheKey = `spotcreate:v2:name:${createHash("sha256")
+    .update(JSON.stringify([kind, query, ...names, address].map((x) => x.toLowerCase())))
+    .digest("hex")
+    .slice(0, 40)}`;
   const found = await cachedJson<{ title: string; alternatives: string[] } | null>(cacheKey, 30 * 86400, () =>
     researchName(key, kind, query, names, address, locality),
   ).catch(() => null);

@@ -199,8 +199,23 @@ export const AREA_KNOWN = [
   ]),
 ];
 
+export type OsmReverse = { addresstype?: string; name?: string; address?: Record<string, string> } | null | undefined;
+
 /**
- * Gegend aus der Gemeinde der Kartendienste: „Sankt" wie bei uns als „St.", und ein Name aus
+ * Gemeinde aus Nominatims umgekehrter Suche (Stufe 10). Die Antwort IST dort meist die Gemeinde:
+ * ihr `name`, mit addresstype city, town, village oder city_block (so heißen die Salzburger
+ * Gemeindegrenzen). Sonst aus der Adresse. Gemessen an 102 Spots mit Gegend: 85 richtig, so viele
+ * wie vorher mit Mapbox; nur aus der Adresse gelesen waren es 79 (Bad Gastein fehlte).
+ */
+export function localityFromOsm(j: OsmReverse): string {
+  if (!j) return "";
+  if (["city_block", "municipality", "city", "town", "village"].includes(j.addresstype ?? "") && j.name) return j.name.trim();
+  const a = j.address ?? {};
+  return (a.city || a.town || a.village || a.municipality || "").trim();
+}
+
+/**
+ * Gegend aus der Gemeinde (OpenStreetMap): „Sankt" wie bei uns als „St.", und ein Name aus
  * unserer Liste, der mit der Gemeinde beginnt, gewinnt („Goldegg" → „Goldegg im Pongau").
  * Unbekannt bleibt die Gemeinde stehen (Grenzgebiet: „Berchtesgaden").
  */
@@ -215,10 +230,10 @@ export function normalizeArea(locality: string): string {
 }
 
 /**
- * Vorschlag für die Gegend. Reihenfolge, gemessen an 102 Spots mit Gegend (83 richtig, vorher 69):
+ * Vorschlag für die Gegend. Reihenfolge, gemessen an 102 Spots mit Gegend (85 richtig, vorher 69):
  *   1. ein Spot derselben Art bis 1,5 km daneben: dessen Gegend (so bleibt der Bestand einheitlich),
  *   2. in der Stadt Salzburg: der Stadtteil (Aktivitäten) bzw. „Stadt Salzburg" (Lokale),
- *   3. sonst die Gemeinde der Kartendienste.
+ *   3. sonst die Gemeinde aus OpenStreetMap.
  */
 export function suggestArea(a: {
   type: StockRow["type"];
