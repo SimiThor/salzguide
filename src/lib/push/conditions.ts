@@ -24,6 +24,15 @@ export const TRAIT_KIND: Record<string, ConditionKind> = {
 };
 export const PUSH_TRAITS = ["nebel", "aussicht", "baden", "schnee", "drinnen"] as const;
 
+/** Wie der Admin die Merkmale liest (Spot-Formular und „Neuer Spot"). */
+export const PUSH_TRAIT_LABELS: Record<(typeof PUSH_TRAITS)[number], string> = {
+  nebel: "Über dem Nebel",
+  aussicht: "Aussicht",
+  baden: "Baden",
+  schnee: "Schnee",
+  drinnen: "Bei Regen",
+};
+
 export const RULES = {
   fog: { valleySunMaxH: 1, valleyCloudMin: 80, spotSunMinH: 4, months: [10, 11, 12, 1, 2, 3] },
   clear: { sunMinH: 5, cloudMax: 20, rhMax: 55, washMm: 2, months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },

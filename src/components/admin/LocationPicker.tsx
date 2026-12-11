@@ -2,6 +2,7 @@
 
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { SEARCH_BOX, SEARCH_CENTER, SEARCH_COUNTRIES } from "@/lib/spot-create";
 import { useEffect, useRef, useState } from "react";
 import { MapLoadingScreen, useMapLoading } from "../MapLoading";
 import { MapUnavailableScreen, tryCreateMap } from "../MapUnavailable";
@@ -10,6 +11,7 @@ import { useLatestRef } from "@/lib/use-latest-ref";
 import { declutterBasemap } from "@/lib/map-declutter";
 import type { MapPoi } from "@/lib/geo";
 import { poiEmoji, poiDeLabel } from "@/lib/poi";
+import { locatePlace } from "@/lib/spot-create-actions";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 type Pt = { lat: number; lng: number } | null;
@@ -65,6 +67,8 @@ export default function LocationPicker({
   onRouteChange,
   onPoiChange,
   onExitPlacing,
+  focus = null,
+  searchMovesPin = false,
 }: {
   mode: "point" | "route";
   spot: Pt;
@@ -91,6 +95,14 @@ export default function LocationPicker({
   onPoiChange: (kind: "water" | "hut", pois: MapPoi[]) => void;
   // Beendet den (einmaligen) Setz-Schritt, z.B. nach dem Parkplatz-Klick.
   onExitPlacing: () => void;
+  /** Wo die Karte startet, solange noch nichts gesetzt ist (Neuer Spot: der gefundene Ort). */
+  focus?: Pt;
+  /**
+   * Darf ein Suchtreffer einen schon gesetzten Spot-Punkt versetzen? Nur beim Anlegen (Neuer
+   * Spot). Beim Bearbeiten setzt die Suche den Punkt nur, solange noch keiner da ist: Wer zur
+   * Orientierung „Parkplatz Gaisberg" sucht, soll den Spot nicht verschieben (Review 11.12.2026).
+   */
+  searchMovesPin?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -134,6 +146,8 @@ export default function LocationPicker({
   const routeRef = useLatestRef(route);
   const lineRef = useLatestRef(line);
   const spotRef = useLatestRef(spot);
+  const searchMovesPinRef = useLatestRef(searchMovesPin);
+  const focusRef = useLatestRef(focus);
   const parkingRef = useLatestRef(parking);
 
   // "Zentrieren": auf alle relevanten Punkte/die Route zoomen
@@ -147,7 +161,10 @@ export default function LocationPicker({
     if (parkingRef.current) coords.push([parkingRef.current.lng, parkingRef.current.lat]);
     for (const p of waterRef.current) coords.push([p.lng, p.lat]);
     for (const p of hutRef.current) coords.push([p.lng, p.lat]);
-    if (coords.length === 0) return;
+    if (coords.length === 0) {
+      if (focusRef.current) map.jumpTo({ center: [focusRef.current.lng, focusRef.current.lat], zoom: 16 });
+      return;
+    }
     if (coords.length === 1) {
       map.flyTo({ center: coords[0], zoom: Math.max(map.getZoom(), 14), duration: 500 });
       return;
@@ -157,7 +174,8 @@ export default function LocationPicker({
     map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 500 });
   });
 
-  // Orts-/POI-Suche (Mapbox Search Box API), auf Österreich/Salzburg gebiast
+  // Orts-/POI-Suche (Mapbox Search Box API): Land Salzburg samt Grenzgebiet (Bayern, Tirol,
+  // Oberösterreich, Steiermark, Kärnten), dasselbe Gebiet wie „Neuer Spot“ (lib/spot-create.ts).
   type Hit = { name: string; detail: string; center: [number, number]; poi: boolean };
   const [q, setQ] = useState("");
   const [fetched, setFetched] = useState<Hit[]>([]);
@@ -174,7 +192,12 @@ export default function LocationPicker({
       try {
         const url = `https://api.mapbox.com/search/searchbox/v1/forward?q=${encodeURIComponent(
           query,
-        )}&access_token=${TOKEN}&language=de&country=at&proximity=13.05,47.6&limit=6`;
+        )}&access_token=${TOKEN}&language=de&country=${SEARCH_COUNTRIES.join(",")}&bbox=${[
+          SEARCH_BOX.west,
+          SEARCH_BOX.south,
+          SEARCH_BOX.east,
+          SEARCH_BOX.north,
+        ].join(",")}&proximity=${SEARCH_CENTER.lng},${SEARCH_CENTER.lat}&limit=6`;
         const res = await fetch(url);
         const data = await res.json();
         if (id !== reqRef.current) return;
@@ -199,11 +222,63 @@ export default function LocationPicker({
     return () => clearTimeout(timer);
   }, [q]);
 
-  function goTo(center: [number, number]) {
-    mapRef.current?.flyTo({ center, zoom: 14, duration: 800 });
+  // Ein Treffer aus der Suche setzt den Punkt gleich selbst (Anton 11.12.2026: „hat nur
+  // hingezoomt, aber nicht die Stelle markiert"). Die Lage kommt aus OpenStreetMap, nicht aus
+  // Mapbox' Suche: deren Koordinaten dürfen nicht gespeichert werden (lib/place-search.ts,
+  // osmPoint). Findet OpenStreetMap den Ort nicht, steht die Karte nah dran und der Admin tippt.
+  const [locating, setLocating] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const locateSeq = useRef(0);
+  function goTo(hit: Hit) {
+    const map = mapRef.current;
     setFetched([]);
     setQ("");
+    setNotFound(false);
+    // Jede neue Suche beendet eine laufende (sonst flöge die Karte später zurück).
+    const my = ++locateSeq.current;
+    setLocating(false);
+    const p = placingRef.current;
+    const spotTarget = modeRef.current === "point" && (searchMovesPinRef.current || !spotRef.current);
+    const target: "spot" | "parking" | "water" | "hut" | null = p ?? (spotTarget ? "spot" : null);
+    if (!hit.poi || !target) {
+      map?.flyTo({ center: hit.center, zoom: hit.poi ? 16 : 14, duration: 800 });
+      return;
+    }
+    map?.flyTo({ center: hit.center, zoom: 17, duration: 800 });
+    setLocating(true);
+    locatePlace(hit.name, hit.center[1], hit.center[0])
+      .then((r) => {
+        if (my !== locateSeq.current) return;
+        const pt = r.ok ? r.point : null;
+        if (!pt) {
+          setNotFound(true);
+          return;
+        }
+        mapRef.current?.flyTo({ center: [pt.lng, pt.lat], zoom: 17, duration: 600 });
+        // Wasser oder Hütte: das, was JETZT gewählt ist (der Admin kann inzwischen umgeschaltet haben).
+        const now = placingRef.current;
+        const kind = now === "water" || now === "hut" ? now : target === "water" || target === "hut" ? target : null;
+        if (kind) {
+          const list = kind === "water" ? waterRef.current : hutRef.current;
+          onPoiRef.current(kind, [...list, { lng: pt.lng, lat: pt.lat, ...(hit.name ? { name: hit.name } : {}) }]);
+        } else if (target === "spot" || target === "parking") {
+          onSetRef.current(target, pt.lat, pt.lng);
+          if (target === "parking") onExitPlacingRef.current();
+        }
+      })
+      .catch(() => {
+        if (my === locateSeq.current) setNotFound(true);
+      })
+      .finally(() => {
+        if (my === locateSeq.current) setLocating(false);
+      });
   }
+  // Tippt der Admin selbst, solange noch gesucht wird, gilt sein Tipp.
+  const cancelLocateRef = useLatestRef(() => {
+    locateSeq.current++;
+    setLocating(false);
+    setNotFound(false);
+  });
 
   useEffect(() => {
     if (!TOKEN || !ref.current || mapRef.current) return;
@@ -276,6 +351,7 @@ export default function LocationPicker({
     });
     map.on("click", (ev) => {
       const { lng, lat } = ev.lngLat;
+      cancelLocateRef.current();
       // Wegpunkte (nur mit onLineTap): Ein Tipp auf die Linie setzt einen neuen, auch wenn
       // gerade einer ausgewählt ist (mehrere hintereinander setzen, ohne jedes Mal erst
       // abzuwählen). Ein Tipp daneben hebt nur die Auswahl auf; sonst läuft alles wie bisher.
@@ -334,6 +410,7 @@ export default function LocationPicker({
     // trotz der langen Liste weiterhin nur beim Einhängen.
   }, [
     bindMap,
+    cancelLocateRef,
     hutRef,
     lineRef,
     modeRef,
@@ -375,6 +452,7 @@ export default function LocationPicker({
             .setLngLat([p.lng, p.lat])
             .addTo(map);
           m.on("dragend", () => {
+            cancelLocateRef.current();
             const ll = m.getLngLat();
             onSetRef.current(w, ll.lat, ll.lng);
           });
@@ -387,7 +465,7 @@ export default function LocationPicker({
         pointMarkers.current[w] = null;
       }
     });
-  }, [spot, parking, onSetRef]);
+  }, [spot, parking, onSetRef, cancelLocateRef]);
 
   // Route: Linie + ziehbare Kontrollpunkt-Marker (Start immer über Ziel)
   useEffect(() => {
@@ -527,6 +605,7 @@ export default function LocationPicker({
           .setLngLat([p.lng, p.lat])
           .addTo(map);
         m.on("dragend", () => {
+          cancelLocateRef.current();
           const ll = m.getLngLat();
           const arr = kind === "water" ? waterRef.current : hutRef.current;
           const next = arr.map((c, idx) =>
@@ -537,7 +616,7 @@ export default function LocationPicker({
         poiMarkers.current.push(m);
       });
     }
-  }, [waterStops, huts, hutRef, onPoiRef, waterRef]);
+  }, [waterStops, huts, hutRef, onPoiRef, waterRef, cancelLocateRef]);
 
   if (!TOKEN) {
     return (
@@ -580,7 +659,7 @@ export default function LocationPicker({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (results[0]) goTo(results[0].center);
+                if (results[0]) goTo(results[0]);
               }
             }}
             placeholder="Ort/POI suchen (z. B. Café Bazar)…"
@@ -592,7 +671,7 @@ export default function LocationPicker({
                 <li key={i}>
                   <button
                     type="button"
-                    onClick={() => goTo(r.center)}
+                    onClick={() => goTo(r)}
                     className="cursor-pointer flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-black/5"
                   >
                     <span className="mt-0.5 shrink-0 text-xs">{r.poi ? "📍" : "🗺️"}</span>
@@ -626,7 +705,9 @@ export default function LocationPicker({
         className="mt-1.5 text-xs"
         style={placingInfo ? { color: placingInfo.color, fontWeight: 500 } : undefined}
       >
-        <span className={placingInfo ? "" : "text-muted"}>{hint}</span>
+        <span className={placingInfo ? "" : "text-muted"}>
+          {locating ? "Genaue Stelle wird gesucht …" : notFound ? "Genaue Stelle nicht gefunden, bitte antippen." : hint}
+        </span>
       </p>
     </div>
   );

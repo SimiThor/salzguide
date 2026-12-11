@@ -50,16 +50,8 @@ import { blockEnterSubmit } from "./form-utils";
 import { adminErrorText } from "@/lib/admin-errors";
 import { STATUS_NEUTRAL } from "@/lib/ui";
 import { WEIGHT_TIERS } from "@/lib/explore-ranking";
-import { PUSH_TRAITS } from "@/lib/push/conditions";
+import { PUSH_TRAITS, PUSH_TRAIT_LABELS } from "@/lib/push/conditions";
 import Busy from "@/components/Busy";
-
-const PUSH_TRAIT_LABELS: Record<(typeof PUSH_TRAITS)[number], string> = {
-  nebel: "Über dem Nebel",
-  aussicht: "Aussicht",
-  baden: "Baden",
-  schnee: "Schnee",
-  drinnen: "Bei Regen",
-};
 
 const EMPTY: SpotInput = {
   slug: "",
