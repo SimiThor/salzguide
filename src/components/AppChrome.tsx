@@ -9,6 +9,7 @@ import LegalFooter from "@/components/LegalFooter";
 import ProNotice from "@/components/ProNotice";
 import Analytics from "@/components/Analytics";
 import ClientErrorWatch from "@/components/ClientErrorWatch";
+import NavScrollReset from "@/components/NavScrollReset";
 import { useTouchActiveState } from "@/components/useTouchActiveState";
 import LaunchBar from "@/components/app/LaunchBar";
 
@@ -36,6 +37,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
         <main className="flex flex-1 flex-col pb-[calc(var(--sg-sab)+3rem)] [--sg-page-top:1.25rem]">
           {children}
         </main>
+        <NavScrollReset />
         <ClientErrorWatch />
       </>
     );
@@ -68,6 +70,8 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
           es hängt. In der App sieht er ihn beim nächsten Schritt. */}
       {!chromeless && <ProNotice />}
       <Analytics />
+      {/* Nach einem Link-Tipp oben anfangen, auf jeder Seite gleich (NavScrollReset.tsx). */}
+      <NavScrollReset />
       {/* Fehler-Mitschnitt. Bewusst OHNE `!marketing`: Ein Fehler auf der Startseite ist der
           teuerste von allen, dort kommen die Besucher zuerst an. */}
       <ClientErrorWatch />
