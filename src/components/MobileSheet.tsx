@@ -512,14 +512,15 @@ export default function MobileSheet({
         onDragEnd={onDragEnd}
         className="pointer-events-auto relative flex h-full flex-col rounded-t-[22px] bg-cream/95 shadow-2xl backdrop-blur-xl"
       >
-        {/* pb-2 pt-3 = 26px Streifen; genau der Wert, mit dem globals.css den Peek rechnet. */}
-        <SheetGrabber dragControls={dragControls} onTap={onGrabberTap} className="pb-2 pt-3" />
+        {/* pt 5 + Griff 6 + pb 8 = 19px Streifen, dazu pt 5 am Kopf: Die erste Zeile beginnt 24px unter der Oberkante,
+            gut 13px frei unter dem Griff (Anton 14.12.2026, App und Web gleich). globals.css rechnet den Vorgabe-Peek damit. */}
+        <SheetGrabber dragControls={dragControls} onTap={onGrabberTap} className="pb-2 pt-[5px]" />
         {header != null && (
           // pan-x: Der Browser darf hier NUR waagrecht schieben (die Pillen-Leiste).
           // Senkrechte Gesten kommen dadurch unangetastet bei useSheetHeaderDrag an,
           // statt dass iOS nebenher etwas mitscrollt.
           // shrink-0, damit der Kopf bei langem Inhalt nicht zusammengedrückt wird.
-          <div ref={headerRef} {...headerDrag} style={{ touchAction: "pan-x" }} className="shrink-0 pt-1">
+          <div ref={headerRef} {...headerDrag} style={{ touchAction: "pan-x" }} className="shrink-0 pt-[5px]">
             {header}
           </div>
         )}
