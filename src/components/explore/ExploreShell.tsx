@@ -304,7 +304,7 @@ export default function ExploreShell({
         {/* „Karte", nur am Handy und nur in der Liste. Schwebt über der Tab-Leiste. Zurück zur Liste geht es auf der
             Karte oben (ExploreMapPane), damit hier nichts über dem hochgezogenen Sheet schwebt. */}
         {!showMap && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sg-nav-h)+16px)] z-[31] flex justify-center md:hidden">
+          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sg-nav-h)+12px)] z-[31] flex justify-center md:hidden">
             <button
               type="button"
               onClick={openMap}

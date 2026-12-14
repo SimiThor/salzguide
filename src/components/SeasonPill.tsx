@@ -53,7 +53,7 @@ export default function SeasonPill({
       // vom Untergrund abheben, ohne ihn zuzudecken.
       // Gleiche Höhe und Schrift wie das Suchfeld daneben und „Liste" auf der Karte (44 px, 15 px halbfett):
       // Nebeneinander stehende Knöpfe einer Zeile sind gleich gross (Anton 14.12.2026).
-      className={`sg-native-tap flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-black/5 bg-white/80 pl-3.5 pr-4 text-[15px] font-semibold text-ink shadow-[var(--sg-map-tile-shadow)] backdrop-blur-md transition active:scale-95 ${className}`}
+      className={`sg-native-tap sg-glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full pl-3.5 pr-4 text-[15px] font-semibold text-ink transition active:scale-95 ${className}`}
     >
       {/* Das Symbol wechselt als kleine Blende statt hart umzuspringen: Der Wechsel baut
           die ganze Karte um (andere Pins, anderer Ausschnitt), und ein Knopf, der dabei

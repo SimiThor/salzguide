@@ -199,7 +199,7 @@ export default function ExploreHead({
           type="button"
           onClick={openSearch}
           aria-haspopup="dialog"
-          className="flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-left text-[15px] text-muted shadow-[0_2px_12px_-6px_rgba(0,0,0,0.25)] ring-1 ring-black/[0.06]"
+          className="sg-glass sg-native-tap flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full px-4 text-left text-[15px] text-muted transition active:scale-[0.98]"
         >
           <SearchGlyph />
           <span className="truncate">{t("searchPlaceholder")}</span>
@@ -228,7 +228,7 @@ export default function ExploreHead({
             className="fixed inset-0 z-[60] flex flex-col bg-cream pt-safe md:absolute md:inset-x-6 md:bottom-auto md:top-0 md:z-[6] md:max-h-[min(72vh,640px)] md:rounded-[22px] md:bg-white md:pt-0 md:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.4)] md:ring-1 md:ring-black/[0.06]"
           >
             <div className="flex items-center gap-2 px-4 pb-2 pt-3 md:px-3 md:pt-3">
-              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-black/[0.05] px-4">
+              <label className="sg-glass flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full px-4">
                 <SearchGlyph />
                 <input
                   ref={inputRef}

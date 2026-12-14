@@ -299,11 +299,11 @@ body {
      macht das calc(): erst der Inhalt, dann --sg-nav-h (das --sg-sab enthält).
 
      Die 86px sind der Inhalt, der über der Tab-Leiste stehen muss:
-       Griff 26 (pt-3 12 + Griff 6 + pb-2 8) + pt-1 4 + eine Zeile 40 + Luft 16.
+       Griff 19 (pt 5 + Griff 6 + pb-2 8) + pt 5 + eine Zeile 40 + Luft 16 = 80, mit Reserve 86.
      Die Tab-Leiste liegt ÜBER dem Sheet (z-50 gegen z-45) und schneidet alles
      ab, was darunter gerät – daran ist der Sommer/Winter-Umschalter am iPhone
      hängengeblieben: 18vh Peek minus 106px Leiste ließen nur 28px übrig, der
-     Griff allein braucht schon 26.
+     Griff allein brauchte damals schon 26.
 
      DAS HIER IST NUR NOCH DER VORGABEWERT. Jede Seite mit Bottom-Sheet gibt
      ihren Peek inzwischen selbst an (MobileSheet `peek`) und lässt ihn am
@@ -375,6 +375,20 @@ body {
    nicht zu sehen. In `components` verliert die Regel gegen jede Positions-Utility
    und greift nur dort, wo sonst nichts steht — genau wie gemeint. */
 @layer components {
+  /* Glas-Kapsel für Suchfeld und Saison (Anton 14.12.2026, App und Web gleich): beide 44 px, gleiche Optik wie die
+     runden Glas-Knöpfe. Halbtransparent hell, Weichzeichner, feine helle Kante, weicher Schatten; ein Hauch dunkler
+     Rand innen, damit die Kapsel auch auf dem hellen Creme-Grund eine Form hat. */
+  .sg-glass {
+    background: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border: 1px solid rgb(255 255 255 / 0.8);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.06),
+      0 4px 16px -6px rgb(0 0 0 / 0.2),
+      inset 0 1px 0 rgb(255 255 255 / 0.9);
+  }
+
   /* Nur am Finger. Ein Mauszeiger trifft aufs Pixel genau; eine unsichtbare Fläche
      über dem Knopf brächte ihm nichts und könnte dem Nachbarn Klicks wegnehmen. */
   @media (hover: none) {
