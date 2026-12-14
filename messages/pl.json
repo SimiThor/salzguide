@@ -321,7 +321,9 @@
       "winter-view": "Widoki",
       "winter-action": "Adrenalina"
     },
-    "driveTime": "ok. {minutes} min z Salzburga",
+    "driveTime": "{minutes} min z miasta Salzburg",
+    "driveShort": "{minutes} min",
+    "driveFrom": "Czas jazdy z miasta Salzburg",
     "secretsCount": "{count, plural, one {# sekretny spot} few {# sekretne spoty} many {# sekretnych spotów} other {# sekretnego spotu}}",
     "secretsLine": "Spoty, obok których zwykle przejeżdżasz. Z Pro otwarte.",
     "showMap": "Mapa",

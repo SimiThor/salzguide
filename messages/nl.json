@@ -321,7 +321,9 @@
       "winter-view": "Uitzicht",
       "winter-action": "Actie"
     },
-    "driveTime": "ca. {minutes} min vanaf Salzburg",
+    "driveTime": "{minutes} min vanaf de stad Salzburg",
+    "driveShort": "{minutes} min",
+    "driveFrom": "Rijtijd vanaf de stad Salzburg",
     "secretsCount": "{count, plural, one {# geheime tip} other {# geheime tips}}",
     "secretsLine": "De spots waar je anders langsrijdt. Open met Pro.",
     "showMap": "Kaart",

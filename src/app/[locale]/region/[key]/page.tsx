@@ -59,7 +59,6 @@ export default async function RegionPage({ params }: { params: Params }) {
   const toList = (r: HomeRegion | null): ListSeason =>
     r && {
       title: r.name,
-      line: r.line,
       // Ohne Fahrzeit (Stadt) nichts: Die Zeile der Region steht schon darüber.
       sub: r.driveMinutes == null ? null : t("driveTime", { minutes: r.driveMinutes }),
       coverSlug: r.coverSlug,

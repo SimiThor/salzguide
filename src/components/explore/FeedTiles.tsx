@@ -46,8 +46,10 @@ export function RegionTile({
         )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-3 text-white">
-          <p className="text-[16px] font-semibold leading-tight tracking-tight">{name}</p>
-          {sub && <p className="mt-0.5 text-[12.5px] font-medium text-white/85">{sub}</p>}
+          {/* Nie abschneiden, auch am schmalsten Handy (320 px, Kachel 128 px): Lange Wörter wie „Salzkammergut" trennt
+              der Browser nach den Regeln der Seitensprache (lang am <html>), sonst brechen sie im Wort um. */}
+          <p className="hyphens-auto text-[16px] font-semibold leading-tight tracking-tight [overflow-wrap:break-word]">{name}</p>
+          {sub && <p className="mt-0.5 hyphens-auto text-[12.5px] font-medium leading-snug text-white/85 [overflow-wrap:break-word]">{sub}</p>}
         </div>
       </div>
     </Link>
@@ -105,19 +107,25 @@ export function FeedHeading({
   id,
   more,
   action,
+  sub,
 }: {
   children: React.ReactNode;
   id?: string;
+  /** Eine kleine Zeile unter der Überschrift, die für alle Kacheln der Reihe gilt (z. B. „Fahrzeit ab Stadt Salzburg"). */
+  sub?: string;
   /** Link „Alle", nur am Handy: Dort zeigt eine Reihe höchstens 8 Karten, ab md steht ohnehin alles da. */
   more?: { href: string; label: string };
   /** Statt eines Links ein eigener Knopf (z. B. ShowAllButton). */
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3 px-4 md:px-6">
-      <h2 id={id} className="text-[21px] font-bold tracking-tight text-ink">
-        {children}
-      </h2>
+    <div className={`mb-3 flex justify-between gap-3 px-4 md:px-6 ${sub ? "items-end" : "items-baseline"}`}>
+      <div className="min-w-0">
+        <h2 id={id} className="text-[21px] font-bold tracking-tight text-ink">
+          {children}
+        </h2>
+        {sub && <p className="mt-0.5 text-[13px] font-medium text-muted">{sub}</p>}
+      </div>
       {more && (
         <Link href={more.href} className="sg-hit shrink-0 text-[15px] font-medium text-accent md:hidden">
           {more.label}

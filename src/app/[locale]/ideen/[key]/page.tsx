@@ -34,7 +34,6 @@ async function findIdea(locale: string, key: string, firstVisitTitle: string): P
     const fv = (h: HomeSeason): ListSeason =>
       h.firstVisit && {
         title: h.firstVisit.title || firstVisitTitle,
-        line: null,
         sub: null,
         coverSlug: h.firstVisit.slugs[0] ?? null,
         slugs: h.firstVisit.slugs,
@@ -51,7 +50,7 @@ async function findIdea(locale: string, key: string, firstVisitTitle: string): P
   const main = s ?? w;
   if (!main) return null;
   const toList = (i: typeof s): ListSeason =>
-    i && { title: i.title, line: i.line, sub: null, coverSlug: i.coverSlug, slugs: i.slugs, lockedCount: i.lockedCount };
+    i && { title: i.title, sub: null, coverSlug: i.coverSlug, slugs: i.slugs, lockedCount: i.lockedCount };
   return { summer: toList(s), winter: toList(w), kind: main.kind, title: main.title, line: main.line, coverSlug: main.coverSlug, data };
 }
 
