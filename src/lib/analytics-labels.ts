@@ -34,7 +34,9 @@ export const LEGACY_KINDS: Record<string, string> = {
 
 export const KIND_LABELS: Record<string, string> = {
   landing: "Startseite",
-  explore: "Karte",
+  explore: "Entdecken",
+  region: "Regionen",
+  idea: "Ideen",
   spot: "Spot-Seiten",
   events: "Events",
   water: "Wasser",

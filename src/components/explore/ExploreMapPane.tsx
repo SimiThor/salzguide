@@ -1,0 +1,310 @@
+"use client";
+
+// Die Karte der Entdecken-Seiten samt Spot-Vorschau. Kommt per dynamic() nach (ExploreShell), damit Mapbox nur lädt,
+// wenn die Karte wirklich zu sehen ist: ab md immer (rechte Spalte), am Handy erst mit „Karte".
+//
+// Am Handy liegt über der Karte das bekannte Sheet: eingefahren die Anzahl und die Kategorien, hochgezogen die
+// Karten zum Durchsehen. Ein Tipp auf eine Karte dort oder auf einen Pin öffnet die Vorschau (SpotSheet), wie auf
+// der bisherigen Karte. Ab md öffnet ein Pin die schwebende Vorschau über der Karte (SpotCardDesktop).
+
+import { AnimatePresence } from "framer-motion";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "@/i18n/navigation";
+import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
+import type { Season } from "@/lib/season";
+import { SHEET_PEEK_VAR, useSheetPeek } from "@/lib/sheet-metrics";
+import { useViewportHeight } from "@/lib/viewport";
+import { useAi } from "@/components/ai/AiProvider";
+import CategoryFilterStrip, { type CategoryFilter } from "@/components/CategoryFilterStrip";
+import MobileSheet, { type Detent } from "@/components/MobileSheet";
+import SeasonPill from "@/components/SeasonPill";
+import SpotCard from "@/components/SpotCard";
+import SpotCardDesktop from "@/components/SpotCardDesktop";
+import SpotMap, { type MapMarker } from "@/components/SpotMap";
+import SpotSheet, { SPOT_SHEET_PEEK } from "@/components/SpotSheet";
+import { MAP_CTRL_PAD } from "@/components/mapControls";
+import { useSpotSelection } from "@/components/useSpotSelection";
+import type { ExploreSelection } from "./ExploreShell";
+
+// Wie auf der bisherigen Karte: mittlere Stufe = erste Kartenreihe ganz im Bild, dann ganz auf.
+const DETENTS: Detent[] = [{ fits: '[data-sg="detent-anchor"]', fallback: 0.5 }, 1];
+const PEEK = { fits: '[data-sg="filter-strip"]', fallback: "calc(112px + var(--sg-nav-h))" };
+const FIT_GAP = 24;
+
+export default function ExploreMapPane({
+  spots,
+  seasonSpots,
+  pinSlugs,
+  categories,
+  season,
+  onSeason,
+  selection,
+  onSelect,
+  savedSlugs,
+  loggedIn,
+  viewKey,
+  phoneMap,
+  isPhone,
+  onCloseMap,
+}: {
+  spots: ExploreSpot[];
+  seasonSpots: ExploreSpot[];
+  pinSlugs: string[];
+  categories: ExploreCategory[];
+  season: Season;
+  onSeason: (s: Season) => void;
+  selection: ExploreSelection | null;
+  onSelect: (s: ExploreSelection | null) => void;
+  savedSlugs: string[];
+  loggedIn: boolean;
+  viewKey: string;
+  /** Handy und Karte offen. */
+  phoneMap: boolean;
+  isPhone: boolean;
+  onCloseMap: () => void;
+}) {
+  const t = useTranslations("Explore");
+  const vh = useViewportHeight();
+  const sheetPeek = useSheetPeek();
+  const { setOverlayOpen } = useAi();
+  const [savedSet, setSavedSet] = useState<Set<string>>(() => new Set(savedSlugs));
+
+  const bySlug = useMemo(() => new Map(spots.map((s) => [s.slug, s])), [spots]);
+  const pinSpots = useMemo(
+    () => pinSlugs.map((s) => bySlug.get(s)).filter((s): s is ExploreSpot => s != null),
+    [pinSlugs, bySlug],
+  );
+
+  const {
+    slug: previewSlug,
+    spot: previewSpot,
+    open: openSpot,
+    close: closeSpot,
+    route,
+    selectedSlug,
+    focusFor,
+    closing,
+    setClosing,
+    setDismissing,
+  } = useSpotSelection(seasonSpots);
+
+  // Solange eine Vorschau offen ist, bleiben die Pins stehen: Sonst zöge die Liste darunter sie weg.
+  const [frozen, setFrozen] = useState<ExploreSpot[] | null>(null);
+  useEffect(() => {
+    void Promise.resolve().then(() => setFrozen((cur) => (previewSlug ? (cur ?? pinSpots) : null)));
+  }, [previewSlug, pinSpots]);
+
+  const markers = useMemo<MapMarker[]>(
+    () =>
+      (frozen ?? pinSpots)
+        .filter((s) => s.lat != null && s.lng != null)
+        .map((s) => ({ slug: s.slug, lat: s.lat as number, lng: s.lng as number, emoji: s.emoji, locked: s.locked, title: s.title })),
+    [frozen, pinSpots],
+  );
+
+  // Karte am Handy zu: Vorschau mit schliessen, sonst stünde sie beim nächsten Öffnen noch da.
+  useEffect(() => {
+    if (isPhone && !phoneMap && previewSlug) closeSpot();
+  }, [isPhone, phoneMap, previewSlug, closeSpot]);
+  // Saison gewechselt: Die Vorschau gehört zur alten.
+  useEffect(() => {
+    closeSpot();
+  }, [season, closeSpot]);
+
+  useEffect(() => {
+    setOverlayOpen(!!previewSlug);
+    return () => setOverlayOpen(false);
+  }, [previewSlug, setOverlayOpen]);
+
+  const handleSavedChange = useCallback((slug: string, saved: boolean) => {
+    setSavedSet((prev) => {
+      const next = new Set(prev);
+      if (saved) next.add(slug);
+      else next.delete(slug);
+      return next;
+    });
+  }, []);
+
+  const padding = useMemo(
+    () =>
+      isPhone
+        ? { top: 120, right: MAP_CTRL_PAD, left: 40, bottom: sheetPeek + FIT_GAP }
+        : { top: 60, right: 60, left: 60, bottom: 60 },
+    [isPhone, sheetPeek],
+  );
+  const focus = focusFor(isPhone ? 110 : 60, isPhone ? Math.round((vh || 800) * SPOT_SHEET_PEEK) + FIT_GAP : 300);
+
+  const filter: CategoryFilter | null = selection?.kind === "category" ? { key: selection.key, season: selection.season } : null;
+  const chipCategories = useMemo(() => categories.filter((c) => c.slugs.length > 0), [categories]);
+  const stripLabels = useMemo(() => ({ all: t("all"), summer: t("summer"), winter: t("winter") }), [t]);
+  const seasonLabels = useMemo(
+    () => ({
+      summer: t("summer"),
+      winter: t("winter"),
+      switchTo: season === "summer" ? t("switchToWinter") : t("switchToSummer"),
+    }),
+    [t, season],
+  );
+
+  const sheetHeader = (
+    <div>
+      <p className="mb-1 px-4 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+      <CategoryFilterStrip
+        categories={chipCategories}
+        season={season}
+        value={filter}
+        onSelect={(next) => {
+          closeSpot();
+          if (!next || (filter && next.key === filter.key && next.season === filter.season)) onSelect(null);
+          else onSelect({ kind: "category", key: next.key, season: next.season });
+        }}
+        labels={stripLabels}
+      />
+    </div>
+  );
+
+  return (
+    <div className="relative h-full w-full" style={{ "--sg-map-bottom": phoneMap ? `calc(var(${SHEET_PEEK_VAR}) + 10px)` : "12px" } as React.CSSProperties}>
+      <SpotMap
+        markers={markers}
+        onMarkerClick={openSpot}
+        padding={padding}
+        focus={focus}
+        viewKey={viewKey}
+        selectedSlug={selectedSlug}
+        route={route}
+        showRouteEnds={false}
+        fitRoute={false}
+        onMapClick={() => {
+          if (!isPhone) {
+            closeSpot();
+            return;
+          }
+          setClosing(true);
+          setDismissing(true);
+        }}
+      />
+
+      {phoneMap && (
+        <>
+          <div className="pointer-events-none absolute inset-x-3 top-[var(--sg-page-top)] z-10 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCloseMap}
+              className="pointer-events-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3.5 text-[14px] font-semibold text-white shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)] transition-transform active:scale-95"
+            >
+              <ListGlyph />
+              {t("showList")}
+            </button>
+            <span className="pointer-events-auto inline-flex">
+              <SeasonPill
+                season={season}
+                onToggle={() => onSeason(season === "summer" ? "winter" : "summer")}
+                labels={seasonLabels}
+              />
+            </span>
+          </div>
+          <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${filter?.key ?? "all"}`}>
+            <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 pb-[var(--sg-page-bottom)]">
+              {pinSpots.map((s, i) => (
+                <div key={s.slug} data-sg={i === 0 ? "detent-anchor" : undefined}>
+                  <SheetCard spot={s} eager={i < 4} lockedLabel={t("lockedLabel")} onOpen={openSpot} />
+                </div>
+              ))}
+            </div>
+          </MobileSheet>
+        </>
+      )}
+
+      {isPhone
+        ? previewSpot && (
+            <SpotSheet
+              spot={previewSpot}
+              closing={closing}
+              onDismissStart={() => setDismissing(true)}
+              onClose={closeSpot}
+              loggedIn={loggedIn}
+              saved={savedSet.has(previewSpot.slug)}
+              onSavedChange={handleSavedChange}
+            />
+          )
+        : (
+            <AnimatePresence>
+              {previewSpot && (
+                <SpotCardDesktop
+                  key={previewSpot.slug}
+                  spot={previewSpot}
+                  onClose={closeSpot}
+                  loggedIn={loggedIn}
+                  saved={savedSet.has(previewSpot.slug)}
+                  onSavedChange={handleSavedChange}
+                  panelOffset
+                />
+              )}
+            </AnimatePresence>
+          )}
+    </div>
+  );
+}
+
+// Karte im Handy-Sheet über der Karte: Tipp öffnet die Vorschau (wie ein Pin), Cmd-Klick die Spot-Seite.
+function SheetCard({
+  spot,
+  eager,
+  lockedLabel,
+  onOpen,
+}: {
+  spot: ExploreSpot;
+  eager: boolean;
+  lockedLabel: string;
+  onOpen: (slug: string) => void;
+}) {
+  const card = (
+    <SpotCard
+      title={spot.title}
+      shortDesc={spot.shortDesc}
+      emoji={spot.emoji}
+      imageUrl={spot.imageUrl}
+      imageAiOrigin={spot.imageAiOrigin}
+      previewUrl={spot.previewUrl}
+      isPro={spot.isPro}
+      locked={spot.locked}
+      lockedLabel={lockedLabel}
+      eager={eager}
+      sizeClassName="w-full"
+      sizes="45vw"
+    />
+  );
+  if (spot.locked) {
+    return (
+      <button type="button" onClick={() => onOpen(spot.slug)} className="sg-tap-card block w-full cursor-pointer text-left">
+        {card}
+      </button>
+    );
+  }
+  return (
+    <Link
+      href={`/spot/${spot.slug}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        onOpen(spot.slug);
+      }}
+      className="sg-tap-card block w-full cursor-pointer text-left"
+    >
+      {card}
+    </Link>
+  );
+}
+
+function ListGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path d="M8 6h12M8 12h12M8 18h12" strokeLinecap="round" />
+      <circle cx="4" cy="6" r="1" fill="currentColor" />
+      <circle cx="4" cy="12" r="1" fill="currentColor" />
+      <circle cx="4" cy="18" r="1" fill="currentColor" />
+    </svg>
+  );
+}

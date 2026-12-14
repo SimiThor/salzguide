@@ -37,6 +37,8 @@ const PATHS: [string, { kind: string; target: string | null } | null][] = [
   ["/ko/", { kind: "landing", target: null }],
   ["/de/explore", { kind: "explore", target: null }],
   ["/zh/explore?season=winter", { kind: "explore", target: null }],
+  ["/de/region/pongau", { kind: "region", target: "pongau" }],
+  ["/en/ideen/wasser", { kind: "idea", target: "wasser" }],
   ["/de/spot/gaisberg", { kind: "spot", target: "gaisberg" }],
   ["/en/spot/hallstaetter-see/", { kind: "spot", target: "hallstaetter-see" }],
   ["/de/spot/gaisberg?ref=x#karte", { kind: "spot", target: "gaisberg" }],

@@ -42,7 +42,7 @@ export default function LegalFooter() {
     // (keine Tab-Leiste) ergibt dasselbe calc() einfach grosszügigen Abschluss-Weissraum.
     // md:pb aus --sg-page-bottom: der Footer setzt damit das Seitenende, das die
     // Desktop-Karten-Panels und das Admin-Layout aus derselben Variable nachbilden.
-    <footer className="mx-auto w-full max-w-[640px] px-4 pb-[calc(var(--sg-nav-h)+1rem)] pt-24 text-center md:pb-[var(--sg-page-bottom)] md:pt-28">
+    <footer data-sg-footer className="mx-auto w-full max-w-[640px] px-4 pb-[calc(var(--sg-nav-h)+1rem)] pt-24 text-center md:pb-[var(--sg-page-bottom)] md:pt-28">
       {/* Die Profile stehen ÜBER den Rechtslinks und ohne Beschriftung. Beides ist eine
           Entscheidung: Folgen ist das, was wir hier wollen, die Rechtslinks sind Pflicht und
           dürfen leiser sein. Ein „Folge uns" davor wäre ein Wort, das zwei Glyphen schon

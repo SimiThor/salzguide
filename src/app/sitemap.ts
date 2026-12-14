@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { routing } from "@/i18n/routing";
 import { createServiceClient } from "@/lib/supabase/service";
 import { siteUrl } from "@/lib/site-url";
+import { loadExploreHome } from "@/lib/explore-home";
+import { FIRST_VISIT_KEY } from "@/components/explore/search-links";
 
 // Mehrsprachige Sitemap: jede indexierbare Route × alle Sprachen, jeweils mit hreflang-
 // Alternates. Neue Sprache in locales.ts => automatisch in der Sitemap. Rechts-Seiten
@@ -94,6 +96,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       entries.push(...entriesForPath(`/touren/${t.slug}`, 0.5, new Date(t.updated_at)));
   } catch (e) {
     console.error("sitemap dynamic entries failed:", e);
+  }
+
+  // Entdecken: Regionen und Ideen, so wie ein Gast (und Google) sie sieht. Die Schlüssel sind in jeder Sprache gleich.
+  try {
+    const home = await loadExploreHome("de", false);
+    const paths = new Set<string>();
+    for (const season of [home.summer, home.winter]) {
+      for (const r of season.regions) paths.add(`/region/${r.key}`);
+      for (const i of season.ideas) if (i.kind === "spots") paths.add(`/ideen/${i.key}`);
+      if (season.firstVisit) paths.add(`/ideen/${FIRST_VISIT_KEY}`);
+    }
+    for (const p of paths) entries.push(...entriesForPath(p, 0.7));
+  } catch (e) {
+    console.error("sitemap explore entries failed:", e);
   }
 
   return entries;

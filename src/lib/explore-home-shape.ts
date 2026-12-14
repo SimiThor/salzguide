@@ -128,3 +128,29 @@ export function searchCacheKey(q: string): string | null {
     .slice(0, 6);
   return words.length ? words.join(" ") : null;
 }
+
+/**
+ * Suchen ohne Treffer: Darf dieser Suchtext ins Protokoll (Tabelle explore_search_misses, 90 Tage)? Gespeichert wird
+ * nur die Normalform aus searchCacheKey, ohne Person, ohne IP, nur mit Tag, Sprache und Anzahl. Alles, was nach
+ * Telefonnummer, Adresse, Datum oder Mail aussehen könnte, fällt vorher weg: keine Ziffer (auch keine arabische oder
+ * asiatische) und kein @. Zu lange Texte sind eher Sätze als Suchwörter und fallen ebenfalls weg.
+ * Gibt die Fassung zurück, die gespeichert werden darf, sonst null.
+ */
+export function searchMissKey(q: string): string | null {
+  if (/[\p{Nd}@＠]/u.test(q)) return null;
+  const key = searchCacheKey(q);
+  if (!key || key.length < 2 || key.length > 40) return null;
+  if (/[\p{Nd}@＠]/u.test(key)) return null;
+  return key;
+}
+
+/** Hat die Suche gar nichts gefunden (auch keine gesperrten Geheimtipps, keine Region, keine Idee)? */
+export function isEmptySearch(r: ExploreSearchResult): boolean {
+  return (
+    r.spots.length === 0 &&
+    r.lockedCount === 0 &&
+    r.regions.length === 0 &&
+    r.ideas.length === 0 &&
+    r.categories.length === 0
+  );
+}

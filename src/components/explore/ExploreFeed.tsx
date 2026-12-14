@@ -1,0 +1,166 @@
+// Der Feed der Entdecken-Startseite (Server). Vier Reihen, nie mehr (Antons Regel gegen Überauswahl):
+//   1. Wohin geht's?  Regionen mit Fahrzeit
+//   2. Für deinen ersten Besuch  freie Highlights
+//   3. Ideen für heute  höchstens 4
+//   4. Geheimtipps  Gäste: eine stille Kachel mit Zahl; Pro: die echten Karten
+// Beide Saisonen stehen im HTML, CSS zeigt die gewählte (data-only, globals.css „ENTDECKEN").
+// Gäste bekommen von Geheimtipps nur Zahlen und die getarnten Pins (locked-N), nie Slug, Titel oder Foto.
+
+import { getTranslations } from "next-intl/server";
+import type { ExploreHome, HomeSeason } from "@/lib/explore-feed";
+import type { ExploreSpot } from "@/lib/spots";
+import type { Season } from "@/lib/season";
+import FeedSpotCard from "./FeedSpotCard";
+import SecretsTile from "./SecretsTile";
+import ShowAllButton from "./ShowAllButton";
+import { FeedHeading, IdeaBanner, RegionTile } from "./FeedTiles";
+import { FIRST_VISIT_KEY, ideaHref } from "./search-links";
+
+const SEASONS: Season[] = ["summer", "winter"];
+
+export default async function ExploreFeed({
+  home,
+  spots,
+  hasEvents,
+}: {
+  home: ExploreHome;
+  spots: ExploreSpot[];
+  /** Ohne kommende Events keine Events-Idee (sie führte auf eine leere Seite). */
+  hasEvents: boolean;
+}) {
+  const t = await getTranslations("Explore");
+  const bySlug = new Map(spots.map((s) => [s.slug, s]));
+  return (
+    <>
+      {SEASONS.map((season) => (
+        <SeasonFeed key={season} season={season} home={home[season]} bySlug={bySlug} spots={spots} hasEvents={hasEvents} t={t} />
+      ))}
+    </>
+  );
+}
+
+function SeasonFeed({
+  season,
+  home,
+  bySlug,
+  spots,
+  hasEvents,
+  t,
+}: {
+  season: Season;
+  home: HomeSeason;
+  bySlug: Map<string, ExploreSpot>;
+  spots: ExploreSpot[];
+  hasEvents: boolean;
+  t: Awaited<ReturnType<typeof getTranslations<"Explore">>>;
+}) {
+  const pick = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s): s is ExploreSpot => s != null && !s.locked);
+  const cover = (slug: string | null, fallback: string[]) => {
+    const s = (slug && bySlug.get(slug)) || pick(fallback)[0] || null;
+    return s && !s.locked ? s : null;
+  };
+  const first = home.firstVisit ? pick(home.firstVisit.slugs) : [];
+  const ideas = home.ideas.filter((i) => i.kind !== "events" || hasEvents);
+  // Pro: die echten Geheimtipps. Gast: nur die Zahl, Bilder und Pins aus den getarnten Einträgen des Katalogs.
+  const proSecrets = pick(home.secrets.slugs);
+  const lockedInSeason = spots.filter((s) => s.locked && s.seasons.includes(season));
+
+  if (!home.regions.length && !first.length && !ideas.length && !home.secrets.count && !proSecrets.length) {
+    return (
+      <div data-only={season}>
+        <p className="px-4 text-sm text-muted md:px-6">{t("empty")}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div data-only={season} className="space-y-10 md:space-y-12">
+      {home.regions.length > 0 && (
+        <section aria-labelledby={`feed-where-${season}`}>
+          <FeedHeading id={`feed-where-${season}`}>{t("feedWhere")}</FeedHeading>
+          <div className="sg-feed-row" data-cols="3">
+            {home.regions.map((r, i) => (
+              <RegionTile
+                key={r.key}
+                href={`/region/${r.key}`}
+                name={r.name}
+                sub={r.driveMinutes == null ? t("driveStart") : t("driveTime", { minutes: r.driveMinutes })}
+                cover={cover(r.coverSlug, r.slugs)}
+                pins={r.slugs}
+                eager={i < 3}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {first.length > 0 && (
+        <section aria-labelledby={`feed-first-${season}`} data-pins={first.map((s) => s.slug).join(" ")}>
+          <FeedHeading
+            id={`feed-first-${season}`}
+            more={first.length > 8 ? { href: `/ideen/${FIRST_VISIT_KEY}`, label: t("all") } : undefined}
+          >
+            {home.firstVisit?.title || t("feedFirstVisit")}
+          </FeedHeading>
+          <div className="sg-feed-row">
+            {first.map((s) => (
+              <FeedSpotCard key={s.slug} spot={s} from="explore_idea" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {ideas.length > 0 && (
+        <section aria-labelledby={`feed-ideas-${season}`}>
+          <FeedHeading id={`feed-ideas-${season}`}>{t("feedIdeas")}</FeedHeading>
+          <div className="sg-feed-row">
+            {ideas.map((idea) => (
+              <IdeaBanner
+                key={idea.key}
+                href={ideaHref(idea)}
+                title={idea.title}
+                line={idea.line}
+                kind={idea.kind}
+                cover={cover(idea.coverSlug, idea.slugs)}
+                pins={idea.slugs}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {proSecrets.length > 0 ? (
+        <section aria-labelledby={`feed-secrets-${season}`} data-pins={proSecrets.map((s) => s.slug).join(" ")}>
+          <FeedHeading
+            id={`feed-secrets-${season}`}
+            action={
+              proSecrets.length > 8 ? (
+                <ShowAllButton title={t("feedSecretsPro")} slugs={proSecrets.map((s) => s.slug)} label={t("all")} />
+              ) : undefined
+            }
+          >
+            {t("feedSecretsPro")}
+          </FeedHeading>
+          <div className="sg-feed-row">
+            {proSecrets.map((s) => (
+              <FeedSpotCard key={s.slug} spot={s} from="explore_secrets" />
+            ))}
+          </div>
+        </section>
+      ) : (
+        home.secrets.count > 0 && (
+          <section aria-label={t("feedSecrets")}>
+            <SecretsTile
+              title={t("secretsCount", { count: home.secrets.count })}
+              line={t("secretsLine")}
+              lockedLabel={t("lockedLabel")}
+              previews={lockedInSeason.slice(0, 3).map((s) => s.previewUrl)}
+              pins={lockedInSeason.map((s) => s.slug)}
+              from="explore_secrets"
+            />
+          </section>
+        )
+      )}
+    </div>
+  );
+}

@@ -14,7 +14,7 @@
 // Routen prüft scripts/explore-api-check.ts gegen einen laufenden Server.
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
-import { normalizeQuery, parseSearchResult, pickText, searchCacheKey } from "@/lib/explore-home-shape";
+import { EMPTY_SEARCH, isEmptySearch, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchMissKey } from "@/lib/explore-home-shape";
 import { buildExploreHome, MAX_IDEAS } from "@/lib/explore-feed";
 
 let fehler = 0;
@@ -89,6 +89,14 @@ pruefe(searchCacheKey("%%% __ !") === null && searchCacheKey("a b c") === null, 
 pruefe(searchCacheKey("a1 b2 c3 d4 e5 f6 g7 h8") === "a1 b2 c3 d4 e5 f6", "höchstens 6 Wörter");
 pruefe(searchCacheKey("北京 公园") === "北京 公园", "andere Schriften bleiben");
 pruefe(searchCacheKey("호수 공원") === "호수 공원" && searchCacheKey("잘츠부르크")?.length === 5, "koreanische Silben bleiben ganz");
+// Suchen ohne Treffer: nur ohne Ziffern und ohne @ ins Protokoll (Migration 0084, 90 Tage).
+pruefe(searchMissKey("Bad-Gastein!") === "bad gastein", "Fehlsuche: Normalform wie der Cache");
+pruefe(searchMissKey("0664 1234567") === null && searchMissKey("Haus 12") === null && searchMissKey("a1 b2") === null,
+  "Fehlsuche: keine Ziffern (Telefon, Hausnummer)");
+pruefe(searchMissKey("max@example.at") === null && searchMissKey("max＠example") === null, "Fehlsuche: kein @");
+pruefe(searchMissKey("٣٤٥ test") === null && searchMissKey("５ test") === null, "Fehlsuche: auch keine anderen Ziffern");
+pruefe(searchMissKey("x".repeat(41)) === null, "Fehlsuche: höchstens 40 Zeichen");
+pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCount: 1 }), "Fehlsuche: gesperrte Treffer zählen als Treffer");
 
 // ── 7: Startseite (Feed) ───────────────────────────────────────────────────────────────
 {

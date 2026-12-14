@@ -72,6 +72,15 @@ export default async function DatenschutzPage({
         Gespeicherte Spots/Events, selbst erstellte Touren und ähnliche Einstellungen werden deinem
         Konto zugeordnet, damit sie dir geräteübergreifend zur Verfügung stehen.
       </p>
+      {/* Suche in Entdecken (Web und App). Frist = RETENTION_DAYS.exploreSearchMisses in lib/data-retention.ts,
+          Filter = searchMissKey in lib/explore-home-shape.ts, Tabelle aus Migration 0084. */}
+      <p>
+        <strong>Suche:</strong> Was du in die Suche tippst, geht zum Suchen an unseren Server; wir legen es
+        nicht ab (zu den kurzlebigen Server-Logs siehe g). Nur wenn eine Suche gar nichts findet, zählen wir den Suchbegriff, damit wir
+        fehlende Spots ergänzen können: ohne Konto, ohne IP-Adresse und ohne Gerät, nur Begriff, Sprache und
+        Tag. Begriffe mit Ziffern oder einem @ (etwa Telefonnummern oder Mail-Adressen) zählen wir nie. Deine
+        letzten Suchen bleiben nur auf deinem Gerät.
+      </p>
       <h3>d) KI-Assistent „Toni“</h3>
       <p>
         Stellst du dem KI-Assistenten Fragen, wird dein Text zur Beantwortung an unseren
@@ -508,7 +517,7 @@ export default async function DatenschutzPage({
         <li>
           <strong>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO):</strong> Sicherheit und
           Missbrauchsabwehr (Turnstile, Rate-Limits), stabiler Betrieb, cookielose
-          Reichweitenmessung, unsere Profile auf Instagram und TikTok samt Anzeige unserer
+          Reichweitenmessung, Zählung von Suchen ohne Treffer, unsere Profile auf Instagram und TikTok samt Anzeige unserer
           eigenen Beiträge.
         </li>
         <li>
@@ -606,6 +615,7 @@ export default async function DatenschutzPage({
         </li>
         <li>Zähler gegen Missbrauch: 1 Tag.</li>
         <li>Betriebs-Logbuch (Fehler, abgewiesene Zugriffe, Verwaltungsspur): 90 Tage.</li>
+        <li>Suchbegriffe ohne Treffer (ohne Konto, IP-Adresse oder Gerät): 90 Tage.</li>
         <li>
           Mitteilungen der App: Reisetage bis nach der Reise, Verlauf 90 Tage, Push-Kennung bis
           120 Tage nach dem letzten Öffnen der App oder bis zur Löschung deines Kontos.

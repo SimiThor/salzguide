@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { getExploreData } from "@/lib/spots";
+import { getExploreData, viewerCanSeePro } from "@/lib/spots";
 import { getSavedSlugs } from "@/lib/saved";
 import { isLoggedIn } from "@/lib/viewer";
 import { alternatesFor, ogFor } from "@/lib/metadata";
 import { getUtilitySummary } from "@/lib/utility-summary";
-import type { UtilitySummary } from "@/lib/utility-summary-types";
-import Explore from "@/components/Explore";
+import { loadExploreHome } from "@/lib/explore-home";
+import ExploreShell from "@/components/explore/ExploreShell";
+import ExploreHead from "@/components/explore/ExploreSearch";
+import ExploreFeed from "@/components/explore/ExploreFeed";
+import { exploreSearchLinks } from "@/components/explore/search-links";
 
-// Die Entdecken-Karte (map-first). Lag bis 07/2026 auf „/" — dort liegt jetzt die
-// Startseite, die das Produkt erklärt. Daten serverseitig laden, Client-Komponente rendern.
 export async function generateMetadata({
   params,
 }: {
@@ -30,6 +31,8 @@ export async function generateMetadata({
   };
 }
 
+// Entdecken: Liste zuerst (Regionen, erster Besuch, Ideen, Geheimtipps), Karte auf Tipp (Handy) bzw. daneben (ab md).
+// Wer Pro sehen darf, entscheidet viewerCanSeePro AUSSERHALB der Caches; Gäste bekommen von Geheimtipps nur Zahlen.
 export default async function ExplorePage({
   params,
 }: {
@@ -37,42 +40,38 @@ export default async function ExplorePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  // Katalog und Merkliste parallel: Die Merkliste hing vorher HINTER der Karten-Abfrage,
-  // obwohl sie nichts von ihr braucht — die beiden Wartezeiten addierten sich.
-  //
-  // getSavedSlugs() prüft selbst, ob jemand angemeldet ist (und gibt sonst eine leere Menge
-  // zurück), deshalb steht hier keine eigene Auth-Abfrage mehr. currentUserId() ist per
-  // React-cache() ohnehin dieselbe Antwort wie die in getSavedSlugs und viewerCanSeePro:
-  // ein Aufruf pro Request statt drei Netz-Roundtrips (siehe lib/viewer.ts).
-  const [{ spots, categories }, saved, loggedIn, t, utility] = await Promise.all([
+  const canSeePro = await viewerCanSeePro();
+  const [{ spots, categories }, home, saved, loggedIn, t, hasEvents] = await Promise.all([
     getExploreData(locale),
+    loadExploreHome(locale, canSeePro).catch(() => null),
     getSavedSlugs(),
     isLoggedIn(),
     getTranslations("Explore"),
-    // Gecacht (5 Min, Service-Client, siehe lib/utility-summary.ts); Fehler = keine Karten.
-    // Bei kaltem Cache kann die Behörden-Quelle Sekunden brauchen: Karten sind Zusatz, die
-    // Seite wartet höchstens 600 ms darauf (der gecachte Pfad ist sofort da).
+    // Events-Idee nur, wenn es sicher kommende Events gibt. Höchstens 600 ms warten, die Seite geht vor; im Zweifel
+    // ohne Events-Idee (sie führte sonst auf eine leere Seite).
     Promise.race([
-      getUtilitySummary(),
-      new Promise<UtilitySummary>((resolve) =>
-        setTimeout(() => resolve({ hasEvents: false, water: null }), 600),
-      ),
-    ]).catch((): UtilitySummary => ({ hasEvents: false, water: null })),
+      getUtilitySummary().then((u) => u.hasEvents),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 600)),
+    ]).catch(() => false),
   ]);
+  const links = home ? exploreSearchLinks(home, hasEvents) : null;
 
   return (
     <>
-      {/* Die wichtigste Seite der App hatte keine h1 (das Panel beginnt bei h2).
-          sr-only, weil die Karte die Bühne ist; HIER in der Server-Page statt in
-          Explore.tsx, damit das memoisierte panelInner unangetastet bleibt. */}
       <h1 className="sr-only">{t("pageHeading")}</h1>
-      <Explore
-        spots={spots}
-        categories={categories}
-        savedSlugs={[...saved]}
-        loggedIn={loggedIn}
-        utility={utility}
-      />
+      <ExploreShell spots={spots} categories={categories} savedSlugs={[...saved]} loggedIn={loggedIn} viewKey="explore">
+        <ExploreHead
+          spots={spots}
+          categories={categories}
+          regions={links?.regions ?? { summer: [], winter: [] }}
+          ideas={links?.ideas ?? { summer: [], winter: [] }}
+        />
+        {home ? (
+          <ExploreFeed home={home} spots={spots} hasEvents={hasEvents} />
+        ) : (
+          <p className="px-4 text-sm text-muted md:px-6">{t("empty")}</p>
+        )}
+      </ExploreShell>
     </>
   );
 }

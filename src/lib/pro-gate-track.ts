@@ -32,6 +32,11 @@ import { isOperatorClient } from "@/lib/analytics-operator";
  *   Fläche der App (der Gast steht vor dem Ort) und deshalb die, deren Zahl am meisten
  *   sagt – sie gehört mit `checkout_start` verglichen, nicht mit den Spot-Flächen.
  * - `toni`: gesperrter Geheimtipp als Karte in einer Toni-Antwort (Web und App)
+ * - `explore_secrets`: Kachel „Geheimtipps" auf der Entdecken-Startseite (eine stille Kachel mit Anzahl)
+ * - `explore_region`: „+N Geheimtipps hier" auf einer Regionsseite (/region/<key>)
+ * - `explore_idea`: „+N Geheimtipps" auf einer Ideen-Seite (/ideen/<key>)
+ * - `explore_search`: „N Geheimtipps passen dazu" in der Suche
+ *   Die vier Namen nutzt die iOS-App gleich, damit Web und App in einer Auswertung stehen.
  */
 export const PRO_GATE_SURFACES = [
   "sheet",
@@ -42,6 +47,10 @@ export const PRO_GATE_SURFACES = [
   "tour-build",
   "tour-stop",
   "toni",
+  "explore_secrets",
+  "explore_region",
+  "explore_idea",
+  "explore_search",
 ] as const;
 export type ProGateSurface = (typeof PRO_GATE_SURFACES)[number];
 
