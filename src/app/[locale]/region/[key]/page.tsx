@@ -88,6 +88,7 @@ export default async function RegionPage({ params }: { params: Params }) {
         savedSlugs={extras.saved}
         loggedIn={extras.loggedIn}
         scopeSlugs={scope}
+        initialSeason={extras.season}
         viewKey={`region:${key}`}
       >
         <ExploreListPage

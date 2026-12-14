@@ -9,7 +9,7 @@
 
 import { AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import type { Season } from "@/lib/season";
@@ -66,6 +66,7 @@ export default function ExploreMapPane({
 }) {
   const t = useTranslations("Explore");
   const vh = useViewportHeight();
+  const narrow = useNarrowMap();
   const sheetPeek = useSheetPeek();
   const { setOverlayOpen } = useAi();
   const [savedSet, setSavedSet] = useState<Set<string>>(() => new Set(savedSlugs));
@@ -130,8 +131,13 @@ export default function ExploreMapPane({
     () =>
       isPhone
         ? { top: 120, right: MAP_CTRL_PAD, left: 40, bottom: sheetPeek + FIT_GAP }
-        : { top: 60, right: 60, left: 60, bottom: 60 },
-    [isPhone, sheetPeek],
+        : // Unten mehr Luft: Rechts unten schwebt Toni (ToniLauncher, 56 px + 24 px Rand) über der Karte. Rechts
+          // stehen die Knöpfe. Am Tablet ist die Karte schmal (gut 350 px): weniger Rand, sonst zoomt sie bis
+          // nach Bayern und Kärnten hinaus.
+          narrow
+          ? { top: 40, right: 56, left: 24, bottom: 88 }
+          : { top: 60, right: 64, left: 60, bottom: 104 },
+    [isPhone, sheetPeek, narrow],
   );
   const focus = focusFor(isPhone ? 110 : 60, isPhone ? Math.round((vh || 800) * SPOT_SHEET_PEEK) + FIT_GAP : 300);
 
@@ -172,6 +178,7 @@ export default function ExploreMapPane({
         padding={padding}
         focus={focus}
         viewKey={viewKey}
+        attributionLeft
         selectedSlug={selectedSlug}
         route={route}
         showRouteEnds={false}
@@ -296,6 +303,17 @@ function SheetCard({
       {card}
     </Link>
   );
+}
+
+// Tablet (md bis lg): die Karte ist nur die schmale rechte Spalte.
+const NARROW_MQ = "(min-width: 768px) and (max-width: 1023px)";
+function subscribeNarrow(cb: () => void) {
+  const mq = window.matchMedia(NARROW_MQ);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+function useNarrowMap() {
+  return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_MQ).matches, () => false);
 }
 
 function ListGlyph() {

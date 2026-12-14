@@ -25,6 +25,10 @@ export default function FeedSpotCard({
 }) {
   const t = useTranslations("Explore");
   const gate = useProGate();
+  // Die Breite trägt der äussere Knopf/Link, nicht erst die Karte darin: In der Reihe am Handy ist er das
+  // Flex-Element. Mit w-full war er so breit wie die ganze Reihe und die Karte darin nur 76vw, dazwischen klaffte
+  // eine Lücke von über 60 px bis zur nächsten Karte (Anton 14.12.2026).
+  const width = grid ? "w-full" : "w-[76vw] max-w-[300px] md:w-full md:max-w-none";
   const card = (
     <SpotCard
       title={spot.title}
@@ -38,7 +42,7 @@ export default function FeedSpotCard({
       lockedLabel={t("lockedLabel")}
       eager={eager}
       // Reihe am Handy: 76vw (max 300px), ab md steht dieselbe Reihe als Raster in der Listen-Spalte.
-      sizeClassName={grid ? "w-full" : "w-[76vw] max-w-[300px] md:w-full md:max-w-none"}
+      sizeClassName="w-full"
       sizes={grid ? "(min-width: 1280px) 440px, (min-width: 768px) 27vw, 45vw" : "(min-width: 1280px) 440px, (min-width: 768px) 27vw, 76vw"}
     />
   );
@@ -47,14 +51,14 @@ export default function FeedSpotCard({
       <button
         type="button"
         onClick={() => gate.show({ previewUrl: spot.previewUrl, emoji: spot.emoji, label: t("lockedLabel"), from })}
-        className="sg-tap-card block w-full cursor-pointer text-left"
+        className={`sg-tap-card block cursor-pointer text-left ${width}`}
       >
         {card}
       </button>
     );
   }
   return (
-    <Link href={`/spot/${spot.slug}`} className="sg-tap-card block w-full text-left">
+    <Link href={`/spot/${spot.slug}`} className={`sg-tap-card block text-left ${width}`}>
       {card}
     </Link>
   );

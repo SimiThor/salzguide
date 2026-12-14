@@ -85,6 +85,7 @@ export default function SpotMap({
   openMapLabel,
   mapClass,
   viewKey,
+  attributionLeft = false,
 }: {
   markers: MapMarker[];
   onMarkerClick?: (slug: string) => void;
@@ -140,6 +141,9 @@ export default function SpotMap({
   // die Vollbild-Arbeits-Karten gedacht; ohne Schlüssel ändert sich nichts. Muss über
   // die Lebenszeit der Karte stabil sein (wird nur beim Aufbau gelesen).
   viewKey?: string;
+  /** Quellen-Knopf („i") unten links neben das Mapbox-Logo statt unten rechts: wo rechts unten etwas über der
+   *  Karte schwebt (Entdecken am Desktop: Toni), stünde er sonst darunter. Nur beim Aufbau gelesen. */
+  attributionLeft?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Ladeschirm über der Karte, bis das erste fertige Kartenbild steht (siehe unten).
@@ -147,7 +151,11 @@ export default function SpotMap({
   // Kein WebGL auf diesem Gerät -> Hinweis statt Karte (siehe MapUnavailable.tsx).
   const [mapDead, setMapDead] = useState(false);
   const mapRef = useRef<mapboxgl.Map | null>(null);
-  const markerObjs = useRef<mapboxgl.Marker[]>([]);
+  // Gesetzte Marker je Slug, mit ihrer Signatur (Lage + Zustand): Bleibt ein Pin, bleibt sein Element stehen.
+  const markerObjs = useRef<Map<string, { marker: mapboxgl.Marker; sig: string }>>(new Map());
+  // Wurde schon einmal eingepasst? Das erste Einpassen springt (die Karte ist da noch unter dem Ladebild),
+  // jedes spätere gleitet.
+  const fittedOnce = useRef(false);
   const hlMarker = useRef<mapboxgl.Marker | null>(null);
   const poiMarkers = useRef<mapboxgl.Marker[]>([]);
   // DOM-Elemente der Routen-Enden (🥾/🏁) pro Schlüssel -> Hervorhebung + Antippen.
@@ -175,6 +183,7 @@ export default function SpotMap({
   const selectedRef = useLatestRef(selectedSlug);
   const paddingRef = useLatestRef(padding);
   const onMapClickRef = useLatestRef(onMapClick);
+  const onMarkerClickRef = useLatestRef(onMarkerClick);
   const recenterRef = useLatestRef(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -381,6 +390,9 @@ export default function SpotMap({
     // Gemerkter Ausschnitt (falls viewKey gesetzt und noch frisch): Die Karte startet
     // direkt dort, wo sie zuletzt stand — kein Flug, kein Umspringen.
     const savedView = viewKey ? readMapView(viewKey) : null;
+    // Dieselben Maps über die ganze Lebenszeit (nie neu zugewiesen), hier für das Aufräumen festgehalten.
+    const placed = markerObjs.current;
+    const placedEls = markerEls.current;
     if (savedView) skipFirstFit.current = true;
     // Über tryCreateMap statt `new mapboxgl.Map`: Ohne WebGL gibt es `null` und einen
     // Hinweis statt der Karte — vorher warf der Konstruktor bis in die Fehlergrenze
@@ -420,7 +432,7 @@ export default function SpotMap({
       setMapDead(true);
       return;
     }
-    map.addControl(new mapboxgl.AttributionControl({ compact: true }));
+    map.addControl(new mapboxgl.AttributionControl({ compact: true }), attributionLeft ? "bottom-left" : "bottom-right");
     // Fremde POIs, Gipfel- und Seenamen raus (Begründung in map-declutter.ts):
     // Auf einer Spot-Karte soll unser Marker der einzige Punkt sein — und der Name des
     // Sees daneben löst sonst jeden gesperrten Geheimtipp.
@@ -459,6 +471,10 @@ export default function SpotMap({
       stopRouteAnim();
       poiMarkers.current.forEach((m) => m.remove());
       poiMarkers.current = [];
+      // Die Marker gehören zu dieser Karte: Eine neue (Strict Mode, Neuaufbau) fängt leer an.
+      placed.clear();
+      placedEls.clear();
+      fittedOnce.current = false;
       map.remove();
       mapRef.current = null;
     };
@@ -467,10 +483,15 @@ export default function SpotMap({
 
   // Signatur der Marker (Slug+Koordinaten+Zustand) — Basis für den Effekt
   const markersSig = markers
-    .map((m) => `${m.slug}:${m.lat},${m.lng}:${m.locked ? 1 : 0}:${m.emoji ?? ""}`)
+    .map((m) => `${m.slug}:${m.lat},${m.lng}:${m.locked ? 1 : 0}:${m.emoji ?? ""}:${m.title ?? ""}`)
     .join("|");
 
-  // Marker bei Änderung neu setzen + fitBounds
+  // Marker bei Änderung abgleichen + fitBounds.
+  //
+  // ABGLEICHEN, NICHT NEU AUFBAUEN: Vorher flogen bei jeder Änderung alle Pins raus und fielen neu herein
+  // (Drop-in). Auf Entdecken am Desktop ändern sich die Pins mit jedem Scrollen der Liste, und jedes Mal
+  // hüpfte die ganze Karte. Jetzt bleibt ein Pin, der bleibt, still stehen; nur neue fallen herein, wegfallende
+  // blenden kurz aus (.sg-pin--out).
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -481,15 +502,30 @@ export default function SpotMap({
     const skipFit = skipFirstFit.current;
     skipFirstFit.current = false;
 
-    markerObjs.current.forEach((m) => m.remove());
-    markerObjs.current = [];
-    markerEls.current.clear();
-
     const valid = markers.filter((m) => m.lat != null && m.lng != null);
-    if (valid.length === 0) return;
+    const next = new Map(valid.map((m) => [m.slug, m] as const));
+    const sigOf = (m: MapMarker) => `${m.lat},${m.lng}:${m.locked ? 1 : 0}:${m.emoji ?? ""}:${m.title ?? ""}`;
 
-    const bounds = new mapboxgl.LngLatBounds();
-    valid.forEach((mk, i) => {
+    // Weg damit: was nicht mehr dabei ist oder sich geändert hat.
+    for (const [slug, cur] of markerObjs.current) {
+      const want = next.get(slug);
+      if (want && sigOf(want) === cur.sig) continue;
+      markerObjs.current.delete(slug);
+      markerEls.current.delete(slug);
+      const el = cur.marker.getElement();
+      if (want || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        cur.marker.remove();
+      } else {
+        el.classList.add("sg-pin--out");
+        el.style.pointerEvents = "none";
+        window.setTimeout(() => cur.marker.remove(), 180);
+      }
+    }
+
+    // Dazu: was neu ist, mit gestaffeltem Drop-in (nur die Neuen staffeln, gedeckelt).
+    let fresh = 0;
+    for (const mk of valid) {
+      if (markerObjs.current.has(mk.slug)) continue;
       // Wrapper (von Mapbox positioniert) + inneres, animiertes .sg-marker
       const wrap = document.createElement("button");
       wrap.type = "button";
@@ -500,34 +536,37 @@ export default function SpotMap({
       // Nummerierte Tour-Stopps bekommen eine eigene Typo-Klasse (iOS-fett).
       inner.className = "sg-marker" + (!mk.locked && /^\d+$/.test(label) ? " sg-marker--num" : "");
       inner.textContent = label;
-      // Gestaffelter „Drop-in" (Airbnb-Stil), Verzögerung gedeckelt
-      inner.style.animationDelay = `${Math.min(i, 16) * 28}ms`;
+      inner.style.animationDelay = `${Math.min(fresh++, 16) * 28}ms`;
       wrap.appendChild(inner);
+      const slug = mk.slug;
       wrap.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        onMarkerClick?.(mk.slug);
+        onMarkerClickRef.current?.(slug);
       });
-      const marker = new mapboxgl.Marker({ element: wrap })
-        .setLngLat([mk.lng, mk.lat])
-        .addTo(map);
-      markerObjs.current.push(marker);
-      markerEls.current.set(mk.slug, wrap);
-      bounds.extend([mk.lng, mk.lat]);
-    });
-
-    if (!bounds.isEmpty() && !skipFit) {
-      map.fitBounds(bounds, {
-        padding: {
-          top: padding?.top ?? 90,
-          right: padding?.right ?? 90,
-          bottom: padding?.bottom ?? 90,
-          left: padding?.left ?? 90,
-        },
-        maxZoom: 13,
-        duration: 600,
-      });
+      const marker = new mapboxgl.Marker({ element: wrap }).setLngLat([mk.lng, mk.lat]).addTo(map);
+      markerObjs.current.set(slug, { marker, sig: sigOf(mk) });
+      markerEls.current.set(slug, wrap);
     }
-    // Nur neu setzen/einpassen, wenn sich die Marker WIRKLICH ändern (nicht bei
+
+    if (valid.length === 0 || skipFit) {
+      if (valid.length) fittedOnce.current = true;
+      return;
+    }
+    const bounds = new mapboxgl.LngLatBounds();
+    for (const mk of valid) bounds.extend([mk.lng, mk.lat]);
+    map.fitBounds(bounds, {
+      padding: {
+        top: padding?.top ?? 90,
+        right: padding?.right ?? 90,
+        bottom: padding?.bottom ?? 90,
+        left: padding?.left ?? 90,
+      },
+      maxZoom: 13,
+      // Ohne essential: Mit „Bewegung reduzieren" springt Mapbox, statt bei jedem Pin-Wechsel zu fliegen.
+      duration: fittedOnce.current ? 600 : 0,
+    });
+    fittedOnce.current = true;
+    // Nur abgleichen/einpassen, wenn sich die Marker WIRKLICH ändern (nicht bei
     // jedem Re-Render durch neue Array-Referenz) -> Karte springt nicht mehr.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markersSig]);
