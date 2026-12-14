@@ -199,7 +199,7 @@ export default function ExploreMapPane({
             <button
               type="button"
               onClick={onCloseMap}
-              className="pointer-events-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3.5 text-[14px] font-semibold text-white shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)] transition-transform active:scale-95"
+              className="sg-native-tap pointer-events-auto flex h-11 cursor-pointer items-center gap-2 rounded-full bg-ink pl-3.5 pr-4 text-[15px] font-semibold text-white shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)] transition-transform active:scale-95"
             >
               <ListGlyph />
               {t("showList")}
@@ -318,7 +318,7 @@ function useNarrowMap() {
 
 function ListGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path d="M8 6h12M8 12h12M8 18h12" strokeLinecap="round" />
       <circle cx="4" cy="6" r="1" fill="currentColor" />
       <circle cx="4" cy="12" r="1" fill="currentColor" />

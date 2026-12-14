@@ -51,13 +51,15 @@ export default function SeasonPill({
       // Glas-Optik der Karten-Overlays (siehe SpotMap.tsx, Vollbild-Hinweis): heller
       // Blur-Grund, Haarrand, weicher Schatten. Auf einer Karte muss ein Bedienelement
       // vom Untergrund abheben, ohne ihn zuzudecken.
-      className={`sg-hit sg-native-tap flex cursor-pointer items-center gap-1.5 rounded-full border border-black/5 bg-white/80 py-1.5 pl-3 pr-3.5 text-[13px] font-semibold text-ink shadow-[var(--sg-map-tile-shadow)] backdrop-blur-md transition active:scale-95 ${className}`}
+      // Gleiche Höhe und Schrift wie das Suchfeld daneben und „Liste" auf der Karte (44 px, 15 px halbfett):
+      // Nebeneinander stehende Knöpfe einer Zeile sind gleich gross (Anton 14.12.2026).
+      className={`sg-native-tap flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-black/5 bg-white/80 pl-3.5 pr-4 text-[15px] font-semibold text-ink shadow-[var(--sg-map-tile-shadow)] backdrop-blur-md transition active:scale-95 ${className}`}
     >
       {/* Das Symbol wechselt als kleine Blende statt hart umzuspringen: Der Wechsel baut
           die ganze Karte um (andere Pins, anderer Ausschnitt), und ein Knopf, der dabei
           erkennbar mitgeht, sagt „das kam von hier". mode="wait" verhindert, dass Sonne
           und Schneeflocke kurz übereinanderliegen. */}
-      <span className="relative flex h-[18px] w-[18px] items-center justify-center">
+      <span className="relative flex h-5 w-5 items-center justify-center">
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={season}
@@ -65,7 +67,7 @@ export default function SeasonPill({
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: 30 }}
             transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
-            className="absolute text-[15px] leading-none"
+            className="absolute text-[17px] leading-none"
           >
             {FACE[season]}
           </motion.span>
