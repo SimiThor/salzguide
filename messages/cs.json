@@ -321,7 +321,7 @@
       "winter-view": "Výhledy",
       "winter-action": "Adrenalin"
     },
-    "driveTime": "cca {minutes} min ze Salcburku",
+    "driveTime": "{minutes} min z města Salcburku",
     "secretsCount": "{count, plural, one {# tajný tip} few {# tajné tipy} other {# tajných tipů}}",
     "secretsLine": "Spoty, kolem kterých jinak projedeš. S Pro otevřené.",
     "showMap": "Mapa",

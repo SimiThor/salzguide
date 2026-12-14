@@ -364,7 +364,7 @@
       "winter-view": "Aussicht",
       "winter-action": "Action"
     },
-    "driveTime": "ca. {minutes} min ab Salzburg",
+    "driveTime": "{minutes} min ab Stadt Salzburg",
     "secretsCount": "{count, plural, one {# Geheimtipp} other {# Geheimtipps}}",
     "secretsLine": "Die Spots, an denen du sonst vorbeifährst. Mit Pro offen.",
     "showMap": "Karte",

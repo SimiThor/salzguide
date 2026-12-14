@@ -321,7 +321,7 @@
       "winter-view": "Panorami",
       "winter-action": "Azione"
     },
-    "driveTime": "ca. {minutes} min da Salisburgo",
+    "driveTime": "{minutes} min dalla città di Salisburgo",
     "secretsCount": "{count, plural, one {# spot segreto} other {# spot segreti}}",
     "secretsLine": "Gli spot davanti ai quali di solito passi senza fermarti. Aperti con Pro.",
     "showMap": "Mappa",

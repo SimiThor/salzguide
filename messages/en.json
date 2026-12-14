@@ -321,7 +321,7 @@
       "winter-view": "Views",
       "winter-action": "Action"
     },
-    "driveTime": "approx. {minutes} min from Salzburg",
+    "driveTime": "{minutes} min from Salzburg city",
     "secretsCount": "{count, plural, one {# secret spot} other {# secret spots}}",
     "secretsLine": "The spots you’d otherwise drive past. Open with Pro.",
     "showMap": "Map",

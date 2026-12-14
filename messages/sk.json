@@ -321,7 +321,7 @@
       "winter-view": "Výhľady",
       "winter-action": "Adrenalín"
     },
-    "driveTime": "cca {minutes} min zo Salzburgu",
+    "driveTime": "{minutes} min z mesta Salzburg",
     "secretsCount": "{count, plural, one {# tajný tip} few {# tajné tipy} many {# tajného tipu} other {# tajných tipov}}",
     "secretsLine": "Spoty, popri ktorých inak prejdeš. S Pro otvorené.",
     "showMap": "Mapa",

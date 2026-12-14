@@ -321,7 +321,7 @@
       "winter-view": "전망",
       "winter-action": "액티비티"
     },
-    "driveTime": "잘츠부르크에서 약 {minutes}분",
+    "driveTime": "잘츠부르크 시내에서 {minutes}분",
     "secretsCount": "{count, plural, other {비밀 스팟 #개}}",
     "secretsLine": "평소엔 그냥 지나치는 스팟들이에요. Pro로 열려요.",
     "showMap": "지도",

@@ -321,7 +321,7 @@
       "winter-view": "观景",
       "winter-action": "动感"
     },
-    "driveTime": "距萨尔茨堡约 {minutes} 分钟",
+    "driveTime": "距萨尔茨堡市区 {minutes} 分钟",
     "secretsCount": "{count, plural, other {# 个秘密地点}}",
     "secretsLine": "那些你平时会开车路过的地方，用 Pro 解锁。",
     "showMap": "地图",
