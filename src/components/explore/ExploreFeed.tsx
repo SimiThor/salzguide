@@ -85,7 +85,8 @@ function SeasonFeed({
                 key={r.key}
                 href={`/region/${r.key}`}
                 name={r.name}
-                sub={r.driveMinutes == null ? t("driveStart") : t("driveTime", { minutes: r.driveMinutes })}
+                // Fahrzeit immer ab der Stadt Salzburg; die Stadt selbst hat keine und zeigt ihre Zeile (Anton 14.12.2026).
+                sub={r.driveMinutes == null ? r.line : t("driveTime", { minutes: r.driveMinutes })}
                 cover={cover(r.coverSlug, r.slugs)}
                 pins={r.slugs}
                 eager={i < 3}

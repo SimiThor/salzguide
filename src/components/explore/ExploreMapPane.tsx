@@ -155,7 +155,16 @@ export default function ExploreMapPane({
 
   const sheetHeader = (
     <div>
-      <p className="mb-1 px-4 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+      {/* EIN Saison-Schalter je Bildschirm, immer im Sheet bzw. in der Listen-Spalte, nie über der Karte
+          (Anton 14.12.2026, gilt für App und Web gleich). Über der Karte bleibt nur „Liste". */}
+      <div className="mb-2 flex items-center justify-between gap-3 px-4">
+        <p className="text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+        <SeasonPill
+          season={season}
+          onToggle={() => onSeason(season === "summer" ? "winter" : "summer")}
+          labels={seasonLabels}
+        />
+      </div>
       <CategoryFilterStrip
         categories={chipCategories}
         season={season}
@@ -204,13 +213,6 @@ export default function ExploreMapPane({
               <ListGlyph />
               {t("showList")}
             </button>
-            <span className="pointer-events-auto inline-flex">
-              <SeasonPill
-                season={season}
-                onToggle={() => onSeason(season === "summer" ? "winter" : "summer")}
-                labels={seasonLabels}
-              />
-            </span>
           </div>
           <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${filter?.key ?? "all"}`}>
             <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 pb-[var(--sg-page-bottom)]">

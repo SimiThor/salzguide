@@ -3,8 +3,8 @@
 // Kopf der Entdecken-Seite: Suchfeld und Saison. Die Suche öffnet am Handy als ganze Fläche (wie in der App), ab md
 // als Feld mit Ergebnissen direkt darunter in der Listen-Spalte.
 //
-// Start (noch nichts getippt): Kategorien als Pillen, bis zu drei Ideen, die letzten Suchen (nur in diesem Browser,
-// localStorage, nie am Server). Ab zwei Zeichen fragt sie nach einer kurzen Tipp-Pause /api/explore/search (eigene
+// Start (noch nichts getippt): eine wischbare Reihe runder Kategorie-Symbole, darunter die letzten drei Suchen (nur in
+// diesem Browser, localStorage, nie am Server). Ab zwei Zeichen fragt sie nach einer kurzen Tipp-Pause /api/explore/search (eigene
 // Grenze je IP). Ergebnisse in Gruppen, je höchstens 3, zusammen höchstens 8 Zeilen; „Alle zeigen" legt alle Spots
 // als Liste (und auf die Karte). Gesperrte Treffer kommen nur als Zahl und führen zum Pro-Hinweis.
 
@@ -12,10 +12,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
-import { searchCacheKey, type ExploreSearchResult } from "@/lib/explore-home-shape";
+import { searchCacheKey, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
+import { eventDaySpan, type EventItem } from "@/lib/events-format";
+import { bcp47 } from "@/i18n/locales";
 import { useProGate } from "@/components/ProGate";
 import { useAi } from "@/components/ai/AiProvider";
 import SeasonPill from "@/components/SeasonPill";
+import ScrollStrip from "@/components/ScrollStrip";
 import SmoothImage from "@/components/SmoothImage";
 import { useExploreShell } from "./ExploreShell";
 import type { Season } from "@/lib/season";
@@ -78,6 +81,11 @@ export default function ExploreHead({
     () => categories.filter((c) => c.season === season && c.slugs.length > 0),
     [categories, season],
   );
+
+  // Kurzname unter dem runden Symbol (Explore.catShort, je Saison und Schlüssel). Eine im Admin neu angelegte Kategorie
+  // hat noch keinen: dann der volle Titel, auf eine Zeile gekürzt.
+  const shortTitle = (c: ExploreCategory) =>
+    t.has(`catShort.${c.season}-${c.key}` as never) ? t(`catShort.${c.season}-${c.key}` as never) : c.title;
 
   const openSearch = useCallback(() => {
     setRecent(readRecent());
@@ -148,15 +156,18 @@ export default function ExploreHead({
   const regionHits = done ? regions[season].filter((r) => done.regions.includes(r.key)) : [];
   const ideaHits = done ? ideas[season].filter((i) => done.ideas.includes(i.key)) : [];
   const catHits = done ? seasonCats.filter((c) => done.categories.includes(c.key)) : [];
+  // Ältere Server-Antworten (oder ein Cache von davor) haben noch keine Events.
+  const eventHits = done?.events ?? [];
 
-  // Gruppen kürzen: je höchstens 3, zusammen höchstens 8 Zeilen, Spots zuerst.
-  const [shownSpots, shownRegions, shownIdeas, shownCats] = limitGroups(
-    [spotSlugs, regionHits, ideaHits, catHits] as const,
+  // Gruppen kürzen: je höchstens 3, zusammen höchstens 8 Zeilen, Spots zuerst, dann Events.
+  const [shownSpots, shownEvents, shownRegions, shownIdeas, shownCats] = limitGroups(
+    [spotSlugs, eventHits, regionHits, ideaHits, catHits] as const,
   );
   const lockedCount = done?.lockedCount ?? 0;
   const nothing =
     (state.status === "done" || state.status === "offline") &&
     !spotSlugs.length &&
+    !eventHits.length &&
     !regionHits.length &&
     !ideaHits.length &&
     !catHits.length &&
@@ -245,50 +256,50 @@ export default function ExploreHead({
             </div>
 
             <div id={listId} className="flex-1 overflow-y-auto overscroll-contain px-2 pb-[calc(var(--sg-sab)+24px)] md:pb-3">
+              {/* Leere Suche wie Apple Karten (Anton 14.12.2026, App und Web gleich): oben EINE wischbare Reihe
+                  gleich grosser runder Kategorie-Symbole, darunter die letzten drei Suchen. Keine Ideen hier, die stehen
+                  schon auf der Seite darunter. */}
               {state.status === "idle" && (
-                <div className="space-y-6 px-2 pt-2">
+                <div className="space-y-5 px-2 pt-2">
+                  {seasonCats.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-[13px] font-semibold text-muted">{t("searchCategories")}</p>
+                      <ScrollStrip>
+                        <div className="flex w-max gap-1">
+                          {seasonCats.map((c) => (
+                            <button
+                              key={c.key}
+                              type="button"
+                              title={c.title}
+                              onClick={() => {
+                                select({ kind: "category", key: c.key, season: c.season as Season });
+                                closeSearch();
+                              }}
+                              className="sg-native-tap flex w-[76px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[14px] py-1 transition-transform active:scale-95"
+                            >
+                              <span
+                                aria-hidden
+                                className="flex h-14 w-14 items-center justify-center rounded-full bg-black/[0.05] text-[26px] leading-none md:bg-black/[0.04]"
+                              >
+                                {c.emoji ?? "📍"}
+                              </span>
+                              <span className="w-full truncate text-center text-[12px] font-medium leading-tight text-ink">{shortTitle(c)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </ScrollStrip>
+                    </div>
+                  )}
                   {recent.length > 0 && (
                     <div>
                       <p className="mb-2 text-[13px] font-semibold text-muted">{t("searchRecent")}</p>
                       <div className="flex flex-wrap gap-2">
-                        {recent.map((r) => (
+                        {recent.slice(0, 3).map((r) => (
                           <button key={r} type="button" onClick={() => setQ(r)} className="cursor-pointer rounded-full bg-black/[0.05] px-3 py-1.5 text-[14px] text-ink">
                             {r}
                           </button>
                         ))}
                       </div>
-                    </div>
-                  )}
-                  {seasonCats.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-[13px] font-semibold text-muted">{t("searchCategories")}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {seasonCats.map((c) => (
-                          <button
-                            key={c.key}
-                            type="button"
-                            onClick={() => {
-                              select({ kind: "category", key: c.key, season: c.season as Season });
-                              closeSearch();
-                            }}
-                            className="cursor-pointer rounded-full bg-white px-3 py-1.5 text-[14px] font-medium text-ink ring-1 ring-black/[0.08]"
-                          >
-                            {c.emoji ? `${c.emoji} ` : ""}
-                            {c.title}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {ideas[season].length > 0 && (
-                    <div>
-                      <p className="mb-1 text-[13px] font-semibold text-muted">{t("feedIdeas")}</p>
-                      {ideas[season].slice(0, 3).map((i) => (
-                        <Link key={i.key} href={i.href} onClick={closeSearch} className={`${row} -mx-2`}>
-                          <RowIcon emoji={i.emoji ?? "✨"} />
-                          <span className="text-[15px] font-medium text-ink">{i.name}</span>
-                        </Link>
-                      ))}
                     </div>
                   )}
                 </div>
@@ -336,6 +347,21 @@ export default function ExploreHead({
                           {t("searchAll", { count: spotSlugs.length })}
                         </button>
                       )}
+                    </Group>
+                  )}
+                  {shownEvents.length > 0 && (
+                    <Group title={t("searchEvents")}>
+                      {shownEvents.map((e) => (
+                        <Link key={e.id} href={`/events?e=${encodeURIComponent(e.id)}`} onClick={remember} className={row}>
+                          <RowIcon emoji={e.emoji || "📅"} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-medium text-ink">{e.title}</span>
+                            <span className="block truncate text-[13px] text-muted">
+                              {[eventWhen(e, locale), e.locationName].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                        </Link>
+                      ))}
                     </Group>
                   )}
                   {shownRegions.length > 0 && (
@@ -417,14 +443,26 @@ export default function ExploreHead({
   );
 }
 
-function limitGroups<A, B, C, D>(groups: readonly [A[], B[], C[], D[]]): [A[], B[], C[], D[]] {
+function limitGroups<A, B, C, D, E>(groups: readonly [A[], B[], C[], D[], E[]]): [A[], B[], C[], D[], E[]] {
   let budget = MAX_ROWS;
   const take = <T,>(xs: T[]): T[] => {
     const n = Math.min(xs.length, PER_GROUP, budget);
     budget -= n;
     return xs.slice(0, n);
   };
-  return [take(groups[0]), take(groups[1]), take(groups[2]), take(groups[3])];
+  return [take(groups[0]), take(groups[1]), take(groups[2]), take(groups[3]), take(groups[4])];
+}
+
+// Wann, kurz: „Sa., 20. Dez.", mehrtägig „12. Dez. – 6. Jan.", in Wiener Zeit. Von Hand zusammengesetzt statt
+// Intl.formatRange (das bricht die Hydration, siehe Gedächtnis „intl-datumsspanne").
+function eventWhen(e: SearchEventHit, locale: string): string {
+  const tag = bcp47(locale);
+  const day = new Intl.DateTimeFormat(tag, { timeZone: "Europe/Vienna", weekday: "short", day: "numeric", month: "short" });
+  const plain = new Intl.DateTimeFormat(tag, { timeZone: "Europe/Vienna", day: "numeric", month: "short" });
+  const span = eventDaySpan({ startsAt: e.startsAt, endsAt: e.endsAt, allDay: e.allDay } as EventItem);
+  if (span.first === span.last) return day.format(new Date(e.startsAt));
+  const at = (key: string) => new Date(`${key}T12:00:00Z`);
+  return `${plain.format(at(span.first))} – ${plain.format(at(span.last))}`;
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {

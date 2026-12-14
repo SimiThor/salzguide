@@ -19,7 +19,8 @@ export function RegionTile({
   href: string;
   name: string;
   /** Fahrzeit oder „Hier startest du". */
-  sub: string;
+  /** Fahrzeit ab Salzburg, sonst die Zeile der Region; null = nichts. */
+  sub: string | null;
   cover: SpotCardData | null;
   pins: string[];
   eager?: boolean;
@@ -46,7 +47,7 @@ export function RegionTile({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-3 text-white">
           <p className="text-[16px] font-semibold leading-tight tracking-tight">{name}</p>
-          <p className="mt-0.5 text-[12.5px] font-medium text-white/85">{sub}</p>
+          {sub && <p className="mt-0.5 text-[12.5px] font-medium text-white/85">{sub}</p>}
         </div>
       </div>
     </Link>
