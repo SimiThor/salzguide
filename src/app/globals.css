@@ -1523,3 +1523,93 @@ html[data-sg-os="ios"] .sg-only-other,
 html[data-sg-os="desktop"] .sg-only-other {
   display: none !important;
 }
+
+/* ═══ ENTDECKEN (components/explore) ══════════════════════════════════════════════════════════
+   Liste und Karte entscheidet die Breite, nicht JavaScript: Handy = Liste im Seitenfluss (Karte als Ebene mit
+   ?ansicht=karte), ab md = Liste links, Karte rechts. --sg-explore-list ist die Breite der Liste; --sg-panel wird
+   hier darauf gesetzt, damit die schwebende Spot-Vorschau (SpotCardDesktop, panelOffset) über der Karte steht. */
+.sg-explore {
+  --sg-explore-list: 100%;
+}
+@media (min-width: 768px) {
+  .sg-explore {
+    --sg-explore-list: 54vw;
+    --sg-panel: var(--sg-explore-list);
+  }
+}
+@media (min-width: 1024px) {
+  .sg-explore {
+    --sg-explore-list: 56vw;
+  }
+}
+@media (min-width: 1280px) {
+  .sg-explore {
+    --sg-explore-list: min(58vw, 940px);
+  }
+}
+/* Beide Saisonen kommen vom Server, sichtbar ist die gewählte. */
+.sg-explore[data-season="summer"] [data-only="winter"],
+.sg-explore[data-season="winter"] [data-only="summer"] {
+  display: none;
+}
+/* Karte am Handy offen: Die Seite darunter scrollt nicht mit. */
+@media (max-width: 767px) {
+  html:has(.sg-explore[data-view="map"]) {
+    overflow: hidden;
+  }
+}
+/* Eine Reihe im Feed: am Handy zum Wischen (höchstens 8 Karten, Antons Regel gegen Überauswahl), ab md ein
+   Raster in der Listen-Spalte mit allen Karten, die der Server schickt. */
+.sg-feed-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  padding: 4px 16px;
+  scrollbar-width: none;
+}
+.sg-feed-row::-webkit-scrollbar {
+  display: none;
+}
+.sg-feed-row > * {
+  flex: none;
+  scroll-snap-align: start;
+}
+.sg-feed-row > :nth-child(n + 9) {
+  display: none;
+}
+@media (min-width: 768px) {
+  .sg-feed-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 16px;
+    overflow: visible;
+    padding: 4px 24px;
+  }
+  .sg-feed-row > :nth-child(n + 9) {
+    display: block;
+  }
+}
+/* Regionen: ab lg drei kleinere Kacheln je Zeile (am Tablet blieben sie für Name und Fahrzeit zu schmal). */
+@media (min-width: 1024px) {
+  .sg-feed-row[data-cols="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+/* Suche am Handy offen (ExploreSearch): Die Seite darunter scrollt nicht mit. */
+@media (max-width: 767px) {
+  html[data-sg-search="open"] {
+    overflow: hidden;
+  }
+}
+
+/* Am Handy schwebt „Karte" über der Tab-Leiste (ExploreShell). Damit er am Seitenende nie die Partner-Logos im
+   Fuß verdeckt, bekommt der Fuß auf Entdecken-Seiten genau so viel mehr Abstand, wie der Knopf hoch ist. */
+@media (max-width: 767px) {
+  html:has(.sg-explore) [data-sg-footer] {
+    padding-bottom: calc(var(--sg-nav-h) + 16px + 44px + 1rem);
+  }
+}

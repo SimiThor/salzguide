@@ -190,6 +190,11 @@ export function classifyPath(
   // Zwei neue kinds -> die alte Serie endet sauber am Umzugstag, statt still zu kippen.
   if (p === "" || p === "/") return { kind: "landing", target: null };
   if (p.startsWith("/explore")) return { kind: "explore", target: null };
+  // Entdecken neu: Regionen und Ideen als eigene Seiten. Die Kennung ist ein fester Schlüssel (z. B. "pongau").
+  const region = p.match(/^\/region\/([a-z0-9-]+)\/?$/i);
+  if (region) return { kind: "region", target: region[1] };
+  const idea = p.match(/^\/ideen\/([a-z0-9-]+)\/?$/i);
+  if (idea) return { kind: "idea", target: idea[1] };
   if (p.startsWith("/admin")) return null; // Admin nicht tracken
   // App-Ansicht der iOS-App (lib/routes.ts): AppChrome misst dort nicht, und auch ein
   // fremder Aufruf wird nicht gezählt. Die Datenschutzerklärung sagt für die App "kein Tracking".

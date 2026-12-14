@@ -1,3 +1,6 @@
-// Lade-Gerüst der Entdecken-Karte — eine Quelle für alle Vollbild-Karten-Routen,
-// Aussehen und Begründung stehen in der Komponente.
-export { default } from "@/components/MapRouteLoading";
+// Lade-Gerüst der Entdecken-Startliste, in ihrer Form (components/explore/ExploreSkeleton.tsx).
+import ExploreSkeleton from "@/components/explore/ExploreSkeleton";
+
+export default function Loading() {
+  return <ExploreSkeleton variant="feed" />;
+}

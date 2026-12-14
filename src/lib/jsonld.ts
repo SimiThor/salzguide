@@ -90,6 +90,26 @@ export function breadcrumbLd(locale: string, items: { name: string; path?: strin
 }
 
 /**
+ * Eine Liste von Spot-Seiten als ItemList (Regions- und Ideen-Seiten von Entdecken). Nur freie Spots: Ein
+ * Geheimtipp hat keine öffentliche Seite, und sein Name gehört nicht ins HTML eines Gastes.
+ */
+export function spotListLd(locale: string, name: string, spots: { title: string; slug: string }[]) {
+  const base = siteUrl();
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    numberOfItems: spots.length,
+    itemListElement: spots.map((s, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: s.title,
+      url: `${base}/${locale}/spot/${s.slug}`,
+    })),
+  };
+}
+
+/**
  * Frage-Antwort-Seiten als FAQPage („Gut zu wissen").
  *
  * Genau dafür ist der Typ gedacht: eine Seite, die aus Fragen mit je EINER Antwort

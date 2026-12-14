@@ -24,6 +24,9 @@ const PUBLIC_ROUTES: RegExp[] = [
   // App-Ansicht der Rechtstexte für die iOS-App (lib/routes.ts, isAppEmbedRoute)
   /^\/app\/rechtliches\/(agb|datenschutz|impressum|widerruf)$/,
   /^\/spot\/[^/]+$/,
+  // Entdecken neu: Regionen und Ideen (app/[locale]/region/[key], app/[locale]/ideen/[key])
+  /^\/region\/[^/]+$/,
+  /^\/ideen\/[^/]+$/,
   /^\/touren\/meine\/[^/]+$/,
   /^\/touren\/meine\/[^/]+\/navigation$/, // Navigation einer gespeicherten eigenen Runde
   /^\/touren\/[^/]+$/, // deckt auch /touren/bauen ab

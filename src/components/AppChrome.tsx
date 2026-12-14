@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "@/i18n/navigation";
-import { isAppEmbedRoute, isAppPromoRoute, isMarketingRoute, isImmersiveRoute } from "@/lib/routes";
+import { isAppEmbedRoute, isAppPromoRoute, isExploreRoute, isMarketingRoute, isImmersiveRoute } from "@/lib/routes";
 import BottomNav from "@/components/BottomNav";
 import DesktopHeader from "@/components/DesktopHeader";
 import MobileHeader from "@/components/MobileHeader";
@@ -45,7 +45,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
     <>
       {/* Launch-Leiste der iOS-App: als ERSTES im Seitenfluss, die fixen Kopfleisten rücken
           darunter (globals.css, APP-WERBUNG). Wo sie hin darf, steht in lib/routes.ts. */}
-      {isAppPromoRoute(pathname) && <LaunchBar />}
+      {isAppPromoRoute(pathname) && !isExploreRoute(pathname) && <LaunchBar />}
       {!chromeless && (
         <>
           <MobileHeader />

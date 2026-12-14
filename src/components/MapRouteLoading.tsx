@@ -1,4 +1,4 @@
-// Lade-Gerüst der Vollbild-Karten-Routen (/explore, /wasser, /touren/<slug>,
+// Lade-Gerüst der Vollbild-Karten-Routen (/wasser, /touren/<slug>,
 // /touren/meine/<id>): dieselbe Raster-Fläche mit Lichtschimmer, die auch der
 // Karten-Ladeschirm (MapLoading.tsx) zeigt — der Übergang Skeleton -> Karte wirkt so
 // wie EIN durchgehender Ladevorgang statt zweier verschiedener Schirme.

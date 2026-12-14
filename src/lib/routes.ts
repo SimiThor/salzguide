@@ -36,7 +36,9 @@ export function isMarketingRoute(pathname: string): boolean {
 //
 // Wer eine neue Vollbild-Karte baut, ändert diese Funktion — sonst hängt die nächste
 // unsichtbare Fußzeile hinter ihr.
-const FULLSCREEN_MAP_ROUTES: readonly string[] = ["/explore", "/wasser"];
+// /explore war bis 12/2026 eine Vollbild-Karte; seit „Entdecken neu" ist sie eine Liste im Seitenfluss (Karte auf Tipp
+// bzw. daneben) und hat wieder eine Fusszeile.
+const FULLSCREEN_MAP_ROUTES: readonly string[] = ["/wasser"];
 
 export function isFullscreenMapRoute(pathname: string): boolean {
   if (FULLSCREEN_MAP_ROUTES.includes(pathname)) return true;
@@ -92,4 +94,12 @@ export function isAppPromoRoute(pathname: string): boolean {
     return false;
   }
   return !/^\/(admin|pro|auth|iphone)(\/|$)/.test(pathname);
+}
+
+/**
+ * Entdecken (Startliste, Regionen, Ideen): EIN leiser App-Hinweis, die Zeile in der Fusszeile. Keine Launch-Leiste
+ * obendrauf, die Seiten sollen ruhig bleiben (Antons Regel gegen Überauswahl).
+ */
+export function isExploreRoute(pathname: string): boolean {
+  return pathname === "/explore" || /^\/(region|ideen)\/[^/]+$/.test(pathname);
 }

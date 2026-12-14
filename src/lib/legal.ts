@@ -37,7 +37,7 @@ export const LEGAL = {
   // (YouTube, TikTok "steineranton"), Unternehmensgegenstand mit SalzGuide (04.12.2026); Datenschutz o):
   // Toni-Zeile in der App ordnet die Frage nur auf dem Gerät ein (09.12.2026); Mitteilungen der App (09.12.2026);
   // Datenschutz h)/i) und Impressum: Hinweise auf die iPhone-App, ×-Merker, Apples Markenhinweis (10.12.2026).
-  updated: "10. Dezember 2026",
+  updated: "14. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.

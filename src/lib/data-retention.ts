@@ -98,6 +98,12 @@ export const RETENTION_DAYS = {
   pushConditions: 60,
   pushDevicesIdle: 120,
   pushDevicesOff: 14,
+  /**
+   * Suchen ohne Treffer in Entdecken (Migration 0084): Suchtext in Normalform (ohne Ziffern, ohne @), Sprache,
+   * Saison, Tag und Anzahl, ohne Person und ohne IP. Dient nur dazu, fehlende Spots und Wörter zu finden.
+   * 90 Tage reichen für einen Saisonvergleich innerhalb eines Quartals.
+   */
+  exploreSearchMisses: 90,
 } as const;
 
 export type RetentionResult = {
@@ -194,6 +200,10 @@ export async function pruneExpiredData(): Promise<RetentionResult> {
           .from("push_devices")
           .update({ trip_from: null, trip_until: null })
           .lt("trip_until", day(0)),
+      },
+      {
+        table: "explore_search_misses",
+        query: service.from("explore_search_misses").delete().lt("day", day(RETENTION_DAYS.exploreSearchMisses)),
       },
       {
         table: "ops_alerts",

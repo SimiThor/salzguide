@@ -105,6 +105,14 @@ export async function appSearchRateLimit(req: Request): Promise<boolean> {
 }
 
 /**
+ * Dieselbe Such-Grenze für das Web (/api/explore/search), aber ein eigener Topf: Wer im Hotel-WLAN am Laptop sucht,
+ * nimmt den App-Nutzern daneben nichts weg. Gleiche Zahlen, fällt offen aus.
+ */
+export async function webSearchRateLimit(req: Request): Promise<boolean> {
+  return ipRateLimit(req, "web-search", SEARCH_WINDOW_SECONDS, SEARCH_MAX_PER_IP);
+}
+
+/**
  * Zusätzliche Grenze je KONTO für teure Routen (z. B. Apple-Kauf: bis zu 50 Signaturprüfungen
  * je Anfrage). Die IP-Grenze oben ist großzügig und für Hotel-WLANs gebaut; ein einzelnes Konto
  * hat kein Recht auf 300 Anfragen. Gleiche Regeln: Schlüssel gehasht, fällt offen aus.
