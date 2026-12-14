@@ -1,6 +1,8 @@
 // Entdecken neu: Formen und reine Hilfsfunktionen (ohne Datenbank, ohne server-only), damit
 // scripts/explore-check.ts sie direkt prüfen kann. Gelesen wird in explore-home.ts (nur Server).
 
+import { startOfViennaDayIso } from "./events-format";
+
 export type Season = "summer" | "winter";
 
 // Texte je Sprache aus explore_regions.texts / explore_ideas.texts. Deutsch ist in der Datenbank Pflicht.
@@ -56,8 +58,21 @@ export interface SearchSpotHit {
   snippet: string | null;
 }
 
+/** Ein Event-Treffer der Suche. Nur veröffentlichte, noch nicht vorbei; Texte schon in der Sprache des Betrachters. */
+export interface SearchEventHit {
+  id: string;
+  title: string;
+  emoji: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  allDay: boolean;
+  locationName: string | null;
+}
+
 export interface ExploreSearchResult {
   spots: SearchSpotHit[];
+  /** Kommende Events (Anton 14.12.2026), höchstens 5, die nächsten zuerst unter gleich guten. */
+  events: SearchEventHit[];
   /** Gesperrte Geheimtipps, die über Kategorie oder Region passen. Nur eine Zahl, nie Titel. */
   lockedCount: number;
   regions: string[];
@@ -65,7 +80,14 @@ export interface ExploreSearchResult {
   categories: string[];
 }
 
-export const EMPTY_SEARCH: ExploreSearchResult = { spots: [], lockedCount: 0, regions: [], ideas: [], categories: [] };
+export const EMPTY_SEARCH: ExploreSearchResult = {
+  spots: [],
+  events: [],
+  lockedCount: 0,
+  regions: [],
+  ideas: [],
+  categories: [],
+};
 
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 const MATCHES: readonly SearchMatch[] = ["title", "text", "category", "region"];
@@ -95,6 +117,8 @@ export function parseSearchResult(raw: unknown): ExploreSearchResult {
   const n = Number(r.locked_count);
   return {
     spots,
+    // Events sucht nicht die Datenbank-Funktion, sondern runExploreSearch (matchSearchEvents) dazu.
+    events: [],
     lockedCount: Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 0,
     regions: keys(r.regions, 6),
     ideas: keys(r.ideas, 6),
@@ -148,9 +172,105 @@ export function searchMissKey(q: string): string | null {
 export function isEmptySearch(r: ExploreSearchResult): boolean {
   return (
     r.spots.length === 0 &&
+    r.events.length === 0 &&
     r.lockedCount === 0 &&
     r.regions.length === 0 &&
     r.ideas.length === 0 &&
     r.categories.length === 0
   );
+}
+
+// ── Events in der Suche ────────────────────────────────────────────────────────────────────────────────────────
+// Es gibt nur wenige kommende Events (Dezember 2026: rund 70). Darum sucht der Server sie selbst, in einer kurz
+// gemerkten Liste, statt einer weiteren Datenbank-Funktion. Die Regeln sind die der Spot-Suche (0082_explore_search.sql):
+// gleich gefaltet, kurze Wörter nur als Wortanfang, ab 5 Zeichen ein Tippfehler erlaubt, der lange Text nur genau.
+
+/** Text falten wie sg_fold und searchCacheKey: klein, ohne Akzente, ß -> ss, Satzzeichen -> Leerzeichen. */
+export function foldSearchText(t: string): string {
+  return t
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .normalize("NFC")
+    .replace(/ß/g, "ss")
+    .replace(/[\u0001-\u002f\u003a-\u0060\u007b-\u007f]+/g, " ")
+    .trim();
+}
+
+/** Ein Event, wie die Suche es braucht: Titel und Text in der Sprache des Betrachters, dazu der deutsche Titel. */
+export interface SearchableEvent extends SearchEventHit {
+  titleDe: string;
+  description: string | null;
+  isHighlight: boolean;
+}
+
+/** Höchstens eine Änderung (Tauschen, Einfügen, Löschen) Abstand? Für Tippfehler, darum mit früher Grenze. */
+function withinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;
+    // vertauschte Nachbarn: "fetsival" -> "festival"
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  }
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+function hitShort(doc: string, words: string[], tok: string): boolean {
+  if (!/^[a-z0-9]+$/.test(tok)) return doc.includes(tok); // Chinesisch, Koreanisch: keine Leerzeichen
+  if (tok.length <= 3) return words.some((w) => w.startsWith(tok));
+  if (doc.includes(tok)) return true;
+  return tok.length >= 5 && words.some((w) => withinOneEdit(w, tok) || (w.length > tok.length && withinOneEdit(w.slice(0, tok.length), tok)));
+}
+
+function hitLong(doc: string, words: string[], tok: string): boolean {
+  if (!/^[a-z0-9]+$/.test(tok) || tok.length > 3) return doc.includes(tok);
+  return words.some((w) => w.startsWith(tok));
+}
+
+/**
+ * Events zur Suche: Jedes Suchwort muss im Titel, im Ort oder im Text stehen. Im Titel zählt es mehr; unter gleich
+ * guten kommt das nächste zuerst, Redaktions-Highlights etwas vor. `now` nur für Prüfungen.
+ */
+export function matchSearchEvents(events: SearchableEvent[], q: string, limit = 5, now = new Date()): SearchEventHit[] {
+  const tokens = (searchCacheKey(q) ?? "").split(" ").filter(Boolean);
+  if (!tokens.length) return [];
+  const nowMs = now.getTime();
+  const todayMs = Date.parse(startOfViennaDayIso(now));
+  const scored: { e: SearchableEvent; score: number }[] = [];
+  for (const e of events) {
+    // Vorbei ist vorbei, auch wenn die gemerkte Liste ein paar Minuten alt ist (Regel wie getUpcomingEvents).
+    if (e.endsAt ? Date.parse(e.endsAt) < nowMs : Date.parse(e.startsAt) < todayMs) continue;
+    const head = foldSearchText(`${e.title} ${e.titleDe} ${e.locationName ?? ""}`);
+    const headWords = head.split(/\s+/);
+    const title = foldSearchText(`${e.title} ${e.titleDe}`);
+    const titleWords = title.split(/\s+/);
+    const body = foldSearchText(e.description ?? "");
+    const bodyWords = body.split(/\s+/);
+    if (!tokens.every((t) => hitShort(head, headWords, t) || hitLong(body, bodyWords, t))) continue;
+    const inTitle = tokens.every((t) => hitShort(title, titleWords, t));
+    scored.push({ e, score: (inTitle ? 3 : 2) + (e.isHighlight ? 0.5 : 0) });
+  }
+  // Ein Markt, der jeden Tag als eigenes Event eingetragen ist, steht nur einmal da: der nächste Termin.
+  const seen = new Set<string>();
+  return scored
+    .sort((a, b) => b.score - a.score || a.e.startsAt.localeCompare(b.e.startsAt))
+    .filter(({ e }) => {
+      const key = foldSearchText(e.title);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, limit)
+    .map(({ e }) => ({
+      id: e.id,
+      title: e.title,
+      emoji: e.emoji,
+      startsAt: e.startsAt,
+      endsAt: e.endsAt,
+      allDay: e.allDay,
+      locationName: e.locationName,
+    }));
 }

@@ -5,9 +5,18 @@
 // Wer Pro sehen darf, entscheidet der Aufrufer AUSSERHALB jedes Caches (appCanSeePro / viewerCanSeePro).
 import { after } from "next/server";
 import "server-only";
+import { logOps } from "./ops";
 import { createServiceClient } from "./supabase/service";
 import { loadExploreHome, searchExplore } from "./explore-home";
-import { isEmptySearch, searchMissKey, type ExploreSearchResult, type Season } from "./explore-home-shape";
+import { startOfViennaDayIso } from "./events-format";
+import {
+  isEmptySearch,
+  matchSearchEvents,
+  searchMissKey,
+  type ExploreSearchResult,
+  type SearchableEvent,
+  type Season,
+} from "./explore-home-shape";
 
 /**
  * Suchen und das Ergebnis auf das beschränken, was die Startseite DIESES Betrachters auch zeigt: Regionen und
@@ -20,15 +29,17 @@ export async function runExploreSearch(
   season: Season | null,
   canSeePro: boolean,
 ): Promise<ExploreSearchResult> {
-  const [result, home] = await Promise.all([
+  const [result, home, events] = await Promise.all([
     searchExplore(lang, q, season, canSeePro),
     loadExploreHome(lang, canSeePro),
+    loadSearchEvents(lang),
   ]);
   const seasons = season ? [home[season]] : [home.summer, home.winter];
   const regions = new Set(seasons.flatMap((x) => x.regions.map((r) => r.key)));
   const ideas = new Set(seasons.flatMap((x) => x.ideas.map((i) => i.key)));
   const filtered: ExploreSearchResult = {
     ...result,
+    events: matchSearchEvents(events, q),
     regions: result.regions.filter((k) => regions.has(k)),
     ideas: result.ideas.filter((k) => ideas.has(k)),
   };
@@ -64,4 +75,70 @@ async function logExploreSearchMiss(lang: string, q: string, season: Season | nu
   } catch {
     // bewusst still: ein fehlendes Protokoll ist kein Fehler der Suche
   }
+}
+
+// ── Events für die Suche ───────────────────────────────────────────────────────────────────────────────────────
+// Kommende, veröffentlichte Events, je Sprache 5 Minuten im Speicher dieser Server-Instanz gemerkt: So fragt nicht
+// jede Suche die Datenbank. Events sind öffentlich (kein Pro), darum ist die Liste für alle Betrachter gleich. Ein
+// neu veröffentlichtes Event ist nach höchstens 5 Minuten auffindbar. Geht das Laden schief, sucht die Suche ohne
+// Events weiter, statt ganz auszufallen.
+
+type EventRow = {
+  id: string;
+  title: string;
+  title_en: string | null;
+  description: string | null;
+  description_en: string | null;
+  emoji: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  all_day: boolean;
+  location_name: string | null;
+  is_highlight: boolean;
+  translations: Record<string, { title?: string; description?: string } | undefined> | null;
+};
+
+const EVENTS_TTL_MS = 5 * 60_000;
+const eventsCache = new Map<string, { at: number; events: Promise<SearchableEvent[]> }>();
+
+function loadSearchEvents(lang: string): Promise<SearchableEvent[]> {
+  const hit = eventsCache.get(lang);
+  if (hit && Date.now() - hit.at < EVENTS_TTL_MS) return hit.events;
+  const events = fetchSearchEvents(lang).catch(async (error: unknown) => {
+    eventsCache.delete(lang); // beim nächsten Mal neu versuchen
+    await logOps("server_error", { error, path: "/api/explore/search", group: "explore-search-events" });
+    return [];
+  });
+  eventsCache.set(lang, { at: Date.now(), events });
+  return events;
+}
+
+async function fetchSearchEvents(lang: string): Promise<SearchableEvent[]> {
+  const now = new Date();
+  const { data, error } = await createServiceClient()
+    .from("events")
+    .select(
+      "id, title, title_en, description, description_en, emoji, starts_at, ends_at, all_day, location_name, is_highlight, translations",
+    )
+    .eq("status", "published")
+    .or(`ends_at.gte.${now.toISOString()},and(ends_at.is.null,starts_at.gte.${startOfViennaDayIso(now)})`)
+    .order("starts_at", { ascending: true })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as EventRow[]).map((r) => {
+    const t = r.translations?.[lang];
+    return {
+      id: r.id,
+      title: t?.title?.trim() || (lang === "en" ? r.title_en?.trim() : "") || r.title,
+      titleDe: r.title,
+      description:
+        t?.description?.trim() || (lang === "en" ? r.description_en?.trim() : "") || r.description,
+      emoji: r.emoji,
+      startsAt: r.starts_at,
+      endsAt: r.ends_at,
+      allDay: r.all_day,
+      locationName: r.location_name,
+      isHighlight: r.is_highlight,
+    };
+  });
 }

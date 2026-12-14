@@ -60,7 +60,8 @@ export default async function RegionPage({ params }: { params: Params }) {
     r && {
       title: r.name,
       line: r.line,
-      sub: r.driveMinutes == null ? t("driveStart") : t("driveTime", { minutes: r.driveMinutes }),
+      // Ohne Fahrzeit (Stadt) nichts: Die Zeile der Region steht schon darüber.
+      sub: r.driveMinutes == null ? null : t("driveTime", { minutes: r.driveMinutes }),
       coverSlug: r.coverSlug,
       slugs: r.slugs,
       lockedCount: r.lockedCount,

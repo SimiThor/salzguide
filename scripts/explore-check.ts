@@ -14,7 +14,7 @@
 // Routen prüft scripts/explore-api-check.ts gegen einen laufenden Server.
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
-import { EMPTY_SEARCH, isEmptySearch, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchMissKey } from "@/lib/explore-home-shape";
+import { EMPTY_SEARCH, isEmptySearch, matchSearchEvents, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchMissKey } from "@/lib/explore-home-shape";
 import { buildExploreHome, MAX_IDEAS } from "@/lib/explore-feed";
 
 let fehler = 0;
@@ -163,6 +163,34 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
     "Rang: beste Position über alle Regale, gleichauf nach Slug");
   const viele = { ...config, ideas: Array.from({ length: 7 }, (_, n) => ({ ...config.ideas[3], key: `t${n}` })) };
   pruefe(buildExploreHome({ config: viele, facts, shelves, cards, canSeePro: false }).summer.ideas.length === MAX_IDEAS, "höchstens 4 Ideen");
+}
+
+// ── Events in der Suche ──
+{
+  const now = new Date("2026-12-14T10:00:00Z");
+  const ev = (id: string, title: string, o: Partial<Parameters<typeof matchSearchEvents>[0][number]> = {}) => ({
+    id, title, titleDe: title, description: null, emoji: null, startsAt: "2026-12-20T17:00:00Z", endsAt: null,
+    allDay: false, locationName: null, isHighlight: false, ...o,
+  });
+  const list = [
+    ev("a", "Christkindlmarkt am Residenzplatz", { locationName: "Salzburg", startsAt: "2026-11-20T09:00:00Z", endsAt: "2026-12-24T15:00:00Z" }),
+    ev("b", "Krampuslauf Gastein", { startsAt: "2026-12-13T17:00:00Z" }),
+    ev("c", "Adventsingen", { description: "Stille Nacht im Großen Festspielhaus", startsAt: "2026-12-19T15:00:00Z" }),
+    ev("d", "Silvester am Dom", { isHighlight: true, startsAt: "2026-12-31T20:00:00Z" }),
+    ev("e", "Weihnachtsmarkt Hellbrunn", { titleDe: "Hellbrunner Adventzauber" }),
+  ];
+  const ids = (q: string) => matchSearchEvents(list, q, 5, now).map((e) => e.id).join();
+  pruefe(ids("christkindl") === "a", "Event: Titel-Anfang");
+  pruefe(ids("chirstkindlmarkt") === "a", "Event: ein Tippfehler ab 5 Zeichen");
+  pruefe(ids("krampus") === "", "Event: vorbei ist vorbei");
+  pruefe(ids("festspielhaus") === "c" && ids("grossen") === "c", "Event: Text und ß gefaltet");
+  pruefe(ids("salzburg markt") === "a", "Event: alle Wörter, auch über den Ort");
+  pruefe(ids("adventzauber") === "e", "Event: deutscher Titel trifft auch in anderer Sprache");
+  pruefe(ids("dom") === "d" && ids("am") === "d,a", "Event: kurze Wörter nur als Wortanfang, Highlight vorn");
+  pruefe(ids("xyz") === "" && ids("") === "", "Event: nichts bei Unsinn");
+  const taeglich = [ev("m2", "Adventmarkt", { startsAt: "2026-12-16T09:00:00Z" }), ev("m1", "Adventmarkt", { startsAt: "2026-12-15T09:00:00Z" })];
+  pruefe(matchSearchEvents(taeglich, "adventmarkt", 5, now).map((e) => e.id).join() === "m1", "Event: gleicher Titel nur einmal, der nächste Termin");
+  pruefe(isEmptySearch({ ...EMPTY_SEARCH, events: [matchSearchEvents(list, "dom", 5, now)[0]] }) === false, "Event-Treffer zählt nicht als leer");
 }
 
 console.log(fehler ? `\n${fehler} Fehler` : "\nalles grün");
