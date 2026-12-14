@@ -17,6 +17,36 @@ export function pickText(texts: unknown, lang: string, field: string): string | 
   return null;
 }
 
+export interface ExploreRegion {
+  key: string;
+  name: string;
+  line: string | null;
+  driveMinutes: number | null;
+  minSpots: number;
+  coverSummer: string | null;
+  coverWinter: string | null;
+}
+
+export interface ExploreIdea {
+  key: string;
+  placement: "ideas" | "first_visit";
+  kind: "spots" | "tours" | "events";
+  seasons: Season[];
+  title: string;
+  line: string | null;
+  coverSpot: string | null;
+  matchCategories: string[];
+  /** IDs freier, veröffentlichter Spots in Reihenfolge. Pro-Spots fallen schon beim Lesen weg. */
+  spotIds: string[];
+}
+
+export interface ExploreHomeConfig {
+  regions: ExploreRegion[];
+  /** Ort (spots.area) -> Region. Orte ohne Eintrag gehören zu keiner Region. */
+  areaRegion: Record<string, string>;
+  ideas: ExploreIdea[];
+}
+
 export type SearchMatch = "title" | "text" | "category" | "region";
 
 export interface SearchSpotHit {

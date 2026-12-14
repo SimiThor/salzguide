@@ -15,6 +15,8 @@ import type { LngLat, RouteSource, RouteStep } from "./routing/types";
 import type { TourMode } from "./tour-mode";
 import type { AiCards } from "./ai-types";
 import type { VoiceKind } from "./tts-rules";
+import type { ExploreHome } from "./explore-feed";
+import type { ExploreSearchResult } from "./explore-home-shape";
 
 /** Feste Fehlercodes. Nie rohe Fehlertexte nach außen. */
 export type AppErrorCode =
@@ -61,6 +63,18 @@ export type AppBootstrap = {
 };
 
 export type AppExplore = { lang: string; tier: AppTier } & ExploreData;
+
+/**
+ * GET /explore/home: die neue Entdecken-Startseite für Sommer und Winter. Spots stehen nur als Slug darin;
+ * Bild und Titel kommen aus /explore. Ohne Pro nie ein Slug eines Geheimtipps, nur Zahlen.
+ */
+export type AppExploreHome = { lang: string; tier: AppTier } & ExploreHome;
+
+/**
+ * GET /explore/search?q=&season=: Treffer als Slugs (aus /explore), Regionen und Ideen als Schlüssel (aus
+ * /explore/home). 429 rate_limit: die App sucht dann in den Namen am Gerät.
+ */
+export type AppExploreSearch = { lang: string; tier: AppTier; q: string } & ExploreSearchResult;
 
 export type AppSpot = {
   lang: string;

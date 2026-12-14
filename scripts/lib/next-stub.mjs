@@ -7,7 +7,9 @@ export const headers = nope("headers");
 export const cookies = nope("cookies");
 export const draftMode = nope("draftMode");
 export const after = (fn) => fn?.();
-export const NextResponse = { json: nope("NextResponse.json") };
+// NextResponse.json baut in Next auch nur eine Response mit JSON-Körper: So lassen sich Route-Handler im Prüf-Skript
+// direkt aufrufen (explore-api-check.ts --base=direct), ohne Server.
+export const NextResponse = { json: (body, init) => Response.json(body, init) };
 
 // `next/cache`: Prüf-Skripte haben keinen Next-Cache, jede Abfrage läuft frisch.
 // unstable_cache reicht die Funktion unverändert durch, das Invalidieren tut nichts.
