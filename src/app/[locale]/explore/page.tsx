@@ -6,6 +6,7 @@ import { isLoggedIn } from "@/lib/viewer";
 import { alternatesFor, ogFor } from "@/lib/metadata";
 import { getUtilitySummary } from "@/lib/utility-summary";
 import { loadExploreHome } from "@/lib/explore-home";
+import { initialSeason } from "@/components/explore/list-page-data";
 import ExploreShell from "@/components/explore/ExploreShell";
 import ExploreHead from "@/components/explore/ExploreSearch";
 import ExploreFeed from "@/components/explore/ExploreFeed";
@@ -41,7 +42,7 @@ export default async function ExplorePage({
   const { locale } = await params;
   setRequestLocale(locale);
   const canSeePro = await viewerCanSeePro();
-  const [{ spots, categories }, home, saved, loggedIn, t, hasEvents] = await Promise.all([
+  const [{ spots, categories }, home, saved, loggedIn, t, hasEvents, season] = await Promise.all([
     getExploreData(locale),
     loadExploreHome(locale, canSeePro).catch(() => null),
     getSavedSlugs(),
@@ -53,13 +54,14 @@ export default async function ExplorePage({
       getUtilitySummary().then((u) => u.hasEvents),
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 600)),
     ]).catch(() => false),
+    initialSeason(),
   ]);
   const links = home ? exploreSearchLinks(home, hasEvents) : null;
 
   return (
     <>
       <h1 className="sr-only">{t("pageHeading")}</h1>
-      <ExploreShell spots={spots} categories={categories} savedSlugs={[...saved]} loggedIn={loggedIn} viewKey="explore">
+      <ExploreShell spots={spots} categories={categories} savedSlugs={[...saved]} loggedIn={loggedIn} initialSeason={season} viewKey="explore">
         <ExploreHead
           spots={spots}
           categories={categories}

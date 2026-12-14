@@ -9,7 +9,8 @@
 //   Die Pins folgen den Karten, die gerade im Bild stehen ([data-pins] im Feed).
 //
 // Die Saison wählt der Besucher. Der Server liefert BEIDE Saisonen aus, CSS blendet die andere aus
-// (data-season, globals.css „ENTDECKEN"). So steht schon im ersten Bild das Richtige da, ohne Umbau.
+// (data-season, globals.css „ENTDECKEN"). Welche zu sehen ist, weiss der Server schon (Cookie, initialSeason):
+// So steht im ersten Bild die richtige, nichts springt nach dem Laden um.
 //
 // Diese Datei ist bewusst leicht: Karte, Spot-Vorschau und Handy-Sheet liegen in ExploreMapPane und kommen
 // per dynamic() nach.
@@ -21,6 +22,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,7 +31,7 @@ import {
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
-import { naturalSeason, readStoredSeason, writeStoredSeason, type Season } from "@/lib/season";
+import { readSeasonChoice, writeStoredSeason, type Season } from "@/lib/season";
 import SelectionView from "./SelectionView";
 
 const ExploreMapPane = dynamic(() => import("./ExploreMapPane"), { ssr: false });
@@ -77,6 +79,7 @@ export default function ExploreShell({
   savedSlugs,
   loggedIn,
   scopeSlugs,
+  initialSeason,
   viewKey,
   children,
 }: {
@@ -87,22 +90,28 @@ export default function ExploreShell({
   loggedIn: boolean;
   /** Regions- und Ideen-Seiten: Diese Spots zeigt die Karte, solange nichts anderes im Bild ist. */
   scopeSlugs?: string[];
+  /** Die Saison fürs erste Bild, vom Server (Cookie oder Datum, list-page-data.ts initialSeason). */
+  initialSeason: Season;
   /** Kamera-Gedächtnis der Karte (lib/map-view-memory.ts), je Seite eigen. */
   viewKey: string;
   children: ReactNode;
 }) {
   const t = useTranslations("Explore");
-  const [season, setSeasonState] = useState<Season>(naturalSeason);
+  const [season, setSeasonState] = useState<Season>(initialSeason);
   const [selection, setSelection] = useState<ExploreSelection | null>(null);
   const isPhone = usePhone();
 
-  // Gespeicherte Saison nach dem ersten Bild übernehmen (wie bisher auf der Karte, lib/season.ts).
+  // Nur noch für Wahlen von vor dem Cookie (localStorage): einmal übernehmen und als Cookie merken, danach
+  // kennt der Server sie. Sonst ist hier nichts zu tun, die Saison stimmt schon im ersten Bild.
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      const s = readStoredSeason();
-      if (s) setSeasonState(s);
-    });
-  }, []);
+    const s = readSeasonChoice();
+    if (s && s !== initialSeason) {
+      void Promise.resolve().then(() => {
+        setSeasonState(s);
+        writeStoredSeason(s);
+      });
+    }
+  }, [initialSeason]);
 
   const setSeason = useCallback((s: Season) => {
     setSeasonState(s);
@@ -155,39 +164,44 @@ export default function ExploreShell({
   );
 
   // ── Pins folgen der Liste (ab md) ──────────────────────────────────────────────────────────
+  // Gemessen wird, welche [data-pins] gerade im mittleren Band des Fensters stehen (15 % von oben bis 25 % von
+  // unten). Sofort vor dem ersten Bild und bei jedem Saison- oder Auswahl-Wechsel (Layout-Effekt: die Karte bekommt
+  // gleich die richtigen Pins, nie erst alle und dann wenige), beim Scrollen mit kurzer Ruhepause, damit die Karte
+  // nicht bei jeder Reihe neu einpasst. Ausgeblendetes (andere Saison, display:none) hat keine Fläche und zählt nicht.
   const feedRef = useRef<HTMLDivElement>(null);
-  const [tracked, setTracked] = useState<string[]>([]);
-  useEffect(() => {
+  const [tracked, setTracked] = useState<string[] | null>(null);
+  const measurePins = useCallback(() => {
     const root = feedRef.current;
     if (!root) return;
-    const visible = new Map<Element, string[]>();
+    const vh = window.innerHeight;
+    const top = vh * 0.15;
+    const bottom = vh * 0.75;
+    const set = new Set<string>();
+    root.querySelectorAll<HTMLElement>("[data-pins]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height === 0 || r.bottom <= top || r.top >= bottom) return;
+      for (const slug of el.dataset.pins?.split(" ") ?? []) if (slug) set.add(slug);
+    });
+    const next = [...set].sort();
+    setTracked((cur) => (cur && cur.length === next.length && cur.every((s, i) => s === next[i]) ? cur : next));
+  }, []);
+  useLayoutEffect(() => {
+    measurePins();
+  }, [measurePins, season, selection]);
+  useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const flush = () => {
-      timer = null;
-      const set = new Set<string>();
-      for (const slugs of visible.values()) for (const s of slugs) set.add(s);
-      const next = [...set].sort();
-      setTracked((cur) => (cur.length === next.length && cur.every((s, i) => s === next[i]) ? cur : next));
+    const later = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(measurePins, 220);
     };
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const pins = (e.target as HTMLElement).dataset.pins?.split(" ").filter(Boolean) ?? [];
-          if (e.isIntersecting && pins.length) visible.set(e.target, pins);
-          else visible.delete(e.target);
-        }
-        if (timer) clearTimeout(timer);
-        // Kurz warten: Beim schnellen Scrollen soll die Karte nicht bei jeder Reihe neu einpassen.
-        timer = setTimeout(flush, 250);
-      },
-      { rootMargin: "-15% 0px -25% 0px" },
-    );
-    root.querySelectorAll("[data-pins]").forEach((el) => io.observe(el));
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
     return () => {
-      io.disconnect();
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [measurePins]);
 
   const seasonSpots = useMemo(() => spots.filter((s) => s.seasons.includes(season)), [spots, season]);
   const bySlug = useMemo(() => new Map(spots.map((s) => [s.slug, s])), [spots]);
@@ -200,11 +214,15 @@ export default function ExploreShell({
   }, [selection, categories]);
 
   // Welche Spots die Karte zeigt: Auswahl > (Desktop) was in der Liste im Bild steht > Seite > ganze Saison.
+  // Immer nur Spots der gewählten Saison: Auch eine Liste, die gerade umschaltet, bringt keinen fremden Pin mit.
   const pinSlugs = useMemo(() => {
+    const inSeason = (slugs: string[]) => slugs.filter((s) => bySlug.get(s)?.seasons.includes(season));
     if (selectionSlugs) return selectionSlugs;
-    const scope = scopeSlugs?.filter((s) => bySlug.get(s)?.seasons.includes(season));
-    if (!isPhone && tracked.length) return tracked;
-    if (scope?.length) return scope;
+    const fromList = !isPhone && tracked ? inSeason(tracked) : [];
+    if (fromList.length) return fromList;
+    // Regions- und Ideen-Seite: nur ihre Spots, auch wenn es in dieser Saison keine gibt. Sonst stünden auf
+    // „Pinzgau, noch keine Tipps" die Pins des ganzen Landes.
+    if (scopeSlugs) return inSeason(scopeSlugs);
     return seasonSpots.map((s) => s.slug);
   }, [selectionSlugs, scopeSlugs, bySlug, season, isPhone, tracked, seasonSpots]);
 
@@ -259,6 +277,10 @@ export default function ExploreShell({
           ref={mapBoxRef}
           className="hidden group-data-[view=map]/explore:fixed group-data-[view=map]/explore:inset-0 group-data-[view=map]/explore:z-[30] group-data-[view=map]/explore:block md:sticky md:top-[var(--sg-header-h)] md:z-auto md:block md:h-[calc(100svh-var(--sg-header-h))] md:border-l md:border-black/5"
         >
+          {/* Dieselbe Ladefläche wie im Lade-Gerüst (ExploreSkeleton), ohne Schimmer: Bis die Karte ihr eigenes
+              Ladebild zeigt (MapLoading), steht hier ohne Lücke dasselbe Raster, kein leerer Moment dazwischen. Sie
+              bleibt unter der fertigen Karte liegen, darum bewusst ohne Animation (die liefe sonst unsichtbar weiter). */}
+          <div aria-hidden className="sg-map-loading absolute inset-0" />
           {mapReady && (
             <ExploreMapPane
               spots={spots}

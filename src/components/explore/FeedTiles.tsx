@@ -14,6 +14,7 @@ export function RegionTile({
   cover,
   pins,
   eager,
+  wide,
 }: {
   href: string;
   name: string;
@@ -22,6 +23,8 @@ export function RegionTile({
   cover: SpotCardData | null;
   pins: string[];
   eager?: boolean;
+  /** Steht ab md doppelt breit (erste Kachel bei ungerader Zahl, globals.css): grösseres Bild laden. */
+  wide?: boolean;
 }) {
   return (
     <Link
@@ -34,7 +37,7 @@ export function RegionTile({
           <SmoothImage
             src={cover.imageUrl}
             alt=""
-            sizes="(min-width: 1280px) 300px, (min-width: 768px) 18vw, 40vw"
+            sizes={wide ? "(min-width: 1280px) 620px, (min-width: 768px) 40vw, 40vw" : "(min-width: 1280px) 300px, (min-width: 768px) 18vw, 40vw"}
             className="h-full w-full"
             eager={eager}
             aiOrigin={cover.imageAiOrigin}

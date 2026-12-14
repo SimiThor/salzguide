@@ -107,6 +107,7 @@ export default async function IdeaPage({ params }: { params: Params }) {
         savedSlugs={extras.saved}
         loggedIn={extras.loggedIn}
         scopeSlugs={scope}
+        initialSeason={extras.season}
         viewKey={`idea:${key}`}
       >
         <ExploreListPage

@@ -101,11 +101,54 @@ export function readStoredSeason(): Season | null {
   }
 }
 
-/** Wahl merken, mit dem Stempel der aktuell natürlichen Saison. */
+/**
+ * DIE WAHL ALS COOKIE, DAMIT DER SERVER SIE KENNT.
+ *
+ * Im localStorage sah nur der Browser die Wahl, und erst nach dem ersten Bild: Wer im Winter
+ * Sommer gewählt hatte, bekam beim Laden zuerst die Winter-Liste und die Winter-Pins, dann
+ * sprang alles um (Anton am Desktop, 14.12.2026: „die Karte wechselt die ganze Zeit zwischen
+ * Sommer und Winter"). Das Cookie liest der Server (seasonFromCookie) und rendert gleich die
+ * richtige Saison. Gleiche Regel wie oben: Wert plus Stempel, ungültig, sobald die natürliche
+ * Saison eine andere ist. Format "<wert>.<stempel>", z. B. "summer.winter".
+ */
+export const SEASON_COOKIE = "sg-season";
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 200; // länger als eine Saison, verfällt ohnehin mit dem Stempel
+
+function parseCookieValue(raw: string | null | undefined, now: Date): Season | null {
+  if (!raw) return null;
+  // Kein decodeURIComponent: Next liefert den Wert schon dekodiert, ein zweites Mal würfe bei „%" (URIError).
+  const [value, stamp] = raw.split(".");
+  if (value !== "summer" && value !== "winter") return null;
+  return stamp === naturalSeason(now) ? value : null;
+}
+
+/** Server: die Saison fürs erste Bild, aus dem Cookie-Wert (cookies().get(SEASON_COOKIE)?.value). */
+export function seasonFromCookie(raw: string | null | undefined, now: Date = new Date()): Season {
+  return parseCookieValue(raw, now) ?? naturalSeason(now);
+}
+
+/** Browser: die Wahl aus dem Cookie, sonst aus dem alten localStorage-Eintrag (vor dem 14.12.2026). */
+export function readSeasonChoice(): Season | null {
+  try {
+    const hit = document.cookie.split("; ").find((c) => c.startsWith(`${SEASON_COOKIE}=`));
+    const fromCookie = parseCookieValue(hit?.slice(SEASON_COOKIE.length + 1), new Date());
+    if (fromCookie) return fromCookie;
+  } catch {
+    // kein document (Server) oder Cookies gesperrt
+  }
+  return readStoredSeason();
+}
+
+/** Wahl merken, mit dem Stempel der aktuell natürlichen Saison. Nur noch als Cookie; der alte localStorage-Eintrag geht dabei weg. */
 export function writeStoredSeason(value: Season): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ value, stamp: naturalSeason() }));
+    document.cookie = `${SEASON_COOKIE}=${value}.${naturalSeason()}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
   } catch {
-    // localStorage evtl. nicht verfügbar – dann gilt eben die Datumsregel.
+    // Cookies gesperrt: dann gilt eben die Datumsregel.
+  }
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // kein localStorage
   }
 }

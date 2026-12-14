@@ -10,6 +10,7 @@ import { getTranslations } from "next-intl/server";
 import type { ExploreHome, HomeSeason } from "@/lib/explore-feed";
 import type { ExploreSpot } from "@/lib/spots";
 import type { Season } from "@/lib/season";
+import FeedRow from "./FeedRow";
 import FeedSpotCard from "./FeedSpotCard";
 import SecretsTile from "./SecretsTile";
 import ShowAllButton from "./ShowAllButton";
@@ -78,7 +79,7 @@ function SeasonFeed({
       {home.regions.length > 0 && (
         <section aria-labelledby={`feed-where-${season}`}>
           <FeedHeading id={`feed-where-${season}`}>{t("feedWhere")}</FeedHeading>
-          <div className="sg-feed-row" data-cols="3">
+          <FeedRow cols={3}>
             {home.regions.map((r, i) => (
               <RegionTile
                 key={r.key}
@@ -88,9 +89,10 @@ function SeasonFeed({
                 cover={cover(r.coverSlug, r.slugs)}
                 pins={r.slugs}
                 eager={i < 3}
+                wide={i === 0 && home.regions.length === 5}
               />
             ))}
-          </div>
+          </FeedRow>
         </section>
       )}
 
@@ -102,18 +104,18 @@ function SeasonFeed({
           >
             {home.firstVisit?.title || t("feedFirstVisit")}
           </FeedHeading>
-          <div className="sg-feed-row">
+          <FeedRow>
             {first.map((s) => (
               <FeedSpotCard key={s.slug} spot={s} from="explore_idea" />
             ))}
-          </div>
+          </FeedRow>
         </section>
       )}
 
       {ideas.length > 0 && (
         <section aria-labelledby={`feed-ideas-${season}`}>
           <FeedHeading id={`feed-ideas-${season}`}>{t("feedIdeas")}</FeedHeading>
-          <div className="sg-feed-row">
+          <FeedRow>
             {ideas.map((idea) => (
               <IdeaBanner
                 key={idea.key}
@@ -125,7 +127,7 @@ function SeasonFeed({
                 pins={idea.slugs}
               />
             ))}
-          </div>
+          </FeedRow>
         </section>
       )}
 
@@ -141,11 +143,11 @@ function SeasonFeed({
           >
             {t("feedSecretsPro")}
           </FeedHeading>
-          <div className="sg-feed-row">
+          <FeedRow>
             {proSecrets.map((s) => (
               <FeedSpotCard key={s.slug} spot={s} from="explore_secrets" />
             ))}
-          </div>
+          </FeedRow>
         </section>
       ) : (
         home.secrets.count > 0 && (

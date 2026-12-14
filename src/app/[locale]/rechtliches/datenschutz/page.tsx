@@ -232,7 +232,7 @@ export default async function DatenschutzPage({
           Endgerät und jeden Zugriff darauf, also auch localStorage und sessionStorage. Die
           Aufzählung unten ist die vollständige Liste dessen, was der Code wirklich ablegt:
           supabase/server.ts (Session), api/ai/chat/route.ts (sg_aid), stripe-actions.ts
-          (sg_buy), Explore.tsx (sg-season), toni-chat-store.ts, ToniLauncher.tsx,
+          (sg_buy), lib/season.ts (sg-season, Cookie), toni-chat-store.ts, ToniLauncher.tsx,
           app/LaunchBar.tsx (sg-app-bar), plus
           mapbox-gl selbst.
           Wer hier etwas hinzufügt, das nicht für eine aufgerufene Funktion nötig ist,
@@ -263,8 +263,12 @@ export default async function DatenschutzPage({
           über dich, ist für Skripte nicht auslesbar (httpOnly) und läuft nach zwei Stunden ab.
         </li>
         <li>
-          <strong>Deine Einstellungen (lokaler Speicher):</strong> deine Wahl zwischen Sommer
-          und Winter, dein laufender Chat mit Toni (damit er da ist, wenn du zurückkommst)
+          <strong>Sommer oder Winter „sg-season“ (Cookie):</strong> deine Wahl zwischen Sommer und
+          Winter, damit die Seite gleich in der richtigen Saison lädt. Sie gilt nur bis zum nächsten
+          Saisonwechsel, enthält keine Angaben über dich und läuft nach spätestens 200 Tagen ab.
+        </li>
+        <li>
+          <strong>Deine Einstellungen (lokaler Speicher):</strong> dein laufender Chat mit Toni (damit er da ist, wenn du zurückkommst),
           ein Merker, dass der Hinweis auf Toni in dieser Sitzung schon erschienen ist, und, falls
           du die Leiste zu unserer iPhone-App weggetippt hast, der Zeitpunkt dafür (damit sie 30
           Tage nicht wieder erscheint; gespeichert erst mit dem Tipp aufs ×).

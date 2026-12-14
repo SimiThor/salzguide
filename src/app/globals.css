@@ -563,6 +563,18 @@ body {
   color: var(--color-accent, #cc2924);
 }
 
+/* Wegfallender Pin (SpotMap gleicht ab statt neu aufzubauen): kurz kleiner und blasser, dann weg. Der Wrapper
+   trägt Mapbox' Positions-transform, darum läuft das am inneren .sg-marker. */
+.sg-pin--out .sg-marker {
+  animation: sg-pin-out 0.18s ease-in forwards;
+}
+@keyframes sg-pin-out {
+  to {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
 @keyframes sg-pin-in {
   from {
     opacity: 0;
@@ -1592,11 +1604,39 @@ html[data-sg-os="desktop"] .sg-only-other {
     display: block;
   }
 }
-/* Regionen: ab lg drei kleinere Kacheln je Zeile (am Tablet blieben sie für Name und Fahrzeit zu schmal). */
+/* Regionen: ab lg drei kleinere Kacheln je Zeile (am Tablet blieben sie für Name und Fahrzeit zu schmal).
+   Nie eine Kachel allein in der letzten Zeile (Anton 14.12.2026): Die Zahl der Regionen hängt an der Saison
+   (Winter 4, Sommer 5), das Raster richtet sich danach. Ungerade Zahl am Tablet: die erste Kachel geht über die
+   ganze Breite. Ab lg: 4 (oder 2) als 2 × 2, 5 mit der ersten Kachel doppelt breit (2 + 1, dann 3). */
+@media (min-width: 768px) {
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(3):last-child) > :first-child,
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(5):last-child) > :first-child {
+    grid-column: span 2;
+  }
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(3):last-child) > :first-child > div,
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(5):last-child) > :first-child > div {
+    aspect-ratio: 2 / 1;
+  }
+}
 @media (min-width: 1024px) {
   .sg-feed-row[data-cols="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
+  }
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(2):last-child),
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(3):last-child) > :first-child {
+    grid-column: auto;
+  }
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(3):last-child) > :first-child > div {
+    aspect-ratio: 4 / 3;
+  }
+  /* Doppelt breit, gleich hoch wie die Nachbarin: Höhe aus der Zeile statt eigenem Seitenverhältnis. */
+  .sg-feed-row[data-cols="3"]:has(> :nth-child(5):last-child) > :first-child > div {
+    aspect-ratio: auto;
+    height: 100%;
   }
 }
 /* Suche am Handy offen (ExploreSearch): Die Seite darunter scrollt nicht mit. */

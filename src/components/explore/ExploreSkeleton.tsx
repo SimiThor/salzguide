@@ -28,7 +28,7 @@ function FeedSkeleton() {
       <div>
         <div className="sg-skeleton mx-4 mb-3 h-6 w-40 rounded-lg md:mx-6" />
         <div className="sg-feed-row" data-cols="3">
-          {[0, 1, 2].map((i) => (
+          {[0, 1, 2, 3].map((i) => (
             <div key={i} className="sg-skeleton aspect-[4/5] w-[40vw] max-w-[180px] rounded-[16px] md:aspect-square lg:aspect-[4/3] md:w-auto md:max-w-none" />
           ))}
         </div>
