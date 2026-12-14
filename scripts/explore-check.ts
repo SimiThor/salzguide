@@ -1,4 +1,4 @@
-// Prüft Entdecken neu, Datenteil (Etappe 2). Aufruf:
+// Prüft Entdecken neu, Daten und Startseite. Aufruf:
 //   npm run explore:check
 //
 // Ohne Datenbank. Geprüft wird:
@@ -8,10 +8,14 @@
 //   4. parseSearchResult lässt nichts durch, was nicht vorgesehen ist (gesperrte Slugs, fremde Felder,
 //      überlange Ausschnitte, negative Zahlen).
 //   5. normalizeQuery kürzt wie die Datenbank und lehnt zu Kurzes ab.
-// Die Leck- und Rechteprüfung der SQL-Funktion selbst läuft gegen eine lokale Postgres (siehe PR-Text).
+//   6. searchCacheKey: eine Normalform je Suche.
+//   7. buildExploreHome: Gäste sehen keinen Geheimtipp-Slug, nur Zahlen; Regeln für Regionen, Ideen, Erster Besuch.
+// Die Leck- und Rechteprüfung der SQL-Funktion selbst läuft gegen eine lokale Postgres (siehe PR-Text), die
+// Routen prüft scripts/explore-api-check.ts gegen einen laufenden Server.
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
 import { normalizeQuery, parseSearchResult, pickText, searchCacheKey } from "@/lib/explore-home-shape";
+import { buildExploreHome, MAX_IDEAS } from "@/lib/explore-feed";
 
 let fehler = 0;
 const pruefe = (ok: boolean, was: string) => {
@@ -85,6 +89,73 @@ pruefe(searchCacheKey("%%% __ !") === null && searchCacheKey("a b c") === null, 
 pruefe(searchCacheKey("a1 b2 c3 d4 e5 f6 g7 h8") === "a1 b2 c3 d4 e5 f6", "höchstens 6 Wörter");
 pruefe(searchCacheKey("北京 公园") === "北京 公园", "andere Schriften bleiben");
 pruefe(searchCacheKey("호수 공원") === "호수 공원" && searchCacheKey("잘츠부르크")?.length === 5, "koreanische Silben bleiben ganz");
+
+// ── 7: Startseite (Feed) ───────────────────────────────────────────────────────────────
+{
+  const fact = (id: string, slug: string, area: string | null, isPro = false, seasons = ["summer"], cats: string[] = []) => ({
+    id, slug, isPro, area, seasons, categories: cats.map((key) => ({ key, season: "summer" })),
+  });
+  const facts = [
+    fact("a", "see-a", "St. Gilgen", false, ["summer"], ["lakes"]),
+    fact("b", "berg-b", "St. Gilgen", false, ["summer", "winter"]),
+    fact("c", "pro-c", "St. Gilgen", true, ["summer"], ["lakes"]),
+    fact("d", "pro-d", "Tamsweg", true, ["summer"], ["lakes"]),
+    fact("e", "nur-pro-region", "Lungau", true, ["summer"]),
+    fact("f", "einzeln", "Golling an der Salzach", false, ["summer"]),
+  ];
+  const config = {
+    regions: [
+      { key: "salzkammergut", name: "Salzkammergut", line: null, driveMinutes: 30, minSpots: 2, coverSummer: "c", coverWinter: null },
+      { key: "lungau", name: "Lungau", line: null, driveMinutes: 90, minSpots: 1, coverSummer: null, coverWinter: null },
+      { key: "tennengau", name: "Tennengau", line: null, driveMinutes: 40, minSpots: 2, coverSummer: null, coverWinter: null },
+    ],
+    areaRegion: { "St. Gilgen": "salzkammergut", Tamsweg: "lungau", Lungau: "lungau", "Golling an der Salzach": "tennengau" },
+    ideas: [
+      { key: "first-visit", placement: "first_visit" as const, kind: "spots" as const, seasons: ["summer" as const], title: "Erster Besuch", line: null, coverSpot: null, matchCategories: [], spotIds: ["a", "b", "f", "c"] },
+      { key: "wasser", placement: "ideas" as const, kind: "spots" as const, seasons: ["summer" as const], title: "Wasser", line: null, coverSpot: "c", matchCategories: ["lakes"], spotIds: ["a", "c"] },
+      { key: "leer", placement: "ideas" as const, kind: "spots" as const, seasons: ["summer" as const], title: "Leer", line: null, coverSpot: null, matchCategories: [], spotIds: ["c"] },
+      { key: "touren", placement: "ideas" as const, kind: "tours" as const, seasons: ["summer" as const, "winter" as const], title: "Touren", line: null, coverSpot: null, matchCategories: [], spotIds: [] },
+    ],
+  };
+  const shelves = [
+    { key: "lakes", season: "summer", sortOrder: 2, slugs: ["see-a", "locked-0"] },
+    { key: "favs", season: "summer", sortOrder: 5, slugs: ["berg-b"] },
+  ];
+  const cards = new Set(facts.map((f) => f.slug));
+  const gast = buildExploreHome({ config, facts, shelves, cards, canSeePro: false });
+  const pro = buildExploreHome({ config, facts, shelves, cards, canSeePro: true });
+  const gastJson = JSON.stringify(gast);
+  pruefe(!/pro-c|pro-d|nur-pro-region|"c"|"d"|"e"/.test(gastJson), "Gast: kein Slug und keine ID eines Geheimtipps");
+  pruefe(/pro-c/.test(JSON.stringify(pro)) && pro.summer.secrets.slugs.join() === "nur-pro-region,pro-c,pro-d", "Pro: Geheimtipps sichtbar");
+  const sk = gast.summer.regions.find((r) => r.key === "salzkammergut");
+  pruefe(sk?.slugs.join() === "berg-b,see-a" && sk?.lockedCount === 1, "Region: Favoriten zuerst, Geheimtipp nur gezählt");
+  pruefe(sk?.coverSlug === "berg-b", "Pro-Titelbild fällt weg, erstes offenes Bild statt dessen");
+  pruefe(!gast.summer.regions.some((r) => r.key === "lungau"), "Region nur aus Geheimtipps erscheint für Gäste nicht");
+  pruefe(pro.summer.regions.some((r) => r.key === "lungau") && pro.summer.regions.find((r) => r.key === "lungau")?.lockedCount === 0,
+    "für Pro schon, ohne Schlösser");
+  pruefe(!gast.summer.regions.some((r) => r.key === "tennengau"), "Region unter min_spots fehlt");
+  pruefe(gast.summer.firstVisit?.slugs.join() === "see-a,berg-b,einzeln", "Erster Besuch nur offene Spots, Reihenfolge von Hand");
+  pruefe(gast.winter.firstVisit === null, "Erster Besuch erst ab 3 Spots der Saison");
+  const wasser = gast.summer.ideas.find((i) => i.key === "wasser");
+  pruefe(wasser?.slugs.join() === "see-a" && wasser?.lockedCount === 2 && wasser?.coverSlug === "see-a", "Idee: offene Spots, Geheimtipps über Kategorie gezählt");
+  pruefe(!gast.summer.ideas.some((i) => i.key === "leer"), "Idee ohne offenen Spot fehlt");
+  pruefe(gast.summer.ideas.find((i) => i.key === "touren")?.slugs.length === 0 && gast.winter.ideas.some((i) => i.key === "touren"),
+    "Touren-Idee ohne Spots, in beiden Saisonen");
+  pruefe(gast.summer.secrets.count === 3 && gast.summer.secrets.slugs.length === 0 && gast.winter.secrets.count === 0, "Geheimtipp-Reihe: nur Anzahl");
+  const proWasser = pro.summer.ideas.find((i) => i.key === "wasser");
+  pruefe(proWasser?.slugs.join() === "see-a,pro-c,pro-d" && proWasser?.lockedCount === 0, "Pro: Idee zeigt die Geheimtipps, die Gäste als Zahl sehen");
+  const ohneKarte = buildExploreHome({ config, facts, shelves, cards: new Set(["berg-b", "einzeln", "pro-c"]), canSeePro: false });
+  pruefe(ohneKarte.summer.regions.find((r) => r.key === "salzkammergut")?.slugs.join() === "berg-b"
+    && ohneKarte.summer.firstVisit === null, "Spot ohne Karte im Katalog fehlt im Feed");
+  const rang = buildExploreHome({ config, facts, cards, canSeePro: false, shelves: [
+    { key: "lakes", season: "summer", sortOrder: 1, slugs: ["berg-b", "see-a"] },
+    { key: "sights", season: "summer", sortOrder: 2, slugs: ["see-a"] },
+  ] });
+  pruefe(rang.summer.regions.find((r) => r.key === "salzkammergut")?.slugs.join() === "berg-b,see-a",
+    "Rang: beste Position über alle Regale, gleichauf nach Slug");
+  const viele = { ...config, ideas: Array.from({ length: 7 }, (_, n) => ({ ...config.ideas[3], key: `t${n}` })) };
+  pruefe(buildExploreHome({ config: viele, facts, shelves, cards, canSeePro: false }).summer.ideas.length === MAX_IDEAS, "höchstens 4 Ideen");
+}
 
 console.log(fehler ? `\n${fehler} Fehler` : "\nalles grün");
 process.exit(fehler ? 1 : 0);

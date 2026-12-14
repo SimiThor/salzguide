@@ -59,9 +59,24 @@ const RATE_MAX_PER_IP = 300;
 // Pseudonymisiert wie in api/track: In rate_limits steht nie eine Klartext-IP. IPv6 zählt je /64-Netz
 // (ipBackstopKey): Jeder IPv6-Anschluss darf in seinem /64 frei Adressen wählen, mit der vollen Adresse
 // wäre die Grenze wirkungslos (Prüfung 27.11.2026).
-function ipSubject(ip: string): string {
+function ipSubject(ip: string, bucket = "app-ip"): string {
   const salt = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "salzguide";
-  return `app-ip:${createHash("sha256").update(`${ipBackstopKey(ip)}:${salt}`).digest("hex").slice(0, 32)}`;
+  return `${bucket}:${createHash("sha256").update(`${ipBackstopKey(ip)}:${salt}`).digest("hex").slice(0, 32)}`;
+}
+
+async function ipRateLimit(req: Request, bucket: string, windowSeconds: number, max: number): Promise<boolean> {
+  const ip = clientIp(req);
+  if (!ip) return true;
+  try {
+    const { data } = await createServiceClient().rpc("hit_rate_limit", {
+      p_subject: ipSubject(ip, bucket),
+      p_window_seconds: windowSeconds,
+      p_max: max,
+    });
+    return data !== false;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -73,18 +88,20 @@ function ipSubject(ip: string): string {
  * Schleifen bremsen, nicht die App abschalten, wenn die Zählung selbst ausfällt.
  */
 export async function appRateLimit(req: Request): Promise<boolean> {
-  const ip = clientIp(req);
-  if (!ip) return true;
-  try {
-    const { data } = await createServiceClient().rpc("hit_rate_limit", {
-      p_subject: ipSubject(ip),
-      p_window_seconds: RATE_WINDOW_SECONDS,
-      p_max: RATE_MAX_PER_IP,
-    });
-    return data !== false;
-  } catch {
-    return true;
-  }
+  return ipRateLimit(req, "app-ip", RATE_WINDOW_SECONDS, RATE_MAX_PER_IP);
+}
+
+const SEARCH_WINDOW_SECONDS = 60;
+const SEARCH_MAX_PER_IP = 60;
+
+/**
+ * Eigene Grenze der Suche je IP, zusätzlich zu appRateLimit: Jede neue Suche fragt die Datenbank (gleiche
+ * Suchen kommen aus dem Cache). 60 in der Minute reichen, weil App und Web erst nach einer kurzen Tipp-Pause
+ * fragen; im Hotel-WLAN teilen sich mehrere Gäste die Grenze. Darüber antwortet die Route mit 429, und die
+ * App sucht dann in den Namen am Gerät. Fällt offen aus wie appRateLimit.
+ */
+export async function appSearchRateLimit(req: Request): Promise<boolean> {
+  return ipRateLimit(req, "app-search", SEARCH_WINDOW_SECONDS, SEARCH_MAX_PER_IP);
 }
 
 /**

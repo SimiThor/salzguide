@@ -5,12 +5,12 @@
 // (viewerCanSeePro / appCanSeePro) und gibt es als Wert herein. Der Wert gehört in jeden Cache-Schlüssel,
 // sonst bekäme ein Gast die Fassung eines Pro-Kunden.
 //
-// Noch ruft niemand diese Funktionen auf (Etappe 2: nur Daten). Die Schnittstelle mit Rate-Limit kommt in
-// Etappe 3, dann für Web und App aus derselben Quelle.
+// App: /api/app/v1/explore/home und /api/app/v1/explore/search. Das Web ruft dieselben Funktionen.
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "./supabase/service";
-import { EXPLORE_REVALIDATE, SPOTS_TAG } from "./spots";
+import { EXPLORE_REVALIDATE, SPOTS_TAG, loadExploreData } from "./spots";
+import { buildExploreHome, type ExploreHome, type FeedSpotFact } from "./explore-feed";
 import { LOCALE_CODES } from "@/i18n/locales";
 import {
   EMPTY_SEARCH,
@@ -18,39 +18,12 @@ import {
   parseSearchResult,
   searchCacheKey,
   pickText,
+  type ExploreHomeConfig,
   type ExploreSearchResult,
   type Season,
 } from "./explore-home-shape";
 
-export interface ExploreRegion {
-  key: string;
-  name: string;
-  line: string | null;
-  driveMinutes: number | null;
-  minSpots: number;
-  coverSummer: string | null;
-  coverWinter: string | null;
-}
-
-export interface ExploreIdea {
-  key: string;
-  placement: "ideas" | "first_visit";
-  kind: "spots" | "tours" | "events";
-  seasons: Season[];
-  title: string;
-  line: string | null;
-  coverSpot: string | null;
-  matchCategories: string[];
-  /** IDs freier, veröffentlichter Spots in Reihenfolge. Pro-Spots fallen schon beim Lesen weg. */
-  spotIds: string[];
-}
-
-export interface ExploreHomeConfig {
-  regions: ExploreRegion[];
-  /** Ort (spots.area) -> Region. Orte ohne Eintrag gehören zu keiner Region. */
-  areaRegion: Record<string, string>;
-  ideas: ExploreIdea[];
-}
+export type { ExploreHomeConfig, ExploreIdea, ExploreRegion } from "./explore-home-shape";
 
 // Die Config liegt ohne Pro-Stufe im Cache und darf darum nur freie Spots nennen: Auch die ID eines
 // Geheimtipps ist geheim (aus ihr liesse sich ohne LOCKED_PIN_SALT der Versatz seines Pins ableiten, locked-pins.ts).
@@ -121,6 +94,52 @@ export const loadExploreHomeConfig = (locale: string): Promise<ExploreHomeConfig
     revalidate: EXPLORE_REVALIDATE,
   })();
 
+// Ort, Saisonen und Kategorien JEDES veröffentlichten Spots, auch der Geheimtipps. Bleibt am Server: Daraus
+// rechnet buildExploreHome Zahlen und Listen, ausgeliefert wird nur sein Ergebnis.
+async function querySpotFacts(): Promise<FeedSpotFact[]> {
+  const { data, error } = await createServiceClient()
+    .from("spots")
+    .select("id, slug, is_pro, area, seasons, spot_categories(categories(key, season))")
+    .eq("status", "published");
+  if (error) throw new Error(`explore spot facts: ${error.message}`);
+  return (data ?? []).map((s) => {
+    const links = (s.spot_categories ?? []) as {
+      categories: { key: string; season: string } | { key: string; season: string }[] | null;
+    }[];
+    return {
+      id: s.id,
+      slug: s.slug,
+      isPro: s.is_pro === true,
+      area: s.area ?? null,
+      seasons: s.seasons ?? [],
+      categories: links.flatMap((l) => (Array.isArray(l.categories) ? l.categories : l.categories ? [l.categories] : [])),
+    };
+  });
+}
+
+const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts"], {
+  tags: [SPOTS_TAG],
+  revalidate: EXPLORE_REVALIDATE,
+});
+
+/**
+ * Die Startseite für Sommer und Winter. canSeePro kommt vom Aufrufer (außerhalb des Caches) und wählt die
+ * Katalog-Fassung. Gerechnet wird je Anfrage aus drei gecachten Teilen; die Rechnung selbst ist klein. Ein
+ * äußerer unstable_cache würde die inneren Caches nicht lesen (Next liest verschachtelt nicht) und bei jedem
+ * Ablauf alles frisch abfragen.
+ */
+export async function loadExploreHome(locale: string, canSeePro: boolean): Promise<ExploreHome> {
+  const [config, facts, catalog] = await Promise.all([
+    loadExploreHomeConfig(locale),
+    loadSpotFacts(),
+    loadExploreData(locale, canSeePro),
+  ]);
+  // loadExploreData liefert bei einem Datenbankfehler still eine leere Liste. Ohne Karten wäre der Feed leer.
+  if (catalog.spots.length === 0) throw new Error("explore home: Katalog leer");
+  const cards = new Set(catalog.spots.filter((s) => !s.locked).map((s) => s.slug));
+  return buildExploreHome({ config, facts, shelves: catalog.categories, cards, canSeePro });
+}
+
 async function querySearch(locale: string, q: string, season: Season | null, canSeePro: boolean) {
   const { data, error } = await createServiceClient().rpc("search_explore", {
     p_lang: locale,
@@ -148,7 +167,7 @@ export async function searchExplore(
   if (!q || !LOCALE_CODES.includes(locale)) return EMPTY_SEARCH;
   const key = searchCacheKey(q);
   if (!key) return EMPTY_SEARCH;
-  // Achtung: Ohne Rate-Limit davor nicht an eine Route hängen (kommt in Etappe 3).
+  // Achtung: Nur hinter einer eigenen Such-Grenze aufrufen (appSearchRateLimit), die Suche fragt die Datenbank.
   return unstable_cache(() => querySearch(locale, key, season, canSeePro),
     ["explore-search", locale, season ?? "all", canSeePro ? "pro" : "public", key],
     { tags: [SPOTS_TAG], revalidate: EXPLORE_REVALIDATE },
