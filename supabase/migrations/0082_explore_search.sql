@@ -14,7 +14,8 @@
 -- weit darüber, kommt eine gespeicherte Suchspalte mit Trigramm-Index dazu (jetzt bewusst nicht: das hieße, die viel
 -- beschriebene Tabelle spot_translations umzubauen).
 --
--- Reihenfolge: nach 0081, vor dem Merge des Codes, der sie aufruft.
+-- Reihenfolge: nach 0081, vor dem Merge des Codes, der sie aufruft. Darf erneut eingespielt werden (alles
+-- "if not exists", "or replace", "on conflict do nothing").
 
 create extension if not exists unaccent with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
@@ -313,14 +314,20 @@ begin
            exists (select 1 from explore_area_regions ar where ar.area = c.area and ar.region_key = any (v_regs)) as in_reg
       from cand c
   ), ranked as (
-    -- Kategorie UND Region ("baden gastein") vor nur einem von beiden.
+    -- Punkte addieren sich: ein See, der "See" auch im Text hat, steht vor einem Text, der nur "kein See" sagt.
+    -- Kategorie UND Region gesucht ("wandern pongau"): ohne Treffer im Titel oder Text müssen beide passen, wie
+    -- bei der Zahl der Geheimtipps unten. Sonst kämen Wanderungen aus der Stadt und Spots aus Pongau ohne Wanderung.
     select s.*,
-           case when s.in_title then 3.0 when s.in_text then 2.0
-                when s.in_cat and s.in_reg then 1.8 when s.in_cat then 1.5 when s.in_reg then 1.0 else 0 end
-           + case when s.lang = v_lang then 0.01 else 0 end as score
+           case when s.in_title then 3.0 when s.in_text then 2.0 else 0 end
+           + case when s.in_cat then 1.5 else 0 end
+           + case when s.in_reg then 1.0 else 0 end
+           + case when s.lang = v_lang then 0.01 else 0 end as score,
+           s.in_title or s.in_text
+             or (case when cardinality(v_cats) > 0 and cardinality(v_regs) > 0 then s.in_cat and s.in_reg
+                      else s.in_cat or s.in_reg end) as keep
       from scored s
   ), best as (
-    select distinct on (id) * from ranked where score >= 1 order by id, score desc
+    select distinct on (id) * from ranked where keep order by id, score desc
   ), top as (
     select * from best order by score desc, title limit v_lim
   )
