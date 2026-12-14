@@ -140,4 +140,13 @@ update public.explore_regions r set cover_winter = null, updated_at = now()
    and not exists (select 1 from public.spots s join public.explore_area_regions ar on ar.area = s.area
                     where s.id = r.cover_winter and ar.region_key = r.key);
 
+-- ── Titelbild "Eine Stimme im Ohr" ──────────────────────────────────────────────────────────────────────────────
+-- Die Kachel steht im Sommer und im Winter, ihr Titelbild (Kapuzinerberg) ist aber nur ein Sommer-Spot: Im Winter
+-- fiel das Bild weg und nur das Emoji blieb (Anton 15.12.2026). Der Dom ist in beiden Saisonen frei und passt zu den
+-- Hörtouren durch die Altstadt. Nur ändern, solange noch der Kapuzinerberg eingetragen ist (im Admin Gewähltes bleibt).
+update public.explore_ideas i set cover_spot = d.id, updated_at = now()
+  from public.spots d
+ where i.key = 'touren' and d.slug = 'dom-zu-salzburg'
+   and (i.cover_spot is null or i.cover_spot = (select k.id from public.spots k where k.slug = 'kapuzinerberg'));
+
 commit;

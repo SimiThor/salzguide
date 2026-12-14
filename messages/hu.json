@@ -322,6 +322,8 @@
       "winter-action": "Adrenalin"
     },
     "driveTime": "{minutes} perc Salzburg városától",
+    "driveShort": "{minutes} perc",
+    "driveFrom": "Autóval Salzburg városától",
     "secretsCount": "{count, plural, one {# titkos hely} other {# titkos hely}}",
     "secretsLine": "Azok a helyek, amelyek mellett máskor csak elhajtanál. Pro-val nyitva.",
     "showMap": "Térkép",

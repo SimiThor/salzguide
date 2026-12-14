@@ -322,6 +322,8 @@
       "winter-action": "Action"
     },
     "driveTime": "{minutes} min de la ville de Salzbourg",
+    "driveShort": "{minutes} min",
+    "driveFrom": "En voiture depuis la ville de Salzbourg",
     "secretsCount": "{count, plural, one {# spot secret} other {# spots secrets}}",
     "secretsLine": "Les spots devant lesquels tu passes sans les voir. Ouverts avec Pro.",
     "showMap": "Carte",

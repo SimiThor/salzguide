@@ -78,15 +78,16 @@ function SeasonFeed({
     <div data-only={season} className="space-y-10 md:space-y-12">
       {home.regions.length > 0 && (
         <section aria-labelledby={`feed-where-${season}`}>
-          <FeedHeading id={`feed-where-${season}`}>{t("feedWhere")}</FeedHeading>
+          <FeedHeading id={`feed-where-${season}`} sub={t("driveFrom")}>{t("feedWhere")}</FeedHeading>
           <FeedRow cols={3}>
             {home.regions.map((r, i) => (
               <RegionTile
                 key={r.key}
                 href={`/region/${r.key}`}
                 name={r.name}
-                // Fahrzeit immer ab der Stadt Salzburg; die Stadt selbst hat keine und zeigt ihre Zeile (Anton 14.12.2026).
-                sub={r.driveMinutes == null ? r.line : t("driveTime", { minutes: r.driveMinutes })}
+                // Auf der Kachel nur „40 min": Wovon aus, sagt einmal die Zeile unter der Überschrift (Anton 15.12.2026,
+                // kurze Untertitel auf jedem Gerät). Die Stadt hat keine Fahrzeit und zeigt ihre kurze Zeile.
+                sub={r.driveMinutes == null ? r.line : t("driveShort", { minutes: r.driveMinutes })}
                 cover={cover(r.coverSlug, r.slugs)}
                 pins={r.slugs}
                 eager={i < 3}

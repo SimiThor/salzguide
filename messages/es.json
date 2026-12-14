@@ -322,6 +322,8 @@
       "winter-action": "Acción"
     },
     "driveTime": "{minutes} min desde la ciudad de Salzburgo",
+    "driveShort": "{minutes} min",
+    "driveFrom": "En coche desde la ciudad de Salzburgo",
     "secretsCount": "{count, plural, one {# lugar secreto} other {# lugares secretos}}",
     "secretsLine": "Los lugares por los que normalmente pasas de largo. Abiertos con Pro.",
     "showMap": "Mapa",
