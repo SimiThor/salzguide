@@ -92,6 +92,7 @@ export default function SelectionView({
             pins={[]}
             from={from}
             gate={{ label: `🤫 ${cat?.title ?? ""}`, subtitle: t("gateHere", { count: lockedSpots.length }) }}
+            variant="row"
           />
         </div>
       )}

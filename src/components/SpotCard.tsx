@@ -1,6 +1,6 @@
 // Spot-Karte im iOS-Stil (docs/10). Presentational — keine Hooks.
-// Pro + gesperrt -> "🤫 Geheimtipp"-Badge + verschleierter Titel + Blur-Vorschau
-// (LockedMedia, gleiche Darstellung wie Spot-Sheet und Audio-Guide).
+// Pro + gesperrt -> unscharfe Vorschau mit großem 🤫 in der Mitte, darunter nur „Geheimtipp" (Anton 15.12.2026:
+// so wie in der App; vorher Abzeichen oben links plus geschwärzter Platzhalter-Titel, also zweimal dasselbe).
 // Bilder via next/image (AVIF/WebP + responsive + lazy) -> effizientes Laden.
 // Das Erscheinen des Fotos (Schimmer + weiche Blende) macht SmoothImage, damit eine
 // Reihe Karten nicht sechsmal einzeln aufblitzt.
@@ -58,7 +58,7 @@ export default function SpotCard({
         <LockedMedia
           previewUrl={previewUrl}
           emoji={emoji}
-          label={lockedLabel}
+          mark
           eager={eager}
           className="aspect-[4/3] w-full rounded-card shadow-sm"
           data-carousel-media
@@ -86,12 +86,10 @@ export default function SpotCard({
       )}
 
       <div className="pt-2">
-        <h3
-          className={`hyphens-auto text-[15px] font-semibold text-ink [overflow-wrap:break-word] ${
-            locked ? "select-none blur-[5px]" : ""
-          }`}
-        >
-          {locked ? "••••• •••" : title}
+        <h3 className="hyphens-auto text-[15px] font-semibold text-ink [overflow-wrap:break-word]">
+          {/* Das 🤫 steht schon groß im Bild: unter der Karte nur das Wort. Alle 13 Übersetzungen von lockedLabel
+              beginnen mit „🤫 ". */}
+          {locked ? lockedLabel.replace(/^🤫\s*/u, "") : title}
         </h3>
         {/* Immer der ganze Satz, nie „…" (Anton 15.12.2026): lieber eine Zeile mehr als ein halber Satz. Ohne
             Silbentrennung („Hausber-ge" sah schlimm aus), nur ein Notumbruch für ein Wort breiter als die Karte. */}

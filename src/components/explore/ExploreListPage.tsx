@@ -100,6 +100,7 @@ export default async function ExploreListPage({
                   pins={[]}
                   from={from}
                   gate={gate}
+                  variant="row"
                 />
               </div>
             )}
