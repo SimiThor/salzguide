@@ -41,6 +41,26 @@ const THEMES: readonly (readonly string[])[] = [
   ["Spazierweg", "Stadtspaziergang", "Altstadt & Gasse", "Park & Garten"],
 ];
 
+/**
+ * Kurzes Wort je Art (gleiche Reihenfolge wie THEMES), wenn die genaue Art nicht in eine Zeile passt
+ * („Winterwanderung", „Escursione in montagna"). So trägt JEDE Kachel ihr Wort (Anton 15.12.2026: „beim ersten
+ * Bild fehlt der Text, das schaut nicht sauber aus"), ohne getrenntes Wort und ohne Kachel ohne Text.
+ * Jedes Wort passt in die 76 px (labelFitsOneLine rechnet nach; was nicht passt, bliebe trotzdem nie leer stehen).
+ */
+const THEME_LABELS: readonly Record<string, string>[] = [
+  { de: "Wandern", en: "Hiking", it: "Trekking", fr: "Randonnée", es: "Senderismo", pt: "Caminhada", nl: "Wandelen", pl: "Wędrówki", cs: "Turistika", sk: "Turistika", hu: "Túrázás", zh: "徒步", ko: "하이킹" },
+  { de: "See", en: "Lake", it: "Lago", fr: "Lac", es: "Lago", pt: "Lago", nl: "Meer", pl: "Jezioro", cs: "Jezero", sk: "Jazero", hu: "Tó", zh: "湖泊", ko: "호수" },
+  { de: "Einkehr", en: "Food", it: "Ristoro", fr: "Restaurant", es: "Comer", pt: "Comer", nl: "Eten", pl: "Jedzenie", cs: "Jídlo", sk: "Jedlo", hu: "Étkezés", zh: "美食", ko: "맛집" },
+  { de: "Aussicht", en: "Viewpoint", it: "Panorama", fr: "Panorama", es: "Mirador", pt: "Miradouro", nl: "Uitzicht", pl: "Widok", cs: "Vyhlídka", sk: "Vyhliadka", hu: "Kilátó", zh: "观景", ko: "전망" },
+  { de: "Klamm", en: "Gorge", it: "Gola", fr: "Gorge", es: "Garganta", pt: "Garganta", nl: "Kloof", pl: "Wąwóz", cs: "Soutěska", sk: "Tiesňava", hu: "Szurdok", zh: "峡谷", ko: "협곡" },
+  { de: "Spaziergang", en: "Walk", it: "Passeggiata", fr: "Balade", es: "Paseo", pt: "Passeio", nl: "Wandeling", pl: "Spacer", cs: "Procházka", sk: "Prechádzka", hu: "Séta", zh: "散步", ko: "산책" },
+];
+
+function textFits(label: string): boolean {
+  const width = [...label].reduce((w, ch) => w + (WIDE_CHAR.test(ch) ? WIDE_CHAR_PX : CHAR_PX), 0);
+  return width <= TILE_TEXT_WIDTH_PX;
+}
+
 // Innerhalb einer Art: erst Antons Stufe aus dem Admin (Highlight vor Stark vor Normal), dann
 // die Geheimtipps im engen Sinn. Setzt jemand später Highlights, rücken die von selbst nach vorn.
 const FAME_RANK: Record<string, number> = {
@@ -141,7 +161,8 @@ export async function getProShowcase(
   // Klappt das nicht oder ist die Menge leer, gilt der gewöhnliche Eintrag ohne Herkunft (nie falsch sortiert gecacht).
   const near = scope ? await scopeSlugs(scope, locale, season) : null;
   const scoped = scope && near && near.size > 0 ? scope : null;
-  const parts = ["pro-showcase", locale, season, ...(scoped ? [scoped.kind, scoped.key] : [])];
+  // "v3": Seit 15.12.2026 trägt jede Kachel ihre Beschriftung; alte Einträge im Daten-Cache (überlebt Deploys) gelten nicht.
+  const parts = ["pro-showcase-v3", locale, season, ...(scoped ? [scoped.kind, scoped.key] : [])];
   return unstable_cache(() => queryProShowcase(locale, season, scoped ? (near as Set<string>) : new Set<string>()), parts, {
     tags: [SPOTS_TAG],
     revalidate: EXPLORE_REVALIDATE,
@@ -208,16 +229,24 @@ async function queryProShowcase(
   // die zweitbeliebteste Art statt der beliebtesten. Nur das Zerhacken WORTE stört: Ein Umbruch
   // am Leerzeichen („Lac de montagne") ist in Ordnung, deshalb zählt das längste Wort.
   const picked: Row[] = [];
-  for (const subtypes of THEMES) {
+  const labels = new Map<Row, string | null>();
+  for (const [ti, subtypes] of THEMES.entries()) {
     const candidates = inSeason
       .filter((r) => r.subtype && subtypes.includes(r.subtype) && !picked.includes(r))
       .sort(byRank(subtypes));
-    // Fällt nichts in eine Zeile, bleibt der beste Kandidat, aber ohne Beschriftung (unten): Das Motiv
-    // verkauft auch ohne Wort, ein getrenntes „Winterwan-derung" nicht (Anton 12.09. und 15.12.2026).
+    // Nur Spots, deren Beschriftung ganz in eine Zeile passt. Passt in einer Art keiner, fällt die Art weg und die
+    // nächste rückt nach: Jede Kachel trägt ihr Wort, nie eine ohne (Anton 15.12.2026: „beim ersten Bild fehlt der
+    // Text, das schaut nicht sauber aus") und nie ein getrenntes „Winterwan-derung" (Anton 12.09.2026).
+    // Bevorzugt ein Spot, dessen genaue Art in eine Zeile passt („Café", „Fotospot"); sonst der beste mit dem kurzen
+    // Wort seiner Art („Wandern"). Herkunft (`near`) zuerst.
     const fits = (r: Row) => labelFitsOneLine(r.subtype, locale);
     const nearby = candidates.filter((r) => near.has(r.slug));
     const pick = nearby.find(fits) ?? nearby[0] ?? candidates.find(fits) ?? candidates[0];
-    if (pick) picked.push(pick);
+    if (pick) {
+      picked.push(pick);
+      const themeWord = THEME_LABELS[ti]?.[locale] ?? THEME_LABELS[ti]?.de ?? null;
+      labels.set(pick, fits(pick) ? (factSubtype(pick.subtype, locale) ?? themeWord) : themeWord && textFits(themeWord) ? themeWord : null);
+    }
   }
   if (picked.length === 0) return null;
   // Die Motive von dort vorn, sonst bleibt die Reihenfolge der Arten (Array.sort ist stabil).
@@ -243,7 +272,7 @@ async function queryProShowcase(
     tiles: picked.slice(0, TILE_MAX).map((p, i) => ({
       key: `tile-${i}`,
       previewUrl: heroPreviewFromMedia(mediaBySlug.get(p.slug)),
-      label: labelFitsOneLine(p.subtype, locale) ? (factSubtype(p.subtype, locale) ?? null) : null,
+      label: labels.get(p) ?? null,
     })),
   };
 }
