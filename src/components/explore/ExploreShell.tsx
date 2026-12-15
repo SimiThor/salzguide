@@ -73,6 +73,34 @@ export type ExploreSelection =
   /** Eine Reihe ohne eigene Seite ganz zeigen (z. B. Deine Geheimtipps am Handy). */
   | { kind: "list"; title: string; slugs: string[] };
 
+/** Auswahl aus der Adresse. Rein, also auch beim Server-Render: Ein geteilter Link (?kategorie=, ?suche=) zeigt so
+ *  schon im ersten Bild die Kategorie bzw. das Gerüst der Suche, statt kurz die Startseite (Review 15.12.2026).
+ *  ?liste= hängt an Spots aus dem History-Eintrag und ist darum erst im Browser lesbar (fromHistory). */
+function selectionFromUrl(
+  get: (k: string) => string | null,
+  categories: ExploreCategory[],
+  season: Season,
+  fromHistory: HistoryState | null,
+): ExploreSelection | null {
+  const kat = get("kategorie");
+  if (kat) {
+    const cat =
+      categories.find((c) => c.key === kat && c.season === season && c.slugs.length > 0) ??
+      categories.find((c) => c.key === kat && c.slugs.length > 0);
+    return cat ? { kind: "category", key: cat.key, season: cat.season as Season } : null;
+  }
+  const q = get("suche");
+  if (q) {
+    const kept = fromHistory?.sgSel;
+    return kept?.kind === "search" && kept.q === q ? kept : { kind: "search", q, slugs: [], lockedCount: 0, pending: true };
+  }
+  if (get("liste")) {
+    const kept = fromHistory?.sgSel;
+    return kept?.kind === "list" ? kept : null;
+  }
+  return null;
+}
+
 type ShellValue = {
   season: Season;
   setSeason: (s: Season) => void;
@@ -127,21 +155,35 @@ export default function ExploreShell({
   children: ReactNode;
 }) {
   const t = useTranslations("Explore");
-  const [season, setSeasonState] = useState<Season>(initialSeason);
-  const [selection, setSelection] = useState<ExploreSelection | null>(null);
+  const params = useSearchParams();
+  // Erstes Bild schon mit der Auswahl aus der Adresse; eine Kategorie der anderen Saison bringt ihre Saison mit.
+  const [initialSelection] = useState(() => selectionFromUrl((k) => params.get(k), categories, initialSeason, null));
+  const [season, setSeasonState] = useState<Season>(
+    initialSelection?.kind === "category" ? initialSelection.season : initialSeason,
+  );
+  const [selection, setSelection] = useState<ExploreSelection | null>(initialSelection);
   const isPhone = usePhone();
+  // Hat der Link die Saison gewechselt, merken wie jede andere Wahl (Cookie), sonst stünde nach „‹" und Neuladen
+  // wieder die alte Saison da.
+  useEffect(() => {
+    if (initialSelection?.kind === "category" && initialSelection.season !== initialSeason) {
+      writeStoredSeason(initialSelection.season);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim ersten Bild
+  }, []);
 
   // Nur noch für Wahlen von vor dem Cookie (localStorage): einmal übernehmen und als Cookie merken, danach
   // kennt der Server sie. Sonst ist hier nichts zu tun, die Saison stimmt schon im ersten Bild.
   useEffect(() => {
     const s = readSeasonChoice();
-    if (s && s !== initialSeason) {
+    // Ein Kategorie-Link bringt seine Saison mit, die alte Wahl tritt dann zurück.
+    if (s && s !== initialSeason && initialSelection?.kind !== "category") {
       void Promise.resolve().then(() => {
         setSeasonState(s);
         writeStoredSeason(s);
       });
     }
-  }, [initialSeason]);
+  }, [initialSeason, initialSelection]);
 
   const bySlug = useMemo(() => new Map(spots.map((s) => [s.slug, s])), [spots]);
   const selectionRef = useRef<ExploreSelection | null>(null);
@@ -160,7 +202,6 @@ export default function ExploreShell({
   }, []);
 
   // ── Karte am Handy: ?ansicht=karte ──────────────────────────────────────────────────────────
-  const params = useSearchParams();
   const pathname = usePathname();
   const mapView = params.get("ansicht") === "karte";
   // Haben WIR die Karte geöffnet (dann ist Zurück der Weg zurück), oder kam jemand direkt mit dem Link? Der Merker
@@ -229,20 +270,12 @@ export default function ExploreShell({
   const searchParam = params.get("suche");
   const listParam = params.get("liste");
   useEffect(() => {
-    const state = window.history.state as HistoryState;
-    let next: ExploreSelection | null = null;
-    if (katParam) {
-      const cat =
-        categories.find((c) => c.key === katParam && c.season === season && c.slugs.length > 0) ??
-        categories.find((c) => c.key === katParam && c.slugs.length > 0);
-      if (cat) next = { kind: "category", key: cat.key, season: cat.season as Season };
-    } else if (searchParam) {
-      const kept = state?.sgSel;
-      next = kept?.kind === "search" && kept.q === searchParam ? kept : { kind: "search", q: searchParam, slugs: [], lockedCount: 0, pending: true };
-    } else if (listParam) {
-      const kept = state?.sgSel;
-      if (kept?.kind === "list") next = kept;
-    }
+    const next = selectionFromUrl(
+      (k) => (k === "kategorie" ? katParam : k === "suche" ? searchParam : k === "liste" ? listParam : null),
+      categories,
+      season,
+      window.history.state as HistoryState,
+    );
     void Promise.resolve().then(() => {
       setSelection((cur) => (selectionId(cur) === selectionId(next) ? cur : next));
       if (next?.kind === "category" && next.season !== season) {
