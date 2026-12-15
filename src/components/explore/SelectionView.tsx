@@ -8,7 +8,9 @@ import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import { useProGate } from "@/components/ProGate";
 import { ChevronLeft } from "@/components/icons";
 import type { ExploreSelection } from "./ExploreShell";
+import { MAX_TEASERS, mixTeasers } from "@/lib/explore-feed";
 import FeedSpotCard from "./FeedSpotCard";
+import SecretsTile from "./SecretsTile";
 
 export default function SelectionView({
   selection,
@@ -37,6 +39,15 @@ export default function SelectionView({
         ? selection.title
         : t("searchResultsFor", { q: selection.q });
   const locked = selection.kind === "search" ? selection.lockedCount : 0;
+  // Kategorie: wie eine Region (ExploreListPage) zuerst offene Spots, höchstens MAX_TEASERS Geheimtipps dazwischen und nie mehr
+  // als offene daneben, der Rest als EINE Kachel am Ende. Vorher kamen sie in der Reihenfolge des Katalogs, und im Winter
+  // begannen „Skihütten & Cafés" mit drei verschwommenen Geheimtipps hintereinander (Anton 15.12.2026).
+  const isCategory = selection.kind === "category";
+  const openSpots = isCategory ? spots.filter((s) => !s.locked) : spots;
+  const lockedSpots = isCategory ? spots.filter((s) => s.locked) : [];
+  const teaserCount = Math.min(MAX_TEASERS, openSpots.length, lockedSpots.length);
+  const grid = isCategory ? mixTeasers(openSpots, lockedSpots.slice(0, teaserCount)) : spots;
+  const rest = lockedSpots.slice(teaserCount);
   // Pro-Hinweis-Messpunkt: Suche nur für Suchtreffer, sonst ist es ein Geheimtipp in einer Liste.
   const from = selection.kind === "search" ? "explore_search" : "explore_secrets";
 
@@ -51,12 +62,39 @@ export default function SelectionView({
         {t("backToExplore")}
       </button>
       <h2 className="text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h2>
-      <p className="mb-4 mt-1 text-[13px] font-medium text-muted">{t("resultCount", { count: spots.length })}</p>
+      <p className="mb-4 mt-1 text-[13px] font-medium text-muted">
+        {selection.kind === "search" && selection.pending ? "\u00a0" : t("resultCount", { count: spots.length })}
+      </p>
+      {selection.kind === "search" && selection.pending && (
+        // Geteilter Link mit ?suche=: Die Treffer laden noch. Gerüst in der Form des Rasters, nie ein leerer Moment.
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i}>
+              <div className="sg-skeleton aspect-[4/3] w-full rounded-[16px]" />
+              <div className="sg-skeleton mt-3 h-4 w-2/3 rounded" />
+              <div className="sg-skeleton mt-2 h-3 w-5/6 rounded" />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4" data-pins={spots.map((s) => s.slug).join(" ")}>
-        {spots.map((s, i) => (
+        {grid.map((s, i) => (
           <FeedSpotCard key={s.slug} spot={s} grid eager={i < 4} from={from} />
         ))}
       </div>
+      {rest.length > 0 && (
+        <div className="-mx-4 mt-8 md:-mx-6">
+          <SecretsTile
+            title={t("ideaSecrets", { count: rest.length })}
+            line={t("secretsLine")}
+            lockedLabel={t("lockedLabel")}
+            previews={[rest[0]?.previewUrl ?? null]}
+            pins={[]}
+            from={from}
+            gate={{ label: `🤫 ${cat?.title ?? ""}`, subtitle: t("gateHere", { count: lockedSpots.length }) }}
+          />
+        </div>
+      )}
       {locked > 0 && (
         <button
           type="button"
@@ -72,7 +110,9 @@ export default function SelectionView({
           </span>
         </button>
       )}
-      {spots.length === 0 && locked === 0 && <p className="text-sm text-muted">{t("empty")}</p>}
+      {spots.length === 0 && locked === 0 && !(selection.kind === "search" && selection.pending) && (
+        <p className="text-sm text-muted">{t("empty")}</p>
+      )}
     </section>
   );
 }

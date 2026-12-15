@@ -7,6 +7,10 @@
 //   wird: Wer nur durch die Liste blättert, lädt kein Mapbox.
 // - Ab md (Tablet, Laptop, grosser Bildschirm): Liste links, Karte rechts, immer beide sichtbar (wie Airbnb).
 //   Die Pins folgen den Karten, die gerade im Bild stehen ([data-pins] im Feed).
+// - Eine Auswahl (Kategorie aus der Suche, alle Treffer einer Suche, eine ganze Reihe) steht in der Adresse
+//   (?kategorie=, ?suche=, ?liste=): Browser-Zurück und „‹" führen gleich zurück, ein geteilter Link öffnet dieselbe
+//   Ansicht. Wie in der App ist sie eine eigene Seite: Auf der Karte steht oben im Sheet, was gezeigt wird, mit „‹",
+//   keine Kategorie-Zeile daneben (Anton 15.12.2026, Web und App gleich).
 //
 // Die Saison wählt der Besucher. Der Server liefert BEIDE Saisonen aus, CSS blendet die andere aus
 // (data-season, globals.css „ENTDECKEN"). Welche zu sehen ist, weiss der Server schon (Cookie, initialSeason):
@@ -16,7 +20,7 @@
 // per dynamic() nach.
 
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   createContext,
   useCallback,
@@ -34,12 +38,38 @@ import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import { readSeasonChoice, writeStoredSeason, type Season } from "@/lib/season";
 import SelectionView from "./SelectionView";
 
+/** Die Auswahl in der Adresse. Werte sind Schlüssel bzw. der Suchtext, nie Slugs (die stehen im History-Eintrag). */
+const SEL_PARAMS = ["kategorie", "suche", "liste"] as const;
+type HistoryState = { sgSel?: ExploreSelection | null; sgSelPushed?: boolean } | null;
+
+function selectionUrl(sel: ExploreSelection | null): URL {
+  const url = new URL(window.location.href);
+  for (const p of SEL_PARAMS) url.searchParams.delete(p);
+  if (sel?.kind === "category") url.searchParams.set("kategorie", sel.key);
+  else if (sel?.kind === "search") url.searchParams.set("suche", sel.q);
+  else if (sel?.kind === "list") url.searchParams.set("liste", "1");
+  return url;
+}
+/**
+ * Nur UNSERE Felder des History-Eintrags. Nie den ganzen window.history.state weiterreichen: Darin stehen Nexts eigene
+ * Felder (__NA, Baum der Seite), und mit ihnen übernimmt Next die Adresse nicht (useSearchParams bliebe alt, Zurück
+ * stellte eine falsche Seite her). Next ergänzt seine Felder selbst.
+ */
+type OwnState = NonNullable<HistoryState> & { sgMap?: boolean; sgMapFrom?: string };
+function ownState(extra: OwnState): OwnState {
+  const cur = (window.history.state ?? {}) as OwnState;
+  return { sgSel: cur.sgSel, sgSelPushed: cur.sgSelPushed, sgMap: cur.sgMap, sgMapFrom: cur.sgMapFrom, ...extra };
+}
+const selectionId = (sel: ExploreSelection | null) =>
+  !sel ? "" : sel.kind === "category" ? `c:${sel.season}:${sel.key}` : sel.kind === "search" ? `s:${sel.q}:${sel.pending ? 1 : 0}` : `l:${sel.title}`;
+
 const ExploreMapPane = dynamic(() => import("./ExploreMapPane"), { ssr: false });
 
 /** Was statt des Feeds in der Liste steht: eine Kategorie aus Suche/Karte oder alle Treffer einer Suche. */
 export type ExploreSelection =
   | { kind: "category"; key: string; season: Season }
-  | { kind: "search"; q: string; slugs: string[]; lockedCount: number }
+  /** pending: aus der Adresse wiederhergestellt (?suche=), die Treffer laden noch. */
+  | { kind: "search"; q: string; slugs: string[]; lockedCount: number; pending?: boolean }
   /** Eine Reihe ohne eigene Seite ganz zeigen (z. B. Deine Geheimtipps am Handy). */
   | { kind: "list"; title: string; slugs: string[] };
 
@@ -113,11 +143,20 @@ export default function ExploreShell({
     }
   }, [initialSeason]);
 
+  const bySlug = useMemo(() => new Map(spots.map((s) => [s.slug, s])), [spots]);
+  const selectionRef = useRef<ExploreSelection | null>(null);
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
   const setSeason = useCallback((s: Season) => {
     setSeasonState(s);
     writeStoredSeason(s);
     // Eine Kategorie gehört zu ihrer Saison; eine Suche bleibt stehen.
-    setSelection((cur) => (cur?.kind === "category" && cur.season !== s ? null : cur));
+    const cur = selectionRef.current;
+    if (cur?.kind === "category" && cur.season !== s) {
+      setSelection(null);
+      window.history.replaceState(ownState({ sgSel: null }), "", selectionUrl(null));
+    }
   }, []);
 
   // ── Karte am Handy: ?ansicht=karte ──────────────────────────────────────────────────────────
@@ -131,37 +170,115 @@ export default function ExploreShell({
   const openMap = useCallback(() => {
     const url = new URL(window.location.href);
     url.searchParams.set("ansicht", "karte");
-    window.history.pushState({ sgMap: true }, "", url);
+    // Die Auswahl (mit den Treffern einer Suche) reist mit: Zurück von der Karte braucht sie nicht neu zu laden.
+    // sgMapFrom: welche Auswahl beim Öffnen galt. Wird auf der Karte geleert („‹"), führt „Liste" nicht per Zurück auf
+    // den alten Eintrag (dort stünde die Auswahl wieder), sondern bleibt auf diesem.
+    window.history.pushState(
+      { sgMap: true, sgSel: (window.history.state as HistoryState)?.sgSel ?? null, sgMapFrom: selectionId(selectionRef.current) },
+      "",
+      url,
+    );
     pushedRef.current = true;
   }, []);
   const closeMap = useCallback(() => {
-    const state = window.history.state as { sgMap?: unknown } | null;
-    if (pushedRef.current || state?.sgMap === true) {
+    const state = window.history.state as { sgMap?: unknown; sgMapFrom?: string } | null;
+    const sameSelection = (state?.sgMapFrom ?? "") === selectionId(selectionRef.current);
+    if ((pushedRef.current || state?.sgMap === true) && sameSelection) {
       pushedRef.current = false;
       window.history.back();
       return;
     }
     const url = new URL(window.location.href);
     url.searchParams.delete("ansicht");
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(ownState({ sgMap: undefined }), "", url);
   }, []);
   // Wer per Browser-Zurück die Karte verlässt, hat den Eintrag schon verlassen.
   useEffect(() => {
     if (!mapView) pushedRef.current = false;
   }, [mapView, pathname]);
 
+  // Auswahl setzen = Adresse ändern. Eine neue Auswahl ist ein neuer History-Eintrag (Zurück führt zur Startseite);
+  // ein Wechsel innerhalb einer Auswahl ersetzt ihn. „‹" (null) geht per Zurück, wenn WIR den Eintrag angelegt haben,
+  // sonst (geteilter Link, Karte offen) wird die Adresse nur bereinigt.
   const select = useCallback(
     (s: ExploreSelection | null) => {
+      const state = (window.history.state ?? {}) as NonNullable<HistoryState>;
       setSelection(s);
       if (s?.kind === "category" && s.season !== season) {
         setSeasonState(s.season);
         writeStoredSeason(s.season);
       }
+      if (s) {
+        const url = selectionUrl(s);
+        if (state.sgSel) window.history.replaceState(ownState({ sgSel: s }), "", url);
+        else window.history.pushState({ sgSel: s, sgSelPushed: true }, "", url);
+      } else if (state.sgSelPushed && !(mapView && isPhone)) {
+        window.history.back();
+      } else {
+        window.history.replaceState(ownState({ sgSel: null, sgSelPushed: undefined }), "", selectionUrl(null));
+      }
       // Neue Auswahl: oben anfangen, sonst stünde man mitten in einer anderen Liste.
       window.scrollTo({ top: 0, behavior: "instant" });
     },
-    [season],
+    [season, mapView, isPhone],
   );
+
+  // Adresse -> Auswahl: beim Laden (geteilter Link) und bei Browser-Zurück/-Vor. Die Treffer einer Suche liegen im
+  // History-Eintrag; fehlen sie (frisch geöffneter Link), fragt die Suche sie neu an.
+  const katParam = params.get("kategorie");
+  const searchParam = params.get("suche");
+  const listParam = params.get("liste");
+  useEffect(() => {
+    const state = window.history.state as HistoryState;
+    let next: ExploreSelection | null = null;
+    if (katParam) {
+      const cat =
+        categories.find((c) => c.key === katParam && c.season === season && c.slugs.length > 0) ??
+        categories.find((c) => c.key === katParam && c.slugs.length > 0);
+      if (cat) next = { kind: "category", key: cat.key, season: cat.season as Season };
+    } else if (searchParam) {
+      const kept = state?.sgSel;
+      next = kept?.kind === "search" && kept.q === searchParam ? kept : { kind: "search", q: searchParam, slugs: [], lockedCount: 0, pending: true };
+    } else if (listParam) {
+      const kept = state?.sgSel;
+      if (kept?.kind === "list") next = kept;
+    }
+    void Promise.resolve().then(() => {
+      setSelection((cur) => (selectionId(cur) === selectionId(next) ? cur : next));
+      if (next?.kind === "category" && next.season !== season) {
+        setSeasonState(next.season);
+        writeStoredSeason(next.season);
+      }
+    });
+    // Unbekannter Schlüssel oder eine Reihe ohne ihre Spots (neu geladen): Adresse bereinigen statt leerer Liste.
+    if (!next && (katParam || listParam)) window.history.replaceState(ownState({ sgSel: null }), "", selectionUrl(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur die Adresse löst aus, nicht Saison oder Katalog
+  }, [katParam, searchParam, listParam]);
+
+  // Wiederhergestellte Suche: Treffer nachladen, dann im History-Eintrag merken (Zurück lädt nicht erneut).
+  const pendingQ = selection?.kind === "search" && selection.pending ? selection.q : null;
+  const locale = useLocale();
+  useEffect(() => {
+    if (!pendingQ) return;
+    const ctrl = new AbortController();
+    const url = `/api/explore/search?${new URLSearchParams({ q: pendingQ, season, lang: locale })}`;
+    fetch(url, { signal: ctrl.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<{ spots?: { slug: string }[]; lockedCount?: number }>) : null))
+      .catch(() => null)
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        const done: ExploreSelection = {
+          kind: "search",
+          q: pendingQ,
+          slugs: (res?.spots ?? []).map((h) => h.slug).filter((slug) => bySlug.has(slug)),
+          lockedCount: res?.lockedCount ?? 0,
+        };
+        setSelection((cur) => (cur?.kind === "search" && cur.q === pendingQ ? done : cur));
+        window.history.replaceState(ownState({ sgSel: done }), "", window.location.href);
+      });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- einmal je wiederhergestellter Suche
+  }, [pendingQ]);
 
   // ── Pins folgen der Liste (ab md) ──────────────────────────────────────────────────────────
   // Gemessen wird, welche [data-pins] gerade im mittleren Band des Fensters stehen (15 % von oben bis 25 % von
@@ -204,7 +321,6 @@ export default function ExploreShell({
   }, [measurePins]);
 
   const seasonSpots = useMemo(() => spots.filter((s) => s.seasons.includes(season)), [spots, season]);
-  const bySlug = useMemo(() => new Map(spots.map((s) => [s.slug, s])), [spots]);
 
   const selectionSlugs = useMemo(() => {
     if (!selection) return null;

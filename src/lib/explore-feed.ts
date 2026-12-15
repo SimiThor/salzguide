@@ -271,3 +271,19 @@ export function buildExploreHome(input: {
   }
   return out;
 }
+
+/**
+ * Offene Spots und Geheimtipps in einem Raster (Anton 15.12.2026: „sonst wirkt die Seite leer"): die ersten zwei
+ * offen, dann nach je zwei offenen ein Geheimtipp, übrige am Ende. Der Server gibt höchstens MAX_TEASERS mit, der
+ * Rest steht als Zahl in der Kachel am Ende. So zeigt die Seite, wie viel es hier gibt, ohne Wand aus Schlössern.
+ */
+export function mixTeasers<T>(open: T[], teasers: T[]): T[] {
+  const out: T[] = [];
+  let t = 0;
+  open.forEach((s, i) => {
+    out.push(s);
+    if (i % 2 === 1 && t < teasers.length) out.push(teasers[t++]);
+  });
+  while (t < teasers.length) out.push(teasers[t++]);
+  return out;
+}
