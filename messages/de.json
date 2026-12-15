@@ -369,7 +369,7 @@
     "driveTime": "{minutes} min ab Stadt Salzburg",
     "driveShort": "{minutes} min",
     "driveFrom": "Fahrzeit ab Stadt Salzburg",
-    "cityShort": "Altstadt",
+    "cityShort": "Stadt & Berge",
     "secretsCount": "{count, plural, one {# Geheimtipp} other {# Geheimtipps}}",
     "gateHere": "{count, plural, one {Hier wartet ein Geheimtipp auf dich. Mit Pro zeigen wir ihn dir.} other {Hier warten # Geheimtipps auf dich. Mit Pro zeigen wir sie dir.}}",
     "secretsLine": "Die Spots, an denen du sonst vorbeifährst. Mit Pro zeigen wir sie dir.",

@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min z mesta Salzburg",
     "driveShort": "{minutes} min",
     "driveFrom": "Čas jazdy z mesta Salzburg",
-    "cityShort": "Staré mesto",
+    "cityShort": "Mesto a hory",
     "secretsCount": "{count, plural, one {# tajný tip} few {# tajné tipy} many {# tajného tipu} other {# tajných tipov}}",
     "gateHere": "{count, plural, one {Čaká tu na teba # tajný tip. S Pro ti ho ukážeme.} few {Čakajú tu na teba # tajné tipy. S Pro ti ich ukážeme.} many {Čaká tu na teba # tajného tipu. S Pro ti ich ukážeme.} other {Čaká tu na teba # tajných tipov. S Pro ti ich ukážeme.}}",
     "secretsLine": "Spoty, popri ktorých inak prejdeš. S Pro ti ich ukážeme.",

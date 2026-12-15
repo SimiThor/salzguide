@@ -90,7 +90,9 @@ function SeasonFeed({
                 // Auf der Kachel nur „40 min": Wovon aus, sagt einmal die Zeile unter der Überschrift (Anton 15.12.2026,
                 // kurze Untertitel auf jedem Gerät). Die Stadt ist der Ausgangspunkt, keine Fahrzeit: ein ebenso kurzes
                 // Wort, damit alle Kacheln gleich gebaut sind.
-                sub={r.driveMinutes == null ? t("cityShort") : t("driveShort", { minutes: r.driveMinutes })}
+                // Die Stadt hat keine Fahrzeit: dort ihre Zeile aus der Datenbank („Stadt & Berge", 0086), dieselbe wie auf
+                // der Stadt-Seite (Anton 15.12.2026). cityShort nur als Rückfall, gleich lautend.
+                sub={r.driveMinutes == null ? r.line || t("cityShort") : t("driveShort", { minutes: r.driveMinutes })}
                 cover={cover(r.coverSlug, r.slugs, r.coverPhoto)}
                 pins={r.slugs}
                 eager={i < 3}

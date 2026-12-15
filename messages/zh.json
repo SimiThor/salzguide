@@ -326,7 +326,7 @@
     "driveTime": "距萨尔茨堡市区 {minutes} 分钟",
     "driveShort": "{minutes} 分钟",
     "driveFrom": "从萨尔茨堡市区驾车",
-    "cityShort": "老城",
+    "cityShort": "城区与群山",
     "secretsCount": "{count, plural, other {# 个秘密地点}}",
     "gateHere": "{count, plural, other {这里有 # 个秘密地点等着你。有了 Pro，我们带你去看。}}",
     "secretsLine": "那些你平时会开车路过的地方。有了 Pro，我们带你去看。",

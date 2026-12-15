@@ -326,7 +326,7 @@
     "driveTime": "{minutes} perc Salzburg városától",
     "driveShort": "{minutes} perc",
     "driveFrom": "Autóval Salzburg városától",
-    "cityShort": "Óváros",
+    "cityShort": "Város és hegyek",
     "secretsCount": "{count, plural, one {# titkos hely} other {# titkos hely}}",
     "gateHere": "{count, plural, one {Itt # titkos hely vár rád. A Pro-val megmutatjuk.} other {Itt # titkos hely vár rád. A Pro-val megmutatjuk őket.}}",
     "secretsLine": "Azok a helyek, amelyek mellett máskor csak elhajtanál. A Pro-val megmutatjuk őket.",

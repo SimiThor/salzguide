@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min da cidade de Salzburgo",
     "driveShort": "{minutes} min",
     "driveFrom": "De carro desde a cidade de Salzburgo",
-    "cityShort": "Centro histórico",
+    "cityShort": "Cidade e montanhas",
     "secretsCount": "{count, plural, one {# dica secreta} other {# dicas secretas}}",
     "gateHere": "{count, plural, one {Aqui espera-te uma dica secreta. Com o Pro, mostramos-ta.} other {Aqui esperam-te # dicas secretas. Com o Pro, mostramos-tas.}}",
     "secretsLine": "Os sítios por onde normalmente passas sem parar. Com o Pro, mostramos-te onde ficam.",

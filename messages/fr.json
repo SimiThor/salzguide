@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min de la ville de Salzbourg",
     "driveShort": "{minutes} min",
     "driveFrom": "En voiture depuis la ville de Salzbourg",
-    "cityShort": "Vieille ville",
+    "cityShort": "Ville et montagnes",
     "secretsCount": "{count, plural, one {# spot secret} other {# spots secrets}}",
     "gateHere": "{count, plural, one {Un spot secret t’attend ici. Avec Pro, on te le montre.} other {# spots secrets t’attendent ici. Avec Pro, on te les montre.}}",
     "secretsLine": "Les spots devant lesquels tu passes sans les voir. Avec Pro, on te les montre.",
