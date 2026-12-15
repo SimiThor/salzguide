@@ -11,6 +11,7 @@
 // GERÄTEGRÖSSEN: Die Listen kommen vollständig. Wie viele Karten eine Reihe zeigt, entscheidet das Gerät nach
 // seiner Breite (iPhone klein bis iPad, Mac, Web am Computer). Die Reihenfolge ist die des Servers.
 
+import type { AiOrigin } from "./ai-origin";
 import type { ExploreHomeConfig, Season } from "./explore-home-shape";
 
 export const FEED_SEASONS: readonly Season[] = ["summer", "winter"];
@@ -30,6 +31,14 @@ export interface FeedSpotFact {
   area: string | null;
   seasons: string[];
   categories: { key: string; season: string }[];
+  /** Weitere Fotos nach dem Titelbild, in Galerie-Reihenfolge. Nur bei freien Spots, bei Pro immer leer. */
+  morePhotos?: CoverPhoto[];
+}
+
+/** Ein anderes Foto als das Titelbild des Spots, mit seiner KI-Herkunft (Art. 50 KI-VO: das Label reist mit dem Bild). */
+export interface CoverPhoto {
+  url: string;
+  aiOrigin: AiOrigin | null;
 }
 
 /** Regal-Reihenfolge des Katalogs (loadExploreData.categories) für die Rangfolge im Feed. */
@@ -47,6 +56,9 @@ export interface HomeRegion {
   /** Fahrzeit ab Salzburg Stadt, null für die Stadt selbst. */
   driveMinutes: number | null;
   coverSlug: string | null;
+  /** Steht der Spot von coverSlug schon weiter oben (z. B. in „Für deinen ersten Besuch") und gibt es keinen anderen,
+   *  zeigt die Kachel dieses andere Foto desselben Spots statt seines Titelbilds. null = Titelbild. Neu am 15.12.2026. */
+  coverPhoto: CoverPhoto | null;
   /** Alle Spots der Region in dieser Saison, die der Betrachter öffnen darf, beste zuerst. */
   slugs: string[];
   /** Geheimtipps der Region in dieser Saison, die der Betrachter nicht öffnen darf. */
@@ -66,6 +78,8 @@ export interface HomeIdea {
   title: string;
   line: string | null;
   coverSlug: string | null;
+  /** Wie HomeRegion.coverPhoto. */
+  coverPhoto: CoverPhoto | null;
   /** Nur bei kind "spots": die Spots der Idee in dieser Saison. */
   slugs: string[];
   lockedCount: number;
@@ -128,6 +142,7 @@ export function buildExploreHome(input: {
 }): ExploreHome {
   const { config, facts, shelves, cards, canSeePro, lockedTokens } = input;
   const byId = new Map(facts.map((f) => [f.id, f]));
+  const bySlug = new Map(facts.map((f) => [f.slug, f]));
   const out = {} as ExploreHome;
 
   for (const season of FEED_SEASONS) {
@@ -160,10 +175,28 @@ export function buildExploreHome(input: {
       if (slugs.length >= MIN_FIRST_VISIT) firstVisit = { title: idea.title, slugs };
     }
     const taken = new Set<string>(firstVisit?.slugs ?? []);
-    const coverOf = (preferred: string | null, pool: string[]): string | null => {
-      const pick = (preferred && !taken.has(preferred) ? preferred : pool.find((s) => !taken.has(s))) ?? preferred ?? pool[0] ?? null;
-      if (pick) taken.add(pick);
-      return pick;
+    // Ist jeder passende Spot schon vergeben (Flachgau im Winter: ein einziger freier Spot, und der steht in „Für
+    // deinen ersten Besuch"), zeigt die Kachel ein ANDERES Foto desselben Spots: gleicher Ort, aber nie zweimal
+    // dasselbe Bild untereinander (Anton 15.12.2026: „schaut eintönig und langweilig aus"). Jedes Ersatzfoto nur einmal.
+    const usedPhotos = new Set<string>();
+    const coverOf = (preferred: string | null, pool: string[]): { coverSlug: string | null; coverPhoto: CoverPhoto | null } => {
+      const fresh = preferred && !taken.has(preferred) ? preferred : pool.find((s) => !taken.has(s));
+      if (fresh) {
+        taken.add(fresh);
+        return { coverSlug: fresh, coverPhoto: null };
+      }
+      // Alle vergeben: der erste Spot (eingetragener zuerst), der noch ein unbenutztes anderes Foto hat.
+      const photoOf = (slug: string) => {
+        const fact = bySlug.get(slug);
+        return (fact && !fact.isPro ? fact.morePhotos ?? [] : []).find((p) => !usedPhotos.has(p.url)) ?? null;
+      };
+      const candidates = [...(preferred ? [preferred] : []), ...pool];
+      const withPhoto = candidates.find((slug) => photoOf(slug) !== null);
+      const pick = withPhoto ?? candidates[0] ?? null;
+      if (!pick) return { coverSlug: null, coverPhoto: null };
+      const coverPhoto = withPhoto ? photoOf(withPhoto) : null;
+      if (coverPhoto) usedPhotos.add(coverPhoto.url);
+      return { coverSlug: pick, coverPhoto };
     };
 
     // Geheimtipps als getarnte Einträge, in der Rangfolge des Katalogs (er rankt sie unter ihrer Tarnung). Höchstens
@@ -193,12 +226,12 @@ export function buildExploreHome(input: {
       // Eine Region ohne einen einzigen offenen Spot wäre für Gäste eine Seite nur aus Schlössern.
       if (visible.length === 0 || members.length < r.minSpots) continue;
       const slugs = visible.map((f) => f.slug);
-      const cover = coverOf(
+      const { coverSlug, coverPhoto } = coverOf(
         freeSlug(season === "winter" ? r.coverWinter : r.coverSummer),
         visible.filter((f) => !f.isPro).map((f) => f.slug),
       );
       regions.push({
-        key: r.key, name: r.name, line: r.line, driveMinutes: r.driveMinutes, coverSlug: cover, slugs, lockedCount,
+        key: r.key, name: r.name, line: r.line, driveMinutes: r.driveMinutes, coverSlug, coverPhoto, slugs, lockedCount,
         ...teasers(members, slugs.length),
       });
     }
@@ -221,7 +254,7 @@ export function buildExploreHome(input: {
         line: idea.line,
         // Touren und Events haben keine eigenen Spots: Ist ihr Bild schon vergeben, nehmen sie einen anderen offenen
         // Spot aus derselben Region wie ihr eingetragenes Bild (Dom vergeben -> ein anderer Ort in der Stadt).
-        coverSlug: coverOf(freeSlug(idea.coverSpot), idea.kind === "spots" ? slugs : sameRegion(idea.coverSpot)),
+        ...coverOf(freeSlug(idea.coverSpot), idea.kind === "spots" ? slugs : sameRegion(idea.coverSpot)),
         slugs: idea.kind === "spots" ? slugs : [],
         lockedCount,
         ...(idea.kind === "spots" ? teasers(proOfIdea, slugs.length) : { teaserSlugs: [], tileSlug: null }),
