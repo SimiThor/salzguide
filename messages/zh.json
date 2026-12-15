@@ -869,5 +869,8 @@
         "text": "地点、徒步和导览，离线也能用"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, other {{region}：还有 # 个秘密地点等着你。}}}}"
   }
 }

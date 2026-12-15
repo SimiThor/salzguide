@@ -16,6 +16,7 @@ import { Bookmark, BookmarkFilled } from "./icons";
 import LockedMedia from "./LockedMedia";
 import SmoothImage from "./SmoothImage";
 import { useLoginGate } from "./auth/LoginGate";
+import { useSaveNudge } from "./SaveNudge";
 import SheetGrabber from "./SheetGrabber";
 import { useBodyDrag } from "./useBodyDrag";
 import { useViewportHeight } from "@/lib/viewport";
@@ -105,6 +106,7 @@ export default function SpotSheet({
   const tPro = useTranslations("Pro");
   const locale = useLocale();
   const gate = useLoginGate();
+  const nudge = useSaveNudge();
   // Stabile Viewport-Höhe: Vorher window.innerHeight an einem resize-Listener – und
   // iOS feuert resize bei jedem Leisten-Zug. Siehe lib/viewport.ts.
   const vh = useViewportHeight();
@@ -131,8 +133,9 @@ export default function SpotSheet({
       // URL – nach dem Login käme man sonst auf der nackten Karte raus.
       const r = await gate.run(
         { loggedIn, reason: "saveSpot", next: `/${locale}/spot/${spot.slug}` },
-        () => toggleSaved(spot.slug),
+        () => toggleSaved(spot.slug, locale),
       );
+      nudge.note(spot.slug, r);
       if (r && typeof r.saved === "boolean" && r.saved !== next) {
         onSavedChange?.(spot.slug, r.saved);
       }

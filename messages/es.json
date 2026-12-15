@@ -869,5 +869,8 @@
         "text": "Sitios, excursiones y tours, también sin conexión"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: aún te espera un lugar secreto.} other {{region}: aún te esperan # lugares secretos.}}}}"
   }
 }

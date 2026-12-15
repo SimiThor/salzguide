@@ -10,6 +10,7 @@ import { Bookmark, BookmarkFilled } from "./icons";
 import LockedMedia from "./LockedMedia";
 import SmoothImage from "./SmoothImage";
 import { useLoginGate } from "./auth/LoginGate";
+import { useSaveNudge } from "./SaveNudge";
 
 function X() {
   return (
@@ -45,6 +46,7 @@ export default function SpotCardDesktop({
   const tPro = useTranslations("Pro"); // Pro-Texte: eine Quelle, siehe SpotSheet.tsx
   const locale = useLocale();
   const gate = useLoginGate();
+  const nudge = useSaveNudge();
   const [, startTransition] = useTransition();
 
   function onSave() {
@@ -56,8 +58,9 @@ export default function SpotCardDesktop({
       // nach dem Login käme man sonst auf der nackten Karte raus.
       const r = await gate.run(
         { loggedIn, reason: "saveSpot", next: `/${locale}/spot/${spot.slug}` },
-        () => toggleSaved(spot.slug),
+        () => toggleSaved(spot.slug, locale),
       );
+      nudge.note(spot.slug, r);
       if (r && typeof r.saved === "boolean" && r.saved !== next) {
         onSavedChange?.(spot.slug, r.saved);
       }

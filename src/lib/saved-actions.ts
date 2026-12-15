@@ -3,11 +3,13 @@
 import { createClient } from "./supabase/server";
 import { getOrCreateDefaultList } from "./saved";
 import { findSavableSpot, recordSpotSave } from "./saved-core";
+import { saveNudgeFor, type SaveNudgeInfo } from "./save-nudge";
 
-export type ToggleResult = { saved?: boolean; needLogin?: boolean };
+// `nudge`: nur beim Merken eines Spots, dessen Region für diesen Besucher Geheimtipps hat (lib/save-nudge.ts).
+export type ToggleResult = { saved?: boolean; needLogin?: boolean; nudge?: SaveNudgeInfo };
 
-// Spot in der Merkliste an-/abspeichern. Verlangt Login.
-export async function toggleSaved(slug: string): Promise<ToggleResult> {
+// Spot in der Merkliste an-/abspeichern. Verlangt Login. `locale` nur für den Regionsnamen im Merken-Anstoß.
+export async function toggleSaved(slug: string, locale?: string): Promise<ToggleResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,5 +36,6 @@ export async function toggleSaved(slug: string): Promise<ToggleResult> {
 
   await supabase.from("saved_items").insert({ list_id: listId, spot_id: spot.id });
   await recordSpotSave(supabase, user.id, slug, spot.subtype);
-  return { saved: true };
+  const nudge = await saveNudgeFor(slug, locale);
+  return nudge ? { saved: true, nudge } : { saved: true };
 }

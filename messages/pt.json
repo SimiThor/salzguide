@@ -869,5 +869,8 @@
         "text": "Spots, trilhos e tours, mesmo offline"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: ainda te espera uma dica secreta.} other {{region}: ainda te esperam # dicas secretas.}}}}"
   }
 }

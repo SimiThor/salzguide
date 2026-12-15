@@ -869,5 +869,8 @@
         "text": "Spotok, túrák és útvonalak, térerő nélkül is"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: még # titkos hely vár rád.} other {{region}: még # titkos hely vár rád.}}}}"
   }
 }

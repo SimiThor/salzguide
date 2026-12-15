@@ -9,6 +9,7 @@ import AppChrome from "@/components/AppChrome";
 import AiProvider from "@/components/ai/AiProvider";
 import LoginGateProvider from "@/components/auth/LoginGate";
 import ProGateProvider from "@/components/ProGate";
+import SaveNudgeProvider from "@/components/SaveNudge";
 import { APPLE_SPLASH_LINKS } from "@/lib/apple-splash";
 import { siteUrl } from "@/lib/site-url";
 import { BASE_META_OTHER } from "@/lib/metadata";
@@ -146,11 +147,15 @@ export default async function LocaleLayout({
                 gesperrten Pro-Inhalt antippt. Innerhalb des Login-Gates und ausserhalb
                 des Chats, damit auch die Karten IM Chat es später aufrufen können. */}
             <ProGateProvider>
-              <AiProvider>
-                {/* Kopf-/Fusszeile, Tab-Leiste und Analytics: AppChrome entscheidet an EINER
-                    Stelle, ob eine Route App-Navigation trägt oder Marketing ist. */}
-                <AppChrome>{children}</AppChrome>
-              </AiProvider>
+              {/* Merken-Anstoß innerhalb des Pro-Gates (sein Knopf öffnet es) und ausserhalb des Chats,
+                  dessen Spot-Karten ebenfalls merken können. */}
+              <SaveNudgeProvider>
+                <AiProvider>
+                  {/* Kopf-/Fusszeile, Tab-Leiste und Analytics: AppChrome entscheidet an EINER
+                      Stelle, ob eine Route App-Navigation trägt oder Marketing ist. */}
+                  <AppChrome>{children}</AppChrome>
+                </AiProvider>
+              </SaveNudgeProvider>
             </ProGateProvider>
           </LoginGateProvider>
         </NextIntlClientProvider>

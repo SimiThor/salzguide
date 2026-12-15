@@ -37,6 +37,10 @@ import { isOperatorClient } from "@/lib/analytics-operator";
  * - `explore_idea`: „+N Geheimtipps" auf einer Ideen-Seite (/ideen/<key>)
  * - `explore_search`: „N Geheimtipps passen dazu" in der Suche
  *   Die vier Namen nutzt die iOS-App gleich, damit Web und App in einer Auswertung stehen.
+ * - `save_nudge`: die kleine Karte „<Region>: noch N Geheimtipps" nach dem 2. gemerkten Spot derselben Region
+ *   (components/SaveNudge.tsx), einmal je Besuch
+ * - `save_nudge_open`: der Tipp auf ihren Knopf, das Pro-Fenster geht auf. Getrennt von `save_nudge`, damit die
+ *   Auswertung „Karte gesehen" und „Karte angetippt" auseinanderhält.
  */
 export const PRO_GATE_SURFACES = [
   "sheet",
@@ -51,6 +55,8 @@ export const PRO_GATE_SURFACES = [
   "explore_region",
   "explore_idea",
   "explore_search",
+  "save_nudge",
+  "save_nudge_open",
 ] as const;
 export type ProGateSurface = (typeof PRO_GATE_SURFACES)[number];
 

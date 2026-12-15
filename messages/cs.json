@@ -869,5 +869,8 @@
         "text": "Spoty, túry a prohlídky i bez signálu"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: čeká na tebe ještě # tajný tip.} few {{region}: čekají na tebe ještě # tajné tipy.} many {{region}: čeká na tebe ještě # tajného tipu.} other {{region}: čeká na tebe ještě # tajných tipů.}}}}"
   }
 }

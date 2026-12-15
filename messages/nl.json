@@ -869,5 +869,8 @@
         "text": "Spots, wandelingen en tours, ook offline"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: nog een geheime tip.} other {{region}: nog # geheime tips.}}}}"
   }
 }
