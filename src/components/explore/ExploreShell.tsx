@@ -108,6 +108,9 @@ type ShellValue = {
   selection: ExploreSelection | null;
   select: (s: ExploreSelection | null) => void;
   openMap: () => void;
+  /** Suche öffnen, von aussen (Suchfeld der Kartenansicht). `n` zählt hoch, damit jeder Tipp ankommt. */
+  searchRequest: { n: number; q: string };
+  requestSearch: (q: string) => void;
 };
 
 const Ctx = createContext<ShellValue | null>(null);
@@ -396,9 +399,19 @@ export default function ExploreShell({
     return () => ro.disconnect();
   }, [mapReady]);
 
+  // Suchfeld der Kartenansicht (wie in der App, Anton 15.12.2026): Karte zu, Suche über der Liste auf.
+  const [searchRequest, setSearchRequest] = useState({ n: 0, q: "" });
+  const requestSearch = useCallback(
+    (q: string) => {
+      closeMap();
+      setSearchRequest((r) => ({ n: r.n + 1, q }));
+    },
+    [closeMap],
+  );
+
   const value = useMemo<ShellValue>(
-    () => ({ season, setSeason, selection, select, openMap }),
-    [season, setSeason, selection, select, openMap],
+    () => ({ season, setSeason, selection, select, openMap, searchRequest, requestSearch }),
+    [season, setSeason, selection, select, openMap, searchRequest, requestSearch],
   );
 
   const showMap = mapView && isPhone;
@@ -451,6 +464,7 @@ export default function ExploreShell({
               phoneMap={showMap}
               isPhone={isPhone}
               onCloseMap={closeMap}
+              onOpenSearch={requestSearch}
             />
           )}
         </div>

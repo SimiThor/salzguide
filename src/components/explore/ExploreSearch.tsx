@@ -10,6 +10,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import { searchCacheKey, searchWordKey, type EventsPage, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
@@ -75,7 +76,7 @@ export default function ExploreHead({
 }) {
   const t = useTranslations("Explore");
   const locale = useLocale();
-  const { season, setSeason, select } = useExploreShell();
+  const { season, setSeason, select, searchRequest } = useExploreShell();
   const gate = useProGate();
   const ai = useAi();
   const [open, setOpen] = useState(false);
@@ -129,7 +130,22 @@ export default function ExploreHead({
     counted.current = new Set();
     setOpen(true);
   }, []);
+  // Vom Suchfeld der Kartenansicht: Suche öffnen, mit dem Suchwort, das dort stand. Die Fläche hängt dann direkt am
+  // body: Steht eine Kategorie oder Suche offen, ist dieser Kopf (in der Startseite) ausgeblendet, und ein fixed-Kind
+  // eines display:none-Elternteils zeigt nichts.
+  const [portal, setPortal] = useState(false);
+  const handledRequest = useRef(searchRequest.n);
+  useEffect(() => {
+    if (searchRequest.n === handledRequest.current) return;
+    handledRequest.current = searchRequest.n;
+    void Promise.resolve().then(() => {
+      openSearch();
+      setPortal(true);
+      setQ(searchRequest.q);
+    });
+  }, [searchRequest, openSearch]);
   const closeSearch = useCallback(() => {
+    setPortal(false);
     setOpen(false);
     setQ("");
     setState({ status: "idle" });
@@ -271,7 +287,8 @@ export default function ExploreHead({
         />
       </div>
 
-      {open && (
+      {open && wrapOverlay(
+        portal,
         <>
           {/* Ab md: durchsichtiger Fänger hinter dem Feld, ein Klick daneben schliesst. Kein Dokument-Hörer: Der
               würde auch den Tipp im Pro-Hinweis (eigenes Portal) als „daneben" werten. */}
@@ -513,7 +530,7 @@ export default function ExploreHead({
               )}
             </div>
           </div>
-        </>
+        </>,
       )}
     </div>
   );
@@ -575,4 +592,9 @@ function SearchGlyph() {
       <path d="m16 16 4.5 4.5" strokeLinecap="round" />
     </svg>
   );
+}
+
+/** Suchfläche an Ort und Stelle, oder (vom Suchfeld der Kartenansicht) direkt am body. */
+function wrapOverlay(portal: boolean, node: React.ReactNode) {
+  return portal && typeof document !== "undefined" ? createPortal(node, document.body) : node;
 }

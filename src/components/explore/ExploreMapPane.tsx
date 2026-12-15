@@ -52,6 +52,7 @@ export default function ExploreMapPane({
   phoneMap,
   isPhone,
   onCloseMap,
+  onOpenSearch,
 }: {
   spots: ExploreSpot[];
   seasonSpots: ExploreSpot[];
@@ -68,6 +69,8 @@ export default function ExploreMapPane({
   phoneMap: boolean;
   isPhone: boolean;
   onCloseMap: () => void;
+  /** Suchfeld der Kartenansicht: Karte zu, Suche auf (mit dem Wort, das im Feld stand). */
+  onOpenSearch: (q: string) => void;
 }) {
   const t = useTranslations("Explore");
   const vh = useViewportHeight();
@@ -168,6 +171,7 @@ export default function ExploreMapPane({
     const cat = categories.find((c) => c.key === selection.key && c.season === selection.season);
     return cat ? `${cat.emoji ? `${cat.emoji} ` : ""}${cat.title}` : "";
   }, [selection, categories, t]);
+  const searchText = selection?.kind === "search" ? selection.q : "";
   const selectionKey = !selection ? "all" : selection.kind === "category" ? selection.key : selection.kind === "search" ? `q:${selection.q}` : "list";
 
   // Im Sheet zuerst die offenen Spots, die Geheimtipps danach: Die Karte zeigt alle, die Liste beginnt nie mit einer
@@ -258,14 +262,27 @@ export default function ExploreMapPane({
 
       {phoneMap && (
         <>
-          <div className="pointer-events-none absolute inset-x-3 top-[var(--sg-page-top)] z-10 flex items-center gap-2">
+          {/* Kopf der Kartenansicht wie in der App (Anton 15.12.2026, „Nur Suchfeld", „einheitlich"): X zurück zur Liste
+              und das Suchfeld, keine Kategorie-Leiste. Rechts bleibt Platz für die Karten-Knöpfe (Zoom, Standort). */}
+          <div className="pointer-events-none absolute left-3 right-14 top-[var(--sg-page-top)] z-10 flex items-center gap-2">
             <button
               type="button"
               onClick={onCloseMap}
-              className="sg-native-tap pointer-events-auto flex h-11 cursor-pointer items-center gap-2 rounded-full bg-ink pl-3.5 pr-4 text-[15px] font-semibold text-white shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)] transition-transform active:scale-95"
+              aria-label={t("showList")}
+              data-sg="map-list-button"
+              className="sg-glass sg-native-tap pointer-events-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-transform active:scale-95"
             >
-              <ListGlyph />
-              {t("showList")}
+              <CloseGlyph />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenSearch(searchText)}
+              aria-haspopup="dialog"
+              data-sg="map-search-field"
+              className={`sg-glass sg-native-tap pointer-events-auto flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full px-4 text-left text-[15px] transition active:scale-[0.98] ${searchText ? "text-ink" : "text-muted"}`}
+            >
+              <SearchGlyph />
+              <span className="truncate">{searchText || t("searchPlaceholder")}</span>
             </button>
           </div>
           <MobileSheet hide={previewSpot != null && !dismissing} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
@@ -421,13 +438,19 @@ function useNarrowMap() {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_MQ).matches, () => false);
 }
 
-function ListGlyph() {
+function CloseGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-      <path d="M8 6h12M8 12h12M8 18h12" strokeLinecap="round" />
-      <circle cx="4" cy="6" r="1" fill="currentColor" />
-      <circle cx="4" cy="12" r="1" fill="currentColor" />
-      <circle cx="4" cy="18" r="1" fill="currentColor" />
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
+      <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SearchGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" strokeLinecap="round" />
     </svg>
   );
 }
