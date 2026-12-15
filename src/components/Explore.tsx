@@ -227,8 +227,10 @@ export default function Explore({
     focusFor,
     closing: sheetClosing,
     setClosing: setSheetClosing,
-    // `dismissing` selbst braucht die Startseite nicht mehr zu lesen: Der Haken hat
-    // Route und hervorgehobenen Pin schon losgelassen, bevor sie danach fragen könnte.
+    // `dismissing` lässt das Ergebnis-Sheet schon zurückkommen, während die Vorschau noch
+    // hinausfährt (Übergabe ohne leere Karte, lib/motion.ts). Route und Pin hat der Haken
+    // dann schon losgelassen.
+    dismissing,
     setDismissing,
   } = useSpotSelection(seasonSpots);
 
@@ -654,7 +656,7 @@ export default function Explore({
       {/* `contents`: am Handy darf der Wrapper das Layout nicht anfassen. */}
       <div className="contents md:hidden">
         <MobileSheet
-          hide={previewSpot != null}
+          hide={previewSpot != null && !dismissing}
           peek={SHEET_PEEK}
           detents={EXPLORE_DETENTS}
           header={panelHeader}

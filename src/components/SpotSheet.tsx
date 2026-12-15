@@ -21,12 +21,11 @@ import SheetGrabber from "./SheetGrabber";
 import { useBodyDrag } from "./useBodyDrag";
 import { useViewportHeight } from "@/lib/viewport";
 import { trackProGate } from "@/lib/pro-gate-track";
+import { SHEET_HANDOFF_DELAY, SHEET_SPRING } from "@/lib/motion";
 
-// Dieselbe Bewegung wie beim Explore-Sheet (siehe MobileSheet / --sg-ease-sheet in
-// globals.css): Apples Sheet-Kurve, 0.5s, ohne Überschwingen. Beide Sheets liegen
-// übereinander – liefen sie unterschiedlich, fiele genau das auf.
-const EASE_IOS: [number, number, number, number] = [0.32, 0.72, 0, 1];
-const TRANSITION = { duration: 0.5, ease: EASE_IOS };
+// Dieselbe Bewegung wie das Explore-Sheet (lib/motion.ts). Beide Sheets wechseln sich ab:
+// Liefen sie unterschiedlich, fiele genau das auf.
+const TRANSITION = SHEET_SPRING;
 // Peek-Detent = Anteil der vh, den das Sheet unten abdeckt (halb: Bild sichtbar).
 // Exportiert, damit die Explore-Karte den Spot GENAU über das Sheet einpasst
 // (eine Quelle der Wahrheit -> bleibt synchron).
@@ -167,7 +166,8 @@ export default function SpotSheet({
     // sich ein Sheet, das man mitten im Rausfahren durch einen Marker-Tipp wieder
     // hochgeholt hat, nie mehr schließen.
     dismissed.current = false;
-    animate(y, restY, TRANSITION);
+    // Kurz nach dem Ergebnis-Sheet, das gerade Platz macht (Übergabe, lib/motion.ts).
+    animate(y, restY, { ...TRANSITION, delay: SHEET_HANDOFF_DELAY });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spot.slug, measured]);
 

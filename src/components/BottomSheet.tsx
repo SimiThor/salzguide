@@ -15,6 +15,7 @@ import { useBodyDrag } from "./useBodyDrag";
 import { useSheetHandle } from "./useSheetHandle";
 import { useKeyboard, useViewportHeight } from "@/lib/viewport";
 import { useSheetTop } from "@/lib/sheet-metrics";
+import { SHEET_SPRING } from "@/lib/motion";
 
 // iOS-2026 Overlay (docs/02 §8), responsiv:
 // - Mobile: ziehbares Bottom-Sheet mit Detents (Halb/Voll), Grabber, Spring.
@@ -25,7 +26,8 @@ import { useSheetTop } from "@/lib/sheet-metrics";
 // - footer: FIXIERTER Bereich am unteren Rand AUSSERHALB des Scrollbereichs
 //   (deckendes bg-cream inkl. Safe-Area) -> z. B. Chat-Eingabe; nichts scheint
 //   darunter durch.
-const SPRING = { type: "spring" as const, damping: 36, stiffness: 380 };
+// Die eine Sheet-Feder (lib/motion.ts), in Web und App gleich.
+const SPRING = SHEET_SPRING;
 
 // Die Ebenen-Leiter, an EINER Stelle. Backdrop und Fläche stehen immer als Paar da: Der
 // Backdrop muss direkt unter der eigenen Fläche liegen, sonst dimmt er das falsche.

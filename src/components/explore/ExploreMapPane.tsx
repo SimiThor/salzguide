@@ -92,6 +92,7 @@ export default function ExploreMapPane({
     focusFor,
     closing,
     setClosing,
+    dismissing,
     setDismissing,
   } = useSpotSelection(seasonSpots);
 
@@ -267,7 +268,7 @@ export default function ExploreMapPane({
               {t("showList")}
             </button>
           </div>
-          <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
+          <MobileSheet hide={previewSpot != null && !dismissing} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
             {rows.length > 0 ? (
               <div className="mt-3 space-y-8 pb-[var(--sg-page-bottom)]">
                 {rows.map((r, ri) => (

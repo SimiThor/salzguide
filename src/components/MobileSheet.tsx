@@ -21,6 +21,7 @@ import {
 import { NAV_H_VAR, SHEET_PEEK_VAR, SHEET_TOP_VAR, readCssLength } from "@/lib/sheet-metrics";
 import SheetGrabber from "./SheetGrabber";
 import { useBodyDrag } from "./useBodyDrag";
+import { NO_MOTION, SHEET_HANDOFF_DELAY, SHEET_SPRING } from "@/lib/motion";
 
 // Persistentes, ziehbares Bottom-Sheet (Mobile) mit Detents/Grabber – iOS-2026.
 //
@@ -48,11 +49,7 @@ import { useBodyDrag } from "./useBodyDrag";
 // wäre höchstens ein Ziehen in der ersten Millisekunde ungenau – die Position stimmt
 // unabhängig davon.
 
-// Apples Sheet-Bewegung. Die Kurve steht auch in globals.css (--sg-ease-sheet):
-// framer-motion braucht sie als Zahlen, CSS als Text. Beide meinen dieselbe Kurve.
-// 0.5s ist SwiftUIs Standard-Dauer, die Kurve schwingt bewusst nicht über.
-const EASE_IOS: [number, number, number, number] = [0.32, 0.72, 0, 1];
-const DURATION = 0.5;
+// Bewegung: die eine Sheet-Feder aus lib/motion.ts, dieselbe wie SpotSheet, BottomSheet und die App.
 
 // Schwellen beim Loslassen (px/s), aus Vauls Sheet-Logik – drei Stufen, und die
 // mittlere ist die, die sich richtig anfühlt:
@@ -309,7 +306,7 @@ export default function MobileSheet({
   const fullFraction = typeof last === "number" ? last : 0.9;
 
   const transition = useMemo(
-    () => (reduceMotion ? { duration: 0 } : { duration: DURATION, ease: EASE_IOS }),
+    () => (reduceMotion ? NO_MOTION : SHEET_SPRING),
     [reduceMotion],
   );
 
@@ -412,7 +409,13 @@ export default function MobileSheet({
     }
     if (!metrics.fullPx) return;
     if (hide) scrollBodyHome();
-    animate(y, hide ? metrics.peekPx : computeStops()[idxRef.current], transition);
+    // Zurück nach einer Vorschau (Spot-Karte geht): kurz nach ihr starten statt erst, wenn sie ganz weg ist. So steht
+    // nie eine leere Karte da (Anton 15.12.2026). Weggehen startet sofort, damit die Karte Platz hat.
+    animate(
+      y,
+      hide ? metrics.peekPx : computeStops()[idxRef.current],
+      hide || reduceMotion ? transition : { ...transition, delay: SHEET_HANDOFF_DELAY },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hide]);
 
