@@ -20,6 +20,7 @@ import { useAi } from "@/components/ai/AiProvider";
 import SeasonPill from "@/components/SeasonPill";
 import ScrollStrip from "@/components/ScrollStrip";
 import SmoothImage from "@/components/SmoothImage";
+import FeedSpotCard from "./FeedSpotCard";
 import { useExploreShell } from "./ExploreShell";
 import type { Season } from "@/lib/season";
 
@@ -28,6 +29,10 @@ export type SearchLink = { key: string; name: string; href: string; emoji?: stri
 const RECENT_KEY = "sg-explore-recent";
 const MAX_ROWS = 8;
 const PER_GROUP = 3;
+/** Vorschläge in der leeren Suche: 3 bis 4, damit sie nie zur zweiten Startseite werden. */
+const START_SPOTS = 4;
+/** Wandern zuerst (Anton 15.12.2026): die leichte Wanderung vor allen anderen. */
+const START_FIRST_CATEGORY = "hike-ez";
 
 function readRecent(): string[] {
   try {
@@ -57,12 +62,15 @@ export default function ExploreHead({
   categories,
   regions,
   ideas,
+  firstVisit,
 }: {
   spots: ExploreSpot[];
   categories: ExploreCategory[];
   /** Regionen und Ideen der Startseite dieses Betrachters, je Saison (nur die mit Kachel). */
   regions: Record<"summer" | "winter", SearchLink[]>;
   ideas: Record<"summer" | "winter", SearchLink[]>;
+  /** Die Reihe „Für deinen ersten Besuch" je Saison (nur freie Slugs), Quelle der Vorschläge in der leeren Suche. */
+  firstVisit?: Record<"summer" | "winter", string[]>;
 }) {
   const t = useTranslations("Explore");
   const locale = useLocale();
@@ -81,6 +89,31 @@ export default function ExploreHead({
     () => categories.filter((c) => c.season === season && c.slugs.length > 0),
     [categories, season],
   );
+
+  // Vorschläge in der leeren Suche (Anton 15.12.2026): 3 bis 4 schöne freie Spots der Saison, Wandern zuerst, damit
+  // sie nicht leer ist. Ohne Zufall und ohne Pro: erst der erste freie Spot der leichten Wanderungen, dann die Reihe
+  // „Für deinen ersten Besuch" (von Hand gepflegt, Wandern und Aussicht dabei), dann die Regale der Saison. Nur
+  // Spots mit Foto, denn es sind Bildkarten.
+  const startSpots = useMemo(() => {
+    const usable = (slug: string) => {
+      const s = bySlug.get(slug);
+      return s && !s.locked && !s.isPro && s.imageUrl && s.seasons.includes(season) ? s : null;
+    };
+    const shelf = (key: string) => categories.find((c) => c.season === season && c.key === key)?.slugs ?? [];
+    const order = [
+      ...shelf(START_FIRST_CATEGORY).slice(0, 1),
+      ...(firstVisit?.[season] ?? []),
+      ...shelf("favs"),
+      ...categories.filter((c) => c.season === season).flatMap((c) => c.slugs),
+    ];
+    const out: ExploreSpot[] = [];
+    for (const slug of order) {
+      const s = usable(slug);
+      if (s && !out.includes(s)) out.push(s);
+      if (out.length >= START_SPOTS) break;
+    }
+    return out;
+  }, [bySlug, categories, firstVisit, season]);
 
   // Kurzname unter dem runden Symbol (Explore.catShort, je Saison und Schlüssel). Eine im Admin neu angelegte Kategorie
   // hat noch keinen: dann der volle Titel, auf eine Zeile gekürzt.
@@ -298,6 +331,16 @@ export default function ExploreHead({
                           <button key={r} type="button" onClick={() => setQ(r)} className="cursor-pointer rounded-full bg-black/[0.05] px-3 py-1.5 text-[14px] text-ink">
                             {r}
                           </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {startSpots.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-[13px] font-semibold text-muted">{t("searchStart")}</p>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4">
+                        {startSpots.map((s, i) => (
+                          <FeedSpotCard key={s.slug} spot={s} grid eager={i < 2} from="explore_search" />
                         ))}
                       </div>
                     </div>

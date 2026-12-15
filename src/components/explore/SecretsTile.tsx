@@ -24,7 +24,7 @@ export default function SecretsTile({
   pins: string[];
   from: ProGateSurface;
   /** Ort und Satz für den Pro-Hinweis auf Region- und Ideen-Seiten (wie FeedSpotCard). */
-  gate?: { label: string; subtitle: string };
+  gate?: { label: string; subtitle: string; von?: string };
 }) {
   const gate = useProGate();
   const preview = previews.find((p) => p != null) ?? null;
@@ -41,6 +41,7 @@ export default function SecretsTile({
           previewUrl: preview,
           label: context?.label ?? lockedLabel,
           subtitle: context?.subtitle,
+          von: context?.von,
           from,
         })}
         className="sg-tap-card relative isolate flex aspect-[16/9] w-full transform-gpu cursor-pointer flex-col justify-end overflow-clip rounded-[22px] bg-ink text-left text-white md:aspect-[21/9]"

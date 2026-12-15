@@ -51,6 +51,9 @@ type ProGateSpot = {
   // der Aufrufstelle geliefert – ihr Namespace hat den Satz schon (z.B.
   // Tours.buildProTeaser), hier entsteht KEIN neuer Schlüssel in neun Sprachdateien.
   subtitle?: string;
+  // Woher der Tipp kommt, wenn von einer Region- oder Ideen-Seite: "region:tennengau" / "idee:<key>". Hängt als
+  // `?von=` an den Link nach /pro, dort stehen dann zuerst die Geheimtipps von dort (lib/pro-showcase.ts, prüft streng).
+  von?: string;
 };
 
 type ProGateValue = {
@@ -161,7 +164,7 @@ function ProGateSheet({
       footer={
         <>
           <Link
-            href="/pro"
+            href={spot.von ? { pathname: "/pro", query: { von: spot.von } } : "/pro"}
             onClick={onClose}
             className="block w-full rounded-full bg-accent px-5 py-4 text-center text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(204,41,36,0.55)] transition active:scale-[0.98]"
           >

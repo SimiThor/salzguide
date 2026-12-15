@@ -584,6 +584,18 @@ button.sg-tap-card {
   color: var(--color-accent, #cc2924);
 }
 
+/* Gesperrte Pins, die in einen Sammel-Pin (SpotMap clusterLocked) gewandert sind: unsichtbar, aber im Baum und ohne
+   Animationsneustart (display:none würde sg-pin-in jedes Mal neu abspielen). */
+.sg-pin--clustered {
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Der Sammel-Pin sieht aus wie ein einzelner 🤫, ohne Zahl (Anton 15.12.2026). Kein Drop-in: Beim Neuzusammenfassen
+   soll nichts hüpfen. */
+.sg-marker--group {
+  animation: none;
+}
+
 /* Wegfallender Pin (SpotMap gleicht ab statt neu aufzubauen): kurz kleiner und blasser, dann weg. Der Wrapper
    trägt Mapbox' Positions-transform, darum läuft das am inneren .sg-marker. */
 .sg-pin--out .sg-marker {

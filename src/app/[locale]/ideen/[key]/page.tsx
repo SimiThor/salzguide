@@ -115,6 +115,7 @@ export default async function IdeaPage({ params }: { params: Params }) {
           data={data}
           spots={spots}
           from="explore_idea"
+          von={`idee:${key}`}
           secretsLabel={{
             summer: t("ideaSecrets", { count: (found.summer?.lockedCount ?? 0) - (found.summer?.teaserSlugs?.length ?? 0) }),
             winter: t("ideaSecrets", { count: (found.winter?.lockedCount ?? 0) - (found.winter?.teaserSlugs?.length ?? 0) }),

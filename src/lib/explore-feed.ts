@@ -104,6 +104,18 @@ function rankOf(shelves: FeedShelf[], season: Season): Map<string, number> {
   return rank;
 }
 
+/** Die Spots einer Region (über area -> Region), aus einer schon nach Saison gefilterten Liste. Eine Quelle für den Feed
+ *  und für /pro?von=region:<key> (lib/pro-showcase.ts). */
+export function regionMembers(config: ExploreHomeConfig, list: FeedSpotFact[], key: string): FeedSpotFact[] {
+  return list.filter((f) => f.area && config.areaRegion[f.area] === key);
+}
+
+/** Die Pro-Spots einer Idee: Pro-Spots ihrer Kategorien in dieser Saison. Ohne Kategorien keine. */
+export function ideaProMembers(idea: { matchCategories: string[] }, list: FeedSpotFact[], season: Season): FeedSpotFact[] {
+  const cats = new Set(idea.matchCategories);
+  return cats.size === 0 ? [] : list.filter((f) => f.isPro && f.categories.some((c) => c.season === season && cats.has(c.key)));
+}
+
 export function buildExploreHome(input: {
   config: ExploreHomeConfig;
   facts: FeedSpotFact[];
@@ -175,7 +187,7 @@ export function buildExploreHome(input: {
 
     const regions: HomeRegion[] = [];
     for (const r of config.regions) {
-      const members = inSeason.filter((f) => f.area && config.areaRegion[f.area] === r.key);
+      const members = regionMembers(config, inSeason, r.key);
       const visible = ordered(members.filter(open));
       const lockedCount = canSeePro ? 0 : members.filter((f) => f.isPro).length;
       // Eine Region ohne einen einzigen offenen Spot wäre für Gäste eine Seite nur aus Schlössern.
@@ -199,10 +211,7 @@ export function buildExploreHome(input: {
       if (ideas.length >= MAX_IDEAS) continue;
       // Geheimtipps einer Idee = Pro-Spots ihrer Kategorien. Gäste sehen die Zahl, Pro sieht genau diese Spots
       // hinter der Handauswahl: Was die Zahl verspricht, steht nach dem Kauf auch da.
-      const cats = new Set(idea.matchCategories);
-      const proOfIdea = cats.size === 0 ? [] : inSeason.filter(
-        (f) => f.isPro && f.categories.some((c) => c.season === season && cats.has(c.key)),
-      );
+      const proOfIdea = ideaProMembers(idea, inSeason, season);
       const lockedCount = canSeePro ? 0 : proOfIdea.length;
       if (canSeePro) for (const f of ordered(proOfIdea.filter(open))) if (!slugs.includes(f.slug)) slugs.push(f.slug);
       ideas.push({

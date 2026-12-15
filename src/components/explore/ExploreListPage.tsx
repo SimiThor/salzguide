@@ -47,11 +47,14 @@ export default async function ExploreListPage({
   data,
   spots,
   from,
+  von,
   secretsLabel,
 }: {
   data: Record<Season, ListSeason>;
   spots: ExploreSpot[];
   from: ProGateSurface;
+  /** Herkunft für /pro: "region:<key>" bzw. "idee:<key>". */
+  von: string;
   /** „+N Geheimtipps hier" bzw. „+N Geheimtipps dazu", fertig mit Zahl je Saison. */
   secretsLabel: Record<Season, string>;
 }) {
@@ -85,7 +88,7 @@ export default async function ExploreListPage({
         const list = mixTeasers(openList, pick(d.teaserSlugs));
         const cover = coverOf(d);
         // Oben die ganze Zahl, Geheimtipps eingerechnet: Die Seite soll zeigen, wie viel es hier gibt.
-        const gate = { label: `🤫 ${d.title}`, subtitle: t("gateHere", { count: d.lockedCount }) };
+        const gate = { label: `🤫 ${d.title}`, subtitle: t("gateHere", { count: d.lockedCount }), von };
         const meta = [d.sub, t("spotCount", { count: openList.length + d.lockedCount })].filter(Boolean).join(" · ");
         return (
           <article key={season} data-only={season}>

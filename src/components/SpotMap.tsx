@@ -86,6 +86,9 @@ export default function SpotMap({
   mapClass,
   viewKey,
   attributionLeft = false,
+  clusterLocked = false,
+  clusterLabel,
+  fitWithin,
 }: {
   markers: MapMarker[];
   onMarkerClick?: (slug: string) => void;
@@ -144,6 +147,14 @@ export default function SpotMap({
   /** Quellen-Knopf („i") unten links neben das Mapbox-Logo statt unten rechts: wo rechts unten etwas über der
    *  Karte schwebt (Entdecken am Desktop: Toni), stünde er sonst darunter. Nur beim Aufbau gelesen. */
   attributionLeft?: boolean;
+  /** Gesperrte (🤫) Pins, die auf dem Bildschirm eng beieinander liegen, werden zu EINEM 🤫-Pin (ohne Zahl). Freie Pins
+   *  bleiben immer einzeln. Nur Entdecken schaltet das ein; alle anderen Karten bleiben wie sie waren. */
+  clusterLocked?: boolean;
+  /** Beschriftung der Blase für Screenreader (kommt vom Aufrufer per next-intl). */
+  clusterLabel?: (n: number) => string;
+  /** [minLng, minLat, maxLng, maxLat]: Nur Marker darin bestimmen den Ausschnitt beim Einpassen. Die übrigen
+   *  werden trotzdem gezeichnet. Liegt keiner darin, zählen alle. */
+  fitWithin?: [number, number, number, number];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Ladeschirm über der Karte, bis das erste fertige Kartenbild steht (siehe unten).
@@ -184,6 +195,18 @@ export default function SpotMap({
   const paddingRef = useLatestRef(padding);
   const onMapClickRef = useLatestRef(onMapClick);
   const onMarkerClickRef = useLatestRef(onMarkerClick);
+  const clusterLockedRef = useLatestRef(clusterLocked);
+  const clusterLabelRef = useLatestRef(clusterLabel);
+  const fitWithinRef = useLatestRef(fitWithin);
+  // Sammel-Pins für gesperrte Pins (Pool: Elemente bleiben beim Neuberechnen stehen, nichts flackert).
+  const clusterPool = useRef<{ marker: mapboxgl.Marker; el: HTMLElement; inner: HTMLElement; slugs: string[] }[]>([]);
+  // Für den Ausschnitt: nur Marker im Land-Kasten (siehe fitWithin), sonst alle.
+  const fitSubset = <T extends { lat: number; lng: number }>(list: T[]): T[] => {
+    const box = fitWithinRef.current;
+    if (!box) return list;
+    const inside = list.filter((m) => m.lng >= box[0] && m.lng <= box[2] && m.lat >= box[1] && m.lat <= box[3]);
+    return inside.length > 0 ? inside : list;
+  };
   const recenterRef = useLatestRef(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -205,7 +228,7 @@ export default function SpotMap({
       });
       return;
     }
-    const valid = markersRef.current.filter((m) => m.lat != null && m.lng != null);
+    const valid = fitSubset(markersRef.current.filter((m) => m.lat != null && m.lng != null));
     if (valid.length === 0) return;
     if (valid.length === 1) {
       map.flyTo({
@@ -228,6 +251,78 @@ export default function SpotMap({
       maxZoom: 13,
       duration: 600,
     });
+  });
+
+  // Gesperrte Pins nach Bildschirm-Nähe zusammenfassen (nur mit clusterLocked). Greedy im Pixelraum: Der
+  // erste freie Pin (nach Slug sortiert, also stabil) holt alle noch freien in ~56 px an sich. Gruppen mit einem
+  // Pin bleiben normale Pins. Der gewählte Spot bleibt immer einzeln. Elemente werden nur umgehängt, nie neu
+  // gebaut: kein Drop-in, kein Flackern.
+  const CLUSTER_PX = 56;
+  const CLUSTER_MAX_ZOOM = 14.4;
+  const reclusterRef = useLatestRef(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pool = clusterPool.current;
+    const groups: { slugs: string[]; lng: number; lat: number }[] = [];
+    if (clusterLockedRef.current && map.getZoom() < CLUSTER_MAX_ZOOM) {
+      const sel = selectedRef.current;
+      const locked = markersRef.current
+        .filter((m) => m.locked && m.lat != null && m.lng != null && m.slug !== sel && markerEls.current.has(m.slug))
+        .sort((a, b) => (a.slug < b.slug ? -1 : 1))
+        .map((m) => ({ m, p: map.project([m.lng, m.lat]), used: false }));
+      for (const seed of locked) {
+        if (seed.used) continue;
+        const members = locked.filter((o) => !o.used && Math.hypot(o.p.x - seed.p.x, o.p.y - seed.p.y) <= CLUSTER_PX);
+        for (const o of members) o.used = true;
+        if (members.length < 2) continue;
+        groups.push({
+          slugs: members.map((o) => o.m.slug),
+          lng: members.reduce((a, o) => a + o.m.lng, 0) / members.length,
+          lat: members.reduce((a, o) => a + o.m.lat, 0) / members.length,
+        });
+      }
+    }
+    const clustered = new Set(groups.flatMap((g) => g.slugs));
+    markerEls.current.forEach((el, slug) => el.classList.toggle("sg-pin--clustered", clustered.has(slug)));
+    groups.forEach((g, i) => {
+      let c = pool[i];
+      if (!c) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "sg-pin";
+        const inner = document.createElement("span");
+        inner.className = "sg-marker sg-marker--group";
+        el.appendChild(inner);
+        const entry = { marker: new mapboxgl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(map), el, inner, slugs: g.slugs };
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const m = mapRef.current;
+          if (!m) return;
+          const b = new mapboxgl.LngLatBounds();
+          for (const sl of entry.slugs) {
+            const mk = markersRef.current.find((x) => x.slug === sl);
+            if (mk) b.extend([mk.lng, mk.lat]);
+          }
+          const pad = paddingRef.current;
+          m.fitBounds(b, {
+            padding: { top: (pad?.top ?? 60) + 20, right: (pad?.right ?? 60) + 20, bottom: (pad?.bottom ?? 60) + 20, left: (pad?.left ?? 60) + 20 },
+            maxZoom: 14.4,
+            duration: 600,
+          });
+        });
+        pool[i] = c = entry;
+      }
+      c.slugs = g.slugs;
+      c.marker.setLngLat([g.lng, g.lat]);
+      c.el.style.display = "";
+      const n = g.slugs.length;
+      // Ohne Zahl (Anton 15.12.2026: „🤫 12" wirkte unruhig, Apple Karten und Airbnb zeigen bei Überlappung einfach
+      // EINEN Pin). Die Gruppe sieht aus wie ein einzelner 🤫; ein Tipp zoomt hinein, dann stehen sie einzeln da.
+      c.inner.textContent = "🤫";
+      c.el.setAttribute("aria-label", clusterLabelRef.current?.(n) ?? `🤫 ${n}`);
+    });
+    // Überzählige Blasen verstecken statt abbauen (werden beim nächsten Mal wieder gebraucht).
+    for (let i = groups.length; i < pool.length; i++) pool[i].el.style.display = "none";
   });
 
   // Route (Wanderweg) zeichnen
@@ -464,8 +559,14 @@ export default function SpotMap({
     const unbindView = viewKey ? bindMapViewMemory(map, viewKey) : null;
     // Klick auf die leere Karte schließt die Vorschau (Marker stoppen das Event)
     map.on("click", () => onMapClickRef.current?.());
+    // Blasen neu rechnen, wenn Zoom oder Größe sich geändert haben (Verschieben ändert nichts, moveend deckt das Ende ab).
+    const recluster = () => reclusterRef.current();
+    map.on("zoomend", recluster);
+    map.on("moveend", recluster);
+    map.on("resize", recluster);
     mapRef.current = map;
     return () => {
+      clusterPool.current = [];
       unbindView?.();
       unbindLoading();
       stopRouteAnim();
@@ -548,12 +649,13 @@ export default function SpotMap({
       markerEls.current.set(slug, wrap);
     }
 
+    reclusterRef.current();
     if (valid.length === 0 || skipFit) {
       if (valid.length) fittedOnce.current = true;
       return;
     }
     const bounds = new mapboxgl.LngLatBounds();
-    for (const mk of valid) bounds.extend([mk.lng, mk.lat]);
+    for (const mk of fitSubset(valid)) bounds.extend([mk.lng, mk.lat]);
     map.fitBounds(bounds, {
       padding: {
         top: padding?.top ?? 90,
@@ -566,6 +668,7 @@ export default function SpotMap({
       duration: fittedOnce.current ? 600 : 0,
     });
     fittedOnce.current = true;
+    reclusterRef.current();
     // Nur abgleichen/einpassen, wenn sich die Marker WIRKLICH ändern (nicht bei
     // jedem Re-Render durch neue Array-Referenz) -> Karte springt nicht mehr.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -576,6 +679,8 @@ export default function SpotMap({
     markerEls.current.forEach((el, slug) => {
       el.classList.toggle("sg-pin--active", slug === selectedSlug);
     });
+    reclusterRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSlug]);
 
   // Sanft auf den ausgewählten Spot fliegen (Airbnb-Stil). Bei einer Wanderung

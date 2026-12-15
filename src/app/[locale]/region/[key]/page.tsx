@@ -97,6 +97,7 @@ export default async function RegionPage({ params }: { params: Params }) {
           data={data}
           spots={found.spots}
           from="explore_region"
+          von={`region:${key}`}
           secretsLabel={{
             summer: t("regionSecrets", { count: (found.summer?.lockedCount ?? 0) - (found.summer?.teaserSlugs?.length ?? 0) }),
             winter: t("regionSecrets", { count: (found.winter?.lockedCount ?? 0) - (found.winter?.teaserSlugs?.length ?? 0) }),

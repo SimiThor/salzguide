@@ -117,7 +117,7 @@ async function querySpotFacts(): Promise<FeedSpotFact[]> {
   });
 }
 
-const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts"], {
+export const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts"], {
   tags: [SPOTS_TAG],
   revalidate: EXPLORE_REVALIDATE,
 });

@@ -9,6 +9,8 @@ import type { ProShowcaseData } from "@/components/ProShowcase";
 import { createServiceClient } from "./supabase/service";
 import { EXPLORE_REVALIDATE, SPOTS_TAG, heroPreviewFromMedia } from "./spots";
 import { factSubtype } from "./facts-i18n";
+import { ideaProMembers, regionMembers } from "./explore-feed";
+import { loadExploreHomeConfig, loadSpotFacts } from "./explore-home";
 
 // Sechs Kacheln: fünf Motive mit ihrer Art und als sechste das „+N". Am iPhone sind drei ganz
 // und ein Stück der vierten sichtbar, der Rest kommt beim Wischen.
@@ -94,22 +96,73 @@ function labelFitsOneLine(subtype: string | null, locale: string): boolean {
   return width <= TILE_TEXT_WIDTH_PX;
 }
 
+/** Woher der Besucher kommt: eine Region oder eine Idee aus Entdecken (`/pro?von=region:tennengau`). */
+export type ProShowcaseScope = { kind: "region" | "idee"; key: string };
+
+const VON = /^(region|idee):([a-z][a-z0-9-]{0,39})$/;
+
+/**
+ * Der Wert von `?von=` für /pro, streng geprüft: Form, und der Schlüssel muss in explore_regions bzw. explore_ideas
+ * (aktiv, Idee mit Spots) stehen. Alles andere (fehlt, falsch, erfunden) ergibt null, dann bleibt /pro wie immer.
+ * Dadurch gibt es auch nur so viele Cache-Einträge, wie es Regionen und Ideen gibt.
+ */
+export async function parseProVon(raw: string | string[] | undefined, locale: string): Promise<ProShowcaseScope | null> {
+  const m = typeof raw === "string" ? VON.exec(raw) : null;
+  if (!m) return null;
+  const kind = m[1] as ProShowcaseScope["kind"];
+  const key = m[2];
+  try {
+    const config = await loadExploreHomeConfig(locale);
+    const known =
+      kind === "region"
+        ? config.regions.some((r) => r.key === key)
+        : config.ideas.some((i) => i.key === key && i.kind === "spots" && i.placement !== "first_visit");
+    return known ? { kind, key } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Die Motive in der Sprache der Seite. Ein Ergebnis je Sprache und Saison, gecacht wie der
  * Katalog (SPOTS_TAG): Stellt jemand im Admin einen Spot um, zieht der Streifen mit. null, wenn
  * es nichts zu zeigen gibt oder die Abfrage scheitert: Dann bleibt die Pro-Seite, wie sie war.
+ *
+ * Mit `scope` (geprüft von parseProVon) stehen die Geheimtipps dieser Region oder Idee zuerst; sonst alles wie
+ * bisher, auch der Cache-Schlüssel. Je Region/Idee ein eigener Eintrag, die Zahl ist durch die Prüfung begrenzt.
  */
-export function getProShowcase(locale: string): Promise<ProShowcaseData | null> {
+export function getProShowcase(locale: string, scope: ProShowcaseScope | null = null): Promise<ProShowcaseData | null> {
   const season = seasonNow();
-  return unstable_cache(() => queryProShowcase(locale, season), ["pro-showcase", locale, season], {
+  const parts = ["pro-showcase", locale, season, ...(scope ? [scope.kind, scope.key] : [])];
+  return unstable_cache(() => queryProShowcase(locale, season, scope), parts, {
     tags: [SPOTS_TAG],
     revalidate: EXPLORE_REVALIDATE,
   })();
 }
 
+/** Slugs der Pro-Spots dieser Region/Idee in der Saison. Rechnet mit denselben Funktionen wie die Startseite. */
+async function scopeSlugs(scope: ProShowcaseScope, locale: string, season: "summer" | "winter"): Promise<Set<string>> {
+  try {
+    const [config, facts] = await Promise.all([loadExploreHomeConfig(locale), loadSpotFacts()]);
+    const inSeason = facts.filter((f) => f.seasons.includes(season));
+    const members =
+      scope.kind === "region"
+        ? regionMembers(config, inSeason, scope.key).filter((f) => f.isPro)
+        : (() => {
+            const idea = config.ideas.find((i) => i.key === scope.key);
+            return idea ? ideaProMembers(idea, inSeason, season) : [];
+          })();
+    return new Set(members.map((f) => f.slug));
+  } catch (e) {
+    console.error("getProShowcase (Herkunft):", e instanceof Error ? e.message : e);
+    return new Set();
+  }
+}
+
 async function queryProShowcase(
   locale: string,
   season: "summer" | "winter",
+  scope: ProShowcaseScope | null,
 ): Promise<ProShowcaseData | null> {
   const svc = createServiceClient();
   const { data, error } = await svc
@@ -136,6 +189,8 @@ async function queryProShowcase(
     subtypes.indexOf(a.subtype ?? "") - subtypes.indexOf(b.subtype ?? "") ||
     a.slug.localeCompare(b.slug);
   const inSeason = pro.filter((r) => (r.seasons ?? []).includes(season));
+  // Herkunft: die Geheimtipps von dort zuerst. Nur die Reihenfolge ändert sich, nie was ein Gast sieht.
+  const near = scope ? await scopeSlugs(scope, locale, season) : new Set<string>();
 
   // Je Art der beste Spot der laufenden Saison. Hat eine Art in dieser Saison keinen, fällt sie
   // weg, statt ein Motiv aus der falschen Jahreszeit zu zeigen.
@@ -152,10 +207,14 @@ async function queryProShowcase(
       .sort(byRank(subtypes));
     // Fällt nichts in eine Zeile, bleibt der beste Kandidat, aber ohne Beschriftung (unten): Das Motiv
     // verkauft auch ohne Wort, ein getrenntes „Winterwan-derung" nicht (Anton 12.09. und 15.12.2026).
-    const pick = candidates.find((r) => labelFitsOneLine(r.subtype, locale)) ?? candidates[0];
+    const fits = (r: Row) => labelFitsOneLine(r.subtype, locale);
+    const nearby = candidates.filter((r) => near.has(r.slug));
+    const pick = nearby.find(fits) ?? nearby[0] ?? candidates.find(fits) ?? candidates[0];
     if (pick) picked.push(pick);
   }
   if (picked.length === 0) return null;
+  // Die Motive von dort vorn, sonst bleibt die Reihenfolge der Arten (Array.sort ist stabil).
+  if (near.size > 0) picked.sort((a, b) => Number(near.has(b.slug)) - Number(near.has(a.slug)));
 
   // Die Vorschau NUR für die gezeigten Motive (zweite, schlanke Abfrage wie in lib/spots.ts).
   const { data: media, error: mediaErr } = await svc
