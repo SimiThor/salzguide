@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min z města Salcburku",
     "driveShort": "{minutes} min",
     "driveFrom": "Doba jízdy z města Salcburku",
-    "cityShort": "Staré město",
+    "cityShort": "Město a hory",
     "secretsCount": "{count, plural, one {# tajný tip} few {# tajné tipy} other {# tajných tipů}}",
     "gateHere": "{count, plural, one {Čeká tu na tebe # tajný tip. S Pro ti ho ukážeme.} few {Čekají tu na tebe # tajné tipy. S Pro ti je ukážeme.} other {Čeká tu na tebe # tajných tipů. S Pro ti je ukážeme.}}",
     "secretsLine": "Spoty, kolem kterých jinak projedeš. S Pro ti je ukážeme.",

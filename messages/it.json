@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min dalla città di Salisburgo",
     "driveShort": "{minutes} min",
     "driveFrom": "In auto dalla città di Salisburgo",
-    "cityShort": "Centro storico",
+    "cityShort": "Città e montagne",
     "secretsCount": "{count, plural, one {# spot segreto} other {# spot segreti}}",
     "gateHere": "{count, plural, one {Qui ti aspetta uno spot segreto. Con Pro te lo mostriamo.} other {Qui ti aspettano # spot segreti. Con Pro te li mostriamo.}}",
     "secretsLine": "Gli spot davanti ai quali di solito passi senza fermarti. Con Pro te li mostriamo.",

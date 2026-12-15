@@ -326,7 +326,7 @@
     "driveTime": "잘츠부르크 시내에서 {minutes}분",
     "driveShort": "{minutes}분",
     "driveFrom": "잘츠부르크 시내에서 차로",
-    "cityShort": "구시가지",
+    "cityShort": "시내와 산",
     "secretsCount": "{count, plural, other {비밀 스팟 #개}}",
     "gateHere": "{count, plural, other {이곳에 비밀 스팟 #개가 기다리고 있어요. Pro로 저희가 보여드릴게요.}}",
     "secretsLine": "평소엔 그냥 지나치는 스팟들이에요. Pro로 저희가 보여드릴게요.",

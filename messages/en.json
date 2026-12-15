@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min from Salzburg city",
     "driveShort": "{minutes} min",
     "driveFrom": "Drive time from Salzburg city",
-    "cityShort": "Old town",
+    "cityShort": "City & mountains",
     "secretsCount": "{count, plural, one {# secret spot} other {# secret spots}}",
     "gateHere": "{count, plural, one {There’s a secret spot waiting for you here. With Pro, we’ll show it to you.} other {There are # secret spots waiting for you here. With Pro, we’ll show them to you.}}",
     "secretsLine": "The spots you’d otherwise drive past. With Pro, we’ll show them to you.",

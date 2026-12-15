@@ -326,7 +326,7 @@
     "driveTime": "{minutes} min vanaf de stad Salzburg",
     "driveShort": "{minutes} min",
     "driveFrom": "Rijtijd vanaf de stad Salzburg",
-    "cityShort": "Oude stad",
+    "cityShort": "Stad en bergen",
     "secretsCount": "{count, plural, one {# geheime tip} other {# geheime tips}}",
     "gateHere": "{count, plural, one {Hier wacht een geheime tip op je. Met Pro laten we hem je zien.} other {Hier wachten # geheime tips op je. Met Pro laten we ze je zien.}}",
     "secretsLine": "De spots waar je anders langsrijdt. Met Pro laten we ze je zien.",
