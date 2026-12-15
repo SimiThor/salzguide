@@ -380,15 +380,25 @@ export default function MobileSheet({
     );
   }, [detents, fullFraction]);
 
+  // Fährt das Sheet auf die unterste Stufe, rollt sein Inhalt gleichzeitig nach oben, wie in Apple Maps. Sonst
+  // blieb der Bildlauf stehen, und unter der Kopfzeile schauten die Oberkanten der Fotos als Streifen hervor
+  // (Anton 15.12.2026). Weich, damit es zur Sheet-Bewegung passt; bei „Bewegung reduzieren" sofort.
+  const scrollBodyHome = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body || body.scrollTop === 0) return;
+    body.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  }, [reduceMotion]);
+
   const snapTo = useCallback(
     (i: number) => {
       const stops = computeStops();
       const c = Math.max(0, Math.min(stops.length - 1, i));
       idxRef.current = c;
       setAtFull(c === stops.length - 1);
+      if (c === 0) scrollBodyHome();
       animate(y, stops[c], transition);
     },
-    [computeStops, transition, y],
+    [computeStops, transition, y, scrollBodyHome],
   );
 
   // Ein-/Ausblenden, wenn die Spot-Vorschau aufgeht. Die einzige Animation von außen.
@@ -401,6 +411,7 @@ export default function MobileSheet({
       return;
     }
     if (!metrics.fullPx) return;
+    if (hide) scrollBodyHome();
     animate(y, hide ? metrics.peekPx : computeStops()[idxRef.current], transition);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hide]);

@@ -31,6 +31,9 @@ type LockedMediaProps = React.HTMLAttributes<HTMLDivElement> & {
   // Tor", dann preschte die gesperrte Karte allein vor, während die Karten daneben noch
   // gemeinsam warteten.
   eager?: boolean;
+  /** Großes 🤫 mittig auf dem unscharfen Bild: die gesperrte Karte im Raster (Anton 15.12.2026, Web und App gleich).
+   *  Statt eines Abzeichens; beides zusammen nie. */
+  mark?: boolean;
   // Seitenverhältnis/Höhe + Radius kommen vom Aufrufer (Karte 4/3, Sheet/Panel 16/10).
   className?: string;
 };
@@ -40,6 +43,7 @@ export default function LockedMedia({
   emoji,
   label,
   eager = false,
+  mark = false,
   className = "",
   ...rest
 }: LockedMediaProps) {
@@ -91,12 +95,22 @@ export default function LockedMedia({
         }
       />
 
-      {!previewUrl && (
+      {mark ? (
+        // 36 px wie in der App. sg-own-layer: eigenes Bild über dem blur()-Foto, sonst zeichnet Safari es beim
+        // Einblenden des Fotos nicht sauber neu (Erinnerung safari-blur-neuzeichnen).
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-5xl opacity-80" aria-hidden>
-            {emoji ?? "📍"}
+          <span className="sg-own-layer text-[36px] leading-none drop-shadow-sm" aria-hidden>
+            🤫
           </span>
         </div>
+      ) : (
+        !previewUrl && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="text-5xl opacity-80" aria-hidden>
+              {emoji ?? "📍"}
+            </span>
+          </div>
+        )
       )}
 
       {label && (
