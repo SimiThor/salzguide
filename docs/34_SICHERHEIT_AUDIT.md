@@ -480,6 +480,69 @@ fehlt und was ist zu schwach? · Woher kommen sie? · Was fragen sie Toni?*
   Beispieldaten-Vorschau widerspricht sich nicht mehr selbst (Kachel 5 130 vs. Diagramm
   4 498 für dieselbe Sache).
 
+### H2. Interesse in Entdecken (15.12.2026, Migration 0088)
+**Wozu (Anton):** sehen, wonach Gäste suchen, welche Kategorien, Regionen und Ideen sie öffnen, Sommer oder Winter,
+und wo dafür Spots fehlen. Übersichtlich für Menschen (Dashboard-Block „Was suchen die Leute in Entdecken?") und
+für eine KI (derselbe Block als Text, auch in der KI-Auswertung).
+
+**Datenmodell, bewusst getrennt von `analytics_events`:** Tabelle `explore_interest` mit nur
+`day, platform (web|app), lang, season, dim, key, hits`. **Kein** Besucher-Hash, keine IP, kein Land, kein Gerät,
+keine Uhrzeit, keine Zeile je Ereignis (nur Tageszahl). Arten (`dim`): `search`, `search_empty`, `category`,
+`region`, `idea`, `season`, `spot`. Code und Migration teilen die Liste (`explore:check` prüft das).
+- **Suchwörter** zählen erst „fertig": wenn das Ergebnis 1,5 s unverändert steht oder ein Treffer angetippt wird,
+  je geöffneter Suche einmal (sonst zählte jeder Tippschritt). Normalform ohne Ziffern und ohne @
+  (`searchWordKey`), 2 bis 40 Zeichen; die Datenbank prüft dasselbe noch einmal.
+- **Feste Kürzel** prüft `log_explore_interest` gegen ihre Tabelle (Kategorie, Region, Idee, veröffentlichter
+  Spot), sonst könnte jemand beliebigen Text einschleusen. Neue Zeilen je Tag getrennt gedeckelt: Suchwörter 2000,
+  feste Kürzel 5000 (wer mit erfundenen Wörtern flutet, hält Kategorien und Spots nicht auf). Bei erreichter Grenze
+  meldet der Server `abuse_blocked` (Gruppe `explore_interest_cap`). Unsichtbare Zeichen (`\p{C}`) fallen vorher weg.
+- **Web:** Kategorie, Saison und Suche über `/api/track` (`type: "explore"`, gleiche Riegel: Same-Origin, Bots,
+  nur echte Seite, Grenze je IP, Betreiber zählt nicht). Spot-, Regions- und Ideen-Seiten zählt der Seitenaufruf
+  selbst mit (kein zweiter Beacon), egal woher der Aufruf kommt (Entdecken, Google, Merkliste).
+- **App:** `POST /api/app/v1/explore/interest`, bis 20 Ereignisse gebündelt, je Art und Schlüssel einmal je Bündel
+  (`parseInterestBatch`), höchstens 3 Suchwörter je Bündel, eigener Topf 10 Bündel je Minute und IP (`appInterestRateLimit`), Admin zählt nicht. Die
+  App zählt Spot-, Regions- und Ideen-Seiten ebenso von überall (gleiche Regel wie das Web). Bis die App das sendet,
+  fehlen ihre Suchen ganz (die Server-Suche zählt seit 0088 nicht mehr selbst). Gezählt wird am Tag des Eingangs.
+- **Ersetzt** die Zählung „Suchen ohne Treffer" (0084): Tabelle und Funktion entfernt, die alten Zeilen bewusst
+  NICHT übernommen (sie entstanden bei jeder Server-Anfrage, auch für halbe Wörter beim Tippen).
+
+**Fristen (Anton: „mit Vorjahr"):** Suchwörter als Tageszahl 90 Tage. Davor jede Nacht Monatszahlen
+(`explore_interest_rollup`, idempotent) in `explore_interest_monthly`, nur Monat, Art, Wort und Anzahl (ohne
+Plattform, Sprache, Saison): je Wort nur ab 5 Suchen im Monat über alle Zellen, dazu je Art eine Gesamtzahl ohne
+Wort. 14 Monate. Feste Kürzel als Tageszahl 14 Monate. Alles in `lib/data-retention.ts`, Datenschutzerklärung § 3c,
+3o, 4, 5 und 7.
+
+**Anzeige:** Suchwörter erst ab 3 Suchen (`K_WORDS`), seltenere nur als Anzahl „verborgen". Vor der 90-Tage-Grenze
+ganze Kalendermonate (die Summen vollständig, Wörter ab 5); mit Sprachfilter nur der Teil mit Tageszahlen. Lücken =
+Interesse (Kachel + Spot-Aufrufe) je vorhandenem Spot, ab 10 Interesse (`pickGaps`). Der Block und die
+KI-Auswertung kennen nur den Sprachfilter; bei Land, Gerät, Quelle oder Kampagne sagen beide das, statt Nullen oder
+ungefilterte Zahlen zu zeigen. Saison-Anteil = Suchen und geöffnete Kacheln/Spots mit bekannter Saison.
+
+**Prüfung:** `scripts/sql/explore-interest-check.sql` (Wegwerf-Postgres: Rechte, ungültige Eingaben, getrennte
+Deckel, Monatsschwelle je Wort, Idempotenz, Auswertung), `npm run explore:check` (Listen, Schlüssel, Bündel).
+Unabhängige KI-Prüfung (Prüfagent, rechtlich und technisch) 15.12.2026, Befunde behoben.
+
+**Rechtliche Einordnung (Stand 12/2026, KI-Prüfung, keine Anwaltsprüfung):**
+- *Endgerät (§ 165 Abs. 3 TKG 2021, Art. 5 Abs. 3 ePrivacy-RL):* Für diese Zählung wird am Gerät nichts abgelegt.
+  Der Beacon schickt nur, was der Gast gerade getan hat (Suchwort, Tipp) und die Saison, die er selbst eingestellt
+  hat und die die Seite ohnehin zum Anzeigen liest. Der österreichische Wortlaut erfasst das Speichern und den
+  Zugriff auf bereits gespeicherte Information. Die EDPB-Leitlinien 2/2023 legen Art. 5 Abs. 3 weiter aus (auch
+  vom Skript veranlasstes Senden); danach bliebe ein Restrisiko, dasselbe wie bei der bestehenden
+  Reichweitenmessung, hier kleiner, weil es keine Kennung gibt. Bewusst gleiche Linie wie §H, kein Banner.
+  Bekannt und für beide gleich: `isOperatorClient()` liest die eigene Anmeldung, um den Betreiber auszunehmen.
+- *Personenbezug:* Die Zeilen beziehen sich auf keine Person (Tageszahl, keine Kennung, keine Uhrzeit, kein Land).
+  Restrisiko: eingetippte Namen Dritter in Suchwörtern. Begrenzt durch Ziffern-/@-Filter, Länge 2 bis 40,
+  Anzeige ab 3, Tageszahl nur 90 Tage, danach nur Wörter ab 5 je Monat ohne weitere Merkmale.
+- *Rechtsgrundlage und Abwägung (Art. 6 Abs. 1 lit. f DSGVO), soweit doch personenbezogen:* Interesse: Angebot
+  verbessern, fehlende Spots finden (Kernzweck der Seite). Erforderlich: ohne Zählung kein Wissen, was fehlt;
+  mildere Mittel genutzt (keine Kennung, keine Einzelanfrage, kurze Frist). Erwartung der Gäste: eine Suchseite
+  wertet aus, wonach gesucht wird, in Summen. Auswirkung: keine Entscheidung über Personen, kein Profil, keine
+  Weitergabe außer an Anthropic als Auftragsverarbeiter für die Auswertung (nur Summen und Wörter ab 3).
+  Widerspruch (Art. 21) wie bei §H; mangels Kennung praktisch ohne Gegenstand, steht trotzdem drin.
+- *Information (Art. 13):* Datenschutzerklärung § 3c (was, wie lange, Anthropic), § 3o (App), § 4, § 5, § 7.
+  App-Store-Datenschutzangaben vor dem ersten App-Build mit dieser Zählung prüfen (Nutzungsdaten/Suchverlauf,
+  nicht verknüpft, kein Tracking).
+
 ## §I — Anonyme KI-Chatbot-Auswertung (Anton-Insights)
 
 **Ziel:** Verstehen, was Nutzer den Chatbot fragen, um die Plattform weiterzuentwickeln (welche Spots/Infos fehlen, welche Themen/Regionen gefragt sind, Sprach-Nachfrage) — **ohne personenbezogene Daten**.

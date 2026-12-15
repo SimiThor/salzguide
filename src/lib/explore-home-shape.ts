@@ -169,15 +169,17 @@ export function searchCacheKey(q: string): string | null {
 }
 
 /**
- * Suchen ohne Treffer: Darf dieser Suchtext ins Protokoll (Tabelle explore_search_misses, 90 Tage)? Gespeichert wird
- * nur die Normalform aus searchCacheKey, ohne Person, ohne IP, nur mit Tag, Sprache und Anzahl. Alles, was nach
- * Telefonnummer, Adresse, Datum oder Mail aussehen könnte, fällt vorher weg: keine Ziffer (auch keine arabische oder
- * asiatische) und kein @. Zu lange Texte sind eher Sätze als Suchwörter und fallen ebenfalls weg.
- * Gibt die Fassung zurück, die gespeichert werden darf, sonst null.
+ * Darf dieser Suchtext gezählt werden (Tabelle explore_interest, Migration 0088, 90 Tage als Tageszahl)? Gezählt wird
+ * nur die Normalform aus searchCacheKey, ohne Person, ohne IP, nur mit Tag, Sprache, Saison und Anzahl. Alles, was
+ * nach Telefonnummer, Adresse, Datum oder Mail aussehen könnte, fällt vorher weg: keine Ziffer (auch keine arabische
+ * oder asiatische) und kein @. Zu lange Texte sind eher Sätze als Suchwörter und fallen ebenfalls weg. Die Datenbank
+ * prüft dasselbe noch einmal (log_explore_interest). Gibt die Fassung zurück, die gezählt werden darf, sonst null.
  */
-export function searchMissKey(q: string): string | null {
+export function searchWordKey(q: string): string | null {
   if (/[\p{Nd}@＠]/u.test(q)) return null;
-  const key = searchCacheKey(q);
+  // Unsichtbare Zeichen (Steuer-, Format- und Richtungszeichen wie U+202E) gehören nie zu einem Suchwort. Sie würden
+  // gleich aussehende Wörter trennen oder die Anzeige im Dashboard verdrehen.
+  const key = searchCacheKey(q.replace(/[\p{C}]+/gu, " "));
   if (!key || key.length < 2 || key.length > 40) return null;
   if (/[\p{Nd}@＠]/u.test(key)) return null;
   return key;

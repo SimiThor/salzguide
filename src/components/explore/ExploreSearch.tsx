@@ -12,7 +12,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
-import { searchCacheKey, type EventsPage, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
+import { searchCacheKey, searchWordKey, type EventsPage, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
+import { SEARCH_SETTLE_MS, trackExploreInterest } from "@/lib/explore-interest-track";
 import { eventDaySpan, type EventItem } from "@/lib/events-format";
 import { bcp47 } from "@/i18n/locales";
 import { useProGate } from "@/components/ProGate";
@@ -120,8 +121,12 @@ export default function ExploreHead({
   const shortTitle = (c: ExploreCategory) =>
     t.has(`catShort.${c.season}-${c.key}` as never) ? t(`catShort.${c.season}-${c.key}` as never) : c.title;
 
+  // Gezählte Suchwörter dieser geöffneten Suche (lib/explore-interest-track.ts): jedes höchstens einmal, egal ob es
+  // durch Stehenlassen oder durch einen Tipp auf einen Treffer zählt.
+  const counted = useRef(new Set<string>());
   const openSearch = useCallback(() => {
     setRecent(readRecent());
+    counted.current = new Set();
     setOpen(true);
   }, []);
   const closeSearch = useCallback(() => {
@@ -206,9 +211,31 @@ export default function ExploreHead({
     !catHits.length &&
     !lockedCount;
 
+  // Ein Suchwort zählt, wenn sein Ergebnis eine Weile unverändert steht oder ein Treffer angetippt wird; jeder
+  // Tippschritt davor nicht. Ohne Server-Antwort (offline, Grenze) zählt nichts, dann wüssten wir nicht, ob es leer war.
+  const countSearch = useCallback(
+    (query: string, empty: boolean) => {
+      const key = searchWordKey(query);
+      if (!key || counted.current.has(key)) return;
+      counted.current.add(key);
+      trackExploreInterest("search", key, locale, season);
+      if (empty) trackExploreInterest("search_empty", key, locale, season);
+    },
+    [locale, season],
+  );
+  // Das Feld gehört mit in die Abhängigkeiten: Jeder Tastendruck startet die Wartezeit neu, auch wenn das alte Ergebnis
+  // noch steht. Und gezählt wird nur, wenn das Ergebnis zum Feld passt; sonst zählte beim zügigen Tippen "wan" statt
+  // "wandern" (Prüfung 15.12.2026).
+  useEffect(() => {
+    if (state.status !== "done" || searchCacheKey(q.trim()) !== searchCacheKey(state.q)) return;
+    const timer = setTimeout(() => countSearch(state.q, nothing), SEARCH_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [state, q, nothing, countSearch]);
+
   const remember = () => {
     const query = q.trim();
     if (query.length >= 2) pushRecent(query);
+    if (state.status === "done") countSearch(state.q, false);
   };
   const showAll = () => {
     remember();

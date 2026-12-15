@@ -3,7 +3,6 @@
 // Jede neue Suche fragt die Datenbank.
 //
 // Wer Pro sehen darf, entscheidet der Aufrufer AUSSERHALB jedes Caches (appCanSeePro / viewerCanSeePro).
-import { after } from "next/server";
 import "server-only";
 import { logOps } from "./ops";
 import { createServiceClient } from "./supabase/service";
@@ -12,9 +11,7 @@ import { EVENT_CATEGORIES, startOfViennaDayIso, type EventCategory } from "./eve
 import {
   EMPTY_SEARCH,
   eventsPageFor,
-  isEmptySearch,
   searchEvents,
-  searchMissKey,
   toHits,
   type ExploreSearchResult,
   type SearchableEvent,
@@ -24,7 +21,8 @@ import {
 /**
  * Suchen und das Ergebnis auf das beschränken, was die Startseite DIESES Betrachters auch zeigt: Regionen und
  * Ideen ohne Kachel (z. B. eine Region, die für Gäste nur aus Geheimtipps besteht) fallen weg, sonst führte ein
- * Treffer ins Leere. Findet die Suche gar nichts, wird der Suchtext gefiltert protokolliert (searchMissKey).
+ * Treffer ins Leere. Gezählt wird hier nichts: Ein Suchwort zählt erst, wenn es fertig ist (der Client meldet es,
+ * lib/explore-interest-track.ts), sonst zählte jede Anfrage beim Tippen ("wan", "wand", ...).
  */
 export async function runExploreSearch(
   lang: string,
@@ -51,38 +49,7 @@ export async function runExploreSearch(
     regions: result.regions.filter((k) => regions.has(k)),
     ideas: result.ideas.filter((k) => ideas.has(k)),
   };
-  if (isEmptySearch(filtered)) {
-    // Nach der Antwort zählen, damit eine leere Suche nicht auf die Datenbank wartet. Außerhalb einer Anfrage
-    // (Prüf-Skripte rufen die Route direkt) gibt es kein after(): dann einfach nebenher.
-    try {
-      after(() => logExploreSearchMiss(lang, q, season));
-    } catch {
-      void logExploreSearchMiss(lang, q, season);
-    }
-  }
   return filtered;
-}
-
-/**
- * Suche ohne Treffer zählen (Migration 0084). Best effort: Ein Fehler hier darf die Suche nie stören, darum wird
- * nichts geworfen und nicht lange gewartet. Gespeichert werden nur Tag, Sprache, Saison, die gefilterte Normalform
- * des Suchtexts und eine Anzahl, nie eine Person oder IP. Gelöscht nach 90 Tagen (data-retention.ts).
- */
-async function logExploreSearchMiss(lang: string, q: string, season: Season | null): Promise<void> {
-  const key = searchMissKey(q);
-  if (!key) return;
-  try {
-    await Promise.race([
-      createServiceClient().rpc("log_explore_search_miss", {
-        p_lang: lang,
-        p_q: key,
-        p_season: season ?? "all",
-      }),
-      new Promise((resolve) => setTimeout(resolve, 800)),
-    ]);
-  } catch {
-    // bewusst still: ein fehlendes Protokoll ist kein Fehler der Suche
-  }
 }
 
 // ── Events für die Suche ───────────────────────────────────────────────────────────────────────────────────────

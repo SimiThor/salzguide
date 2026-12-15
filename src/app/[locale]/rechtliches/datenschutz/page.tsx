@@ -72,14 +72,26 @@ export default async function DatenschutzPage({
         Gespeicherte Spots/Events, selbst erstellte Touren und ähnliche Einstellungen werden deinem
         Konto zugeordnet, damit sie dir geräteübergreifend zur Verfügung stehen.
       </p>
-      {/* Suche in Entdecken (Web und App). Frist = RETENTION_DAYS.exploreSearchMisses in lib/data-retention.ts,
-          Filter = searchMissKey in lib/explore-home-shape.ts, Tabelle aus Migration 0084. */}
+      {/* Suche und Interesse in Entdecken (Web und App). Fristen = RETENTION_DAYS.exploreInterest* in
+          lib/data-retention.ts, Filter = searchWordKey in lib/explore-home-shape.ts, Schwelle = K_WORDS in
+          lib/explore-interest-queries.ts, Tabellen aus Migration 0088. Wer eine Zahl ändert, ändert sie hier mit. */}
       <p>
-        <strong>Suche:</strong> Was du in die Suche tippst, geht zum Suchen an unseren Server; wir legen es
-        nicht ab (zu den kurzlebigen Server-Logs siehe g). Nur wenn eine Suche gar nichts findet, zählen wir den Suchbegriff, damit wir
-        fehlende Spots ergänzen können: ohne Konto, ohne IP-Adresse und ohne Gerät, nur Begriff, Sprache und
-        Tag. Begriffe mit Ziffern oder einem @ (etwa Telefonnummern oder Mail-Adressen) zählen wir nie. Deine
-        letzten Suchen bleiben nur auf deinem Gerät.
+        <strong>Suche und Entdecken:</strong> Was du in die Suche tippst, geht zum Suchen an unseren Server; die
+        einzelne Anfrage legen wir nicht ab (zu den kurzlebigen Server-Logs siehe g). Damit wir sehen, was Gäste
+        interessiert und wo noch Spots fehlen, zählen wir im Web und in der App nur Tageszahlen: welches Suchwort in
+        Entdecken gesucht wurde, sobald du es fertig getippt hast, und ob es Treffer gab; welche Kategorien in
+        Entdecken angetippt und welche Spot-, Regions- und Ideenseiten aufgerufen wurden; ob Sommer oder Winter
+        eingestellt war und wie oft umgeschaltet wird; dazu die Sprache und ob Web oder App. Dabei speichern wir kein
+        Konto, keine IP-Adresse, keinen Hashwert, kein Gerät und keine Uhrzeit. Auf deinem Gerät legen wir dafür
+        nichts ab; mitgeschickt wird nur, was du gerade gesucht oder angetippt hast, und die Saison, die du
+        eingestellt hast. Suchwörter mit Ziffern oder einem @ (etwa Telefonnummern oder Mail-Adressen) zählen wir
+        nie, und ein Suchwort erscheint in unserer Auswertung erst, wenn es mindestens dreimal gesucht wurde. Die
+        Suchwörter löschen wir nach 90 Tagen. Vorher zählen wir sie je Monat zusammen, ohne Sprache, Saison und
+        Plattform; ein einzelnes Wort bleibt dabei nur, wenn es im Monat mindestens fünfmal gesucht wurde. Diese
+        Monatszahlen und alle übrigen Zahlen löschen wir nach rund 14 Monaten, damit ein Vergleich mit dem Vorjahr
+        möglich bleibt. Für die Auswertung können diese Zahlen samt den häufigen Suchwörtern an unseren
+        KI-Dienstleister (Anthropic, siehe 5) gehen, nie einzelne Anfragen. Deine letzten Suchen bleiben nur auf
+        deinem Gerät.
       </p>
       <h3>d) KI-Assistent „Toni“</h3>
       <p>
@@ -500,11 +512,14 @@ export default async function DatenschutzPage({
         <li>
           <strong>Kein Tracking:</strong> Die App enthält keine Werbung und kein Tracking, liest
           die Werbe-ID deines iPhones nicht aus und gibt keine Daten an Werbenetzwerke weiter.
-          Seitenaufrufe zählt die App nicht. Unser Server zählt wie in Punkt h) nur, wie oft
-          Spots gemerkt, Fragen an Toni gestellt und Öffnungszeiten von Google angezeigt werden,
-          jeweils als Anzahl mit Land und Sprache, beim Merken und bei Öffnungszeiten mit dem
-          Spot. Bei Fragen an Toni gehört der täglich wechselnde Hashwert aus Punkt h) dazu.
-          Rechtsgrundlage, Speicherdauer und dein Widerspruchsrecht sind dieselben wie dort.
+          Einen Besuch mit Seitenaufrufen misst die App nicht. Unser Server zählt wie in Punkt h)
+          nur, wie oft Spots gemerkt, Fragen an Toni gestellt und Öffnungszeiten von Google
+          angezeigt werden, jeweils als Anzahl mit Land und Sprache, beim Merken und bei
+          Öffnungszeiten mit dem Spot. Bei Fragen an Toni gehört der täglich wechselnde Hashwert
+          aus Punkt h) dazu. Dazu kommen die Tageszahlen aus Entdecken wie in Punkt c) (Suchwörter,
+          Kategorien, geöffnete Spots, Regionen und Ideen, Saison), ohne Land und ohne Hashwert, mit
+          den Fristen aus Punkt c) und 7. Rechtsgrundlage und dein Widerspruchsrecht sind dieselben
+          wie in Punkt h).
         </li>
       </ul>
 
@@ -521,7 +536,8 @@ export default async function DatenschutzPage({
         <li>
           <strong>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO):</strong> Sicherheit und
           Missbrauchsabwehr (Turnstile, Rate-Limits), stabiler Betrieb, cookielose
-          Reichweitenmessung, Zählung von Suchen ohne Treffer, unsere Profile auf Instagram und TikTok samt Anzeige unserer
+          Reichweitenmessung, Zählung des Interesses in Entdecken (Suchwörter, Kategorien, aufgerufene Spot-,
+          Regions- und Ideenseiten, Saison), unsere Profile auf Instagram und TikTok samt Anzeige unserer
           eigenen Beiträge.
         </li>
         <li>
@@ -547,7 +563,8 @@ export default async function DatenschutzPage({
           <strong>Stripe</strong> – Zahlungsabwicklung, Irland/USA.
         </li>
         <li>
-          <strong>Anthropic</strong> – KI-Assistent und KI-gestützte Inhalte, USA.
+          <strong>Anthropic</strong> – KI-Assistent, KI-gestützte Inhalte und die Auswertung unserer Zahlen
+          (nur Summen und häufige Suchwörter, siehe 3c und h), USA.
         </li>
         <li>
           <strong>Google</strong> – „Anmelden mit Google“, Irland/USA. Öffnungszeiten (Google
@@ -619,7 +636,11 @@ export default async function DatenschutzPage({
         </li>
         <li>Zähler gegen Missbrauch: 1 Tag.</li>
         <li>Betriebs-Logbuch (Fehler, abgewiesene Zugriffe, Verwaltungsspur): 90 Tage.</li>
-        <li>Suchbegriffe ohne Treffer (ohne Konto, IP-Adresse oder Gerät): 90 Tage.</li>
+        <li>
+          Entdecken (nur Zahlen ohne Konto, IP-Adresse oder Gerät): Suchwörter als Tageszahl 90 Tage; ihre
+          Monatszahlen (einzelne Wörter ab fünf Suchen) und die Zahlen zu Kategorien, Regionen, Ideen, Spots und
+          Saison rund 14 Monate.
+        </li>
         <li>
           Mitteilungen der App: Reisetage bis nach der Reise, Verlauf 90 Tage, Push-Kennung bis
           120 Tage nach dem letzten Öffnen der App oder bis zur Löschung deines Kontos.

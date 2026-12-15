@@ -36,8 +36,9 @@ export const LEGAL = {
   // unter einer Erklärung von heute ist selbst eine falsche Angabe. Zuletzt: Impressum mit allen Kanälen
   // (YouTube, TikTok "steineranton"), Unternehmensgegenstand mit SalzGuide (04.12.2026); Datenschutz o):
   // Toni-Zeile in der App ordnet die Frage nur auf dem Gerät ein (09.12.2026); Mitteilungen der App (09.12.2026);
-  // Datenschutz h)/i) und Impressum: Hinweise auf die iPhone-App, ×-Merker, Apples Markenhinweis (10.12.2026).
-  updated: "14. Dezember 2026",
+  // Datenschutz h)/i) und Impressum: Hinweise auf die iPhone-App, ×-Merker, Apples Markenhinweis (10.12.2026);
+  // Datenschutz c), 4 und 7: Interesse in Entdecken statt nur Suchen ohne Treffer (15.12.2026).
+  updated: "15. Dezember 2026",
 } as const;
 
 // Vollständige Postanschrift als einzeiliger String.

@@ -10,13 +10,23 @@
 //   5. normalizeQuery kürzt wie die Datenbank und lehnt zu Kurzes ab.
 //   6. searchCacheKey: eine Normalform je Suche.
 //   7. buildExploreHome: Gäste sehen keinen Geheimtipp-Slug, nur Zahlen; Regeln für Regionen, Ideen, Erster Besuch.
+//   8. Interesse zählen (0088): exploreInterestKey lässt nur Suchwörter ohne Ziffern/@ und feste Kürzel durch;
+//      parseInterestBatch prüft die Bündel der App. Die SQL-Seite prüft scripts/sql/explore-interest-check.sql.
 // Die Leck- und Rechteprüfung der SQL-Funktion selbst läuft gegen eine lokale Postgres (siehe PR-Text), die
 // Routen prüft scripts/explore-api-check.ts gegen einen laufenden Server.
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
 import { parseEventQuery, readEventPageFilter } from "@/lib/event-query";
-import { EMPTY_SEARCH, eventsPageFor, isEmptySearch, matchSearchEvents, searchEvents, type SearchableEvent, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchMissKey } from "@/lib/explore-home-shape";
+import { EMPTY_SEARCH, eventsPageFor, isEmptySearch, matchSearchEvents, searchEvents, type SearchableEvent, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchWordKey } from "@/lib/explore-home-shape";
 import { buildExploreHome, MAX_IDEAS, MAX_TEASERS } from "@/lib/explore-feed";
+import {
+  EXPLORE_INTEREST_DIMS,
+  exploreInterestKey,
+  isExploreInterestDim,
+  MAX_INTEREST_BATCH,
+  parseInterestBatch,
+  WEB_INTEREST_DIMS,
+} from "@/lib/explore-interest-track";
 
 let fehler = 0;
 const pruefe = (ok: boolean, was: string) => {
@@ -90,13 +100,13 @@ pruefe(searchCacheKey("%%% __ !") === null && searchCacheKey("a b c") === null, 
 pruefe(searchCacheKey("a1 b2 c3 d4 e5 f6 g7 h8") === "a1 b2 c3 d4 e5 f6", "höchstens 6 Wörter");
 pruefe(searchCacheKey("北京 公园") === "北京 公园", "andere Schriften bleiben");
 pruefe(searchCacheKey("호수 공원") === "호수 공원" && searchCacheKey("잘츠부르크")?.length === 5, "koreanische Silben bleiben ganz");
-// Suchen ohne Treffer: nur ohne Ziffern und ohne @ ins Protokoll (Migration 0084, 90 Tage).
-pruefe(searchMissKey("Bad-Gastein!") === "bad gastein", "Fehlsuche: Normalform wie der Cache");
-pruefe(searchMissKey("0664 1234567") === null && searchMissKey("Haus 12") === null && searchMissKey("a1 b2") === null,
+// Suchwörter: nur ohne Ziffern und ohne @ in die Zählung (Migration 0088, 90 Tage).
+pruefe(searchWordKey("Bad-Gastein!") === "bad gastein", "Fehlsuche: Normalform wie der Cache");
+pruefe(searchWordKey("0664 1234567") === null && searchWordKey("Haus 12") === null && searchWordKey("a1 b2") === null,
   "Fehlsuche: keine Ziffern (Telefon, Hausnummer)");
-pruefe(searchMissKey("max@example.at") === null && searchMissKey("max＠example") === null, "Fehlsuche: kein @");
-pruefe(searchMissKey("٣٤٥ test") === null && searchMissKey("５ test") === null, "Fehlsuche: auch keine anderen Ziffern");
-pruefe(searchMissKey("x".repeat(41)) === null, "Fehlsuche: höchstens 40 Zeichen");
+pruefe(searchWordKey("max@example.at") === null && searchWordKey("max＠example") === null, "Fehlsuche: kein @");
+pruefe(searchWordKey("٣٤٥ test") === null && searchWordKey("５ test") === null, "Fehlsuche: auch keine anderen Ziffern");
+pruefe(searchWordKey("x".repeat(41)) === null, "Fehlsuche: höchstens 40 Zeichen");
 pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCount: 1 }), "Fehlsuche: gesperrte Treffer zählen als Treffer");
 
 // ── 7: Startseite (Feed) ───────────────────────────────────────────────────────────────
@@ -225,6 +235,47 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   const taeglich = [ev("m2", "Adventmarkt", { startsAt: "2026-12-16T09:00:00Z" }), ev("m1", "Adventmarkt", { startsAt: "2026-12-15T09:00:00Z" })];
   pruefe(matchSearchEvents(taeglich, "adventmarkt", 5, now).map((e) => e.id).join() === "m1", "Event: gleicher Titel nur einmal, der nächste Termin");
   pruefe(isEmptySearch({ ...EMPTY_SEARCH, events: [matchSearchEvents(list, "dom", 5, now)[0]] }) === false, "Event-Treffer zählt nicht als leer");
+}
+
+// ── 8: Interesse zählen (0088) ─────────────────────────────────────────────────────────
+{
+  const sql88 = readFileSync(new URL("../supabase/migrations/0088_explore_interest.sql", import.meta.url), "utf8");
+  const dimCheck = sql88.match(/dim\s+text\s+not null check \(dim in \(([^)]*)\)\)/)?.[1] ?? "";
+  const sqlDims = [...dimCheck.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort().join();
+  pruefe(sqlDims === [...EXPLORE_INTEREST_DIMS].sort().join(), "Interesse: Arten in Code und Migration gleich");
+  pruefe(WEB_INTEREST_DIMS.every((d) => isExploreInterestDim(d)) && !isExploreInterestDim("pageview"), "Interesse: nur bekannte Arten");
+  pruefe(exploreInterestKey("search", "Bad-Gastein!") === "bad gastein", "Interesse: Suchwort in Normalform");
+  pruefe(exploreInterestKey("search", "0664 1234567") === null && exploreInterestKey("search_empty", "a@b.at") === null,
+    "Interesse: keine Telefonnummer, keine Mail");
+  pruefe(exploreInterestKey("category", "lakes") === "lakes" && exploreInterestKey("category", "Seen und mehr") === null,
+    "Interesse: Kategorie nur als Kürzel");
+  pruefe(exploreInterestKey("region", "<script>") === null && exploreInterestKey("idea", "x".repeat(60)) === null,
+    "Interesse: kein beliebiger Text als Region oder Idee");
+  pruefe(exploreInterestKey("season", "winter") === "winter" && exploreInterestKey("season", "herbst") === null,
+    "Interesse: Saison nur Sommer oder Winter");
+  pruefe(exploreInterestKey("spot", "bad/../x") === null && exploreInterestKey("spot", 5) === null, "Interesse: Spot-Slug ohne Pfad");
+  pruefe(exploreInterestKey("search", "wan\u202edern") === "wan dern" && exploreInterestKey("search", "\u200b\u2066") === null,
+    "Interesse: unsichtbare Zeichen und Richtungszeichen fallen weg");
+
+  // Bündel der App: Form, Obergrenze, je Art und Schlüssel nur einmal, Ungültiges still weg.
+  const ev = (dim: string, key: unknown, season?: string) => ({ dim, key, season });
+  pruefe(parseInterestBatch(null) === null && parseInterestBatch({ events: [] }) === null && parseInterestBatch({ events: "x" }) === null,
+    "Bündel: leer oder falsche Form = 400");
+  pruefe(parseInterestBatch({ events: Array(MAX_INTEREST_BATCH + 1).fill(ev("category", "lakes")) }) === null, "Bündel: höchstens 20");
+  const batch = parseInterestBatch({
+    events: [
+      ev("search", "Wandern", "winter"), ev("search", "wandern!", "summer"), ev("search_empty", "wandern"),
+      ev("category", "lakes", "herbst"), ev("pageview", "x"), ev("spot", "a/b"), null, 7,
+    ],
+  });
+  pruefe(JSON.stringify(batch) === JSON.stringify([
+    { dim: "search", key: "wandern", season: "winter" },
+    { dim: "search_empty", key: "wandern", season: null },
+    { dim: "category", key: "lakes", season: null },
+  ]), "Bündel: doppelte Wörter einmal, falsche Saison = keine, Ungültiges weg");
+  const viele = parseInterestBatch({ events: ["eins", "zwei", "drei", "vier", "fuenf"].map((w) => ev("search", w)).concat(ev("search_empty", "eins"), ev("region", "pongau")) });
+  pruefe(viele?.filter((e) => e.dim === "search").length === 3 && viele.some((e) => e.dim === "search_empty") && viele.some((e) => e.dim === "region"),
+    "Bündel: höchstens 3 Suchwörter, Rest zählt weiter");
 }
 
 // ── Zeitwörter in der Suche (Anton 15.12.2026: „heute sollte Events heute anzeigen“) ──

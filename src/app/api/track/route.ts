@@ -41,6 +41,8 @@ import {
 import { isProGateSurface } from "@/lib/pro-gate-track";
 import { isHoursSlug } from "@/lib/hours-track";
 import { isAppPromoPlacement } from "@/lib/app-promo";
+import { WEB_INTEREST_DIMS } from "@/lib/explore-interest-track";
+import { logExploreInterest } from "@/lib/explore-interest";
 
 export const runtime = "nodejs";
 
@@ -66,6 +68,8 @@ function ipSubject(ip: string): string {
   const salt = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "salzguide";
   return `track-ip:${createHash("sha256").update(`${ip}:${salt}`).digest("hex").slice(0, 32)}`;
 }
+
+const CAP_MESSAGE = "Interesse in Entdecken: Tagesgrenze neuer Zeilen erreicht";
 
 /**
  * Darf diese IP noch schreiben? Nutzt `hit_rate_limit` aus Migration 0055 — dieselbe
@@ -202,6 +206,27 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 204 });
   }
 
+  // ── Interesse in Entdecken (lib/explore-interest-track.ts, Migration 0088) ──
+  // Nur eine Tageszahl: Plattform, Sprache, Saison, Art, Schlüssel. KEIN Besucher-Hash, kein Land, kein Gerät,
+  // und es landet nicht in analytics_events. Region, Idee und Spot kommen nicht von hier, sondern aus dem
+  // Seitenaufruf unten, sonst zählten sie doppelt.
+  if (body.type === "explore") {
+    const dim = (WEB_INTEREST_DIMS as readonly unknown[]).includes(body.kind)
+      ? (body.kind as (typeof WEB_INTEREST_DIMS)[number])
+      : null;
+    if (!dim || !locale) return new NextResponse(null, { status: 204 });
+    const key = body.target;
+    const season = body.season;
+    after(async () => {
+      if (!(await withinTrackLimit(ip))) return;
+      const r = await logExploreInterest({ platform: "web", lang: locale, season, dim, key });
+      if (r === "capped") {
+        await logOps("abuse_blocked", { group: "explore_interest_cap", message: CAP_MESSAGE });
+      }
+    });
+    return new NextResponse(null, { status: 204 });
+  }
+
   // ── Pageview ───────────────────────────────────────────────────────────────
   const path = clip(body.path, 512) ?? "/";
   const referrer = clip(body.referrer, 512);
@@ -223,7 +248,17 @@ export async function POST(req: Request) {
     // Spot-Kategorie-Snapshot (nur bei Spot-Seiten, gecachte Einzelabfrage).
     const category = info.kind === "spot" && info.target ? await spotSubtype(info.target) : null;
 
-    await trackEvent({
+    // Interesse in Entdecken: Spot-, Regions- und Ideen-Seiten zählen zusätzlich als Tageszahl ohne Hash (0088), egal
+    // woher der Aufruf kommt (Entdecken, Google, Merkliste). Die Saison kennt der Seitenaufruf nicht (der Beacon
+    // schickt keine Cookies), darum "all". Läuft neben dem Schreiben des Seitenaufrufs, nicht davor.
+    const interest =
+      (info.kind === "spot" || info.kind === "region" || info.kind === "idea") && info.target && locale
+        ? logExploreInterest({ platform: "web", lang: locale, season: null, dim: info.kind, key: info.target }).then(
+            (r) => (r === "capped" ? logOps("abuse_blocked", { group: "explore_interest_cap", message: CAP_MESSAGE }) : undefined),
+          )
+        : null;
+
+    const pageview = trackEvent({
       type: "pageview",
       kind: info.kind,
       target: info.target,
@@ -237,6 +272,7 @@ export async function POST(req: Request) {
       locale,
       visitorHash: await visitorHash(ip, ua),
     });
+    await Promise.all([pageview, interest]);
   });
 
   return new NextResponse(null, { status: 204 });
