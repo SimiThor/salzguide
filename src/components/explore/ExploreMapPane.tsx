@@ -16,7 +16,7 @@ import type { Season } from "@/lib/season";
 import { SHEET_PEEK_VAR, useSheetPeek } from "@/lib/sheet-metrics";
 import { useViewportHeight } from "@/lib/viewport";
 import { useAi } from "@/components/ai/AiProvider";
-import CategoryFilterStrip, { type CategoryFilter } from "@/components/CategoryFilterStrip";
+import { ChevronLeft } from "@/components/icons";
 import MobileSheet, { type Detent } from "@/components/MobileSheet";
 import SeasonPill from "@/components/SeasonPill";
 import SpotCard from "@/components/SpotCard";
@@ -28,7 +28,7 @@ import type { ExploreSelection } from "./ExploreShell";
 
 // Wie auf der bisherigen Karte: mittlere Stufe = erste Kartenreihe ganz im Bild, dann ganz auf.
 const DETENTS: Detent[] = [{ fits: '[data-sg="detent-anchor"]', fallback: 0.5 }, 1];
-const PEEK = { fits: '[data-sg="filter-strip"]', fallback: "calc(112px + var(--sg-nav-h))" };
+const PEEK = { fits: '[data-sg="map-sheet-head"]', fallback: "calc(64px + var(--sg-nav-h))" };
 const FIT_GAP = 24;
 // Salzburger Land [minLng, minLat, maxLng, maxLat]: Nur Pins darin bestimmen den Start-Ausschnitt.
 const LAND_BOX: [number, number, number, number] = [12.05, 46.93, 14.0, 48.06];
@@ -146,9 +146,6 @@ export default function ExploreMapPane({
   const clusterLabel = useCallback((n: number) => t("secretsCount", { count: n }), [t]);
   const focus = focusFor(isPhone ? 110 : 60, isPhone ? Math.round((vh || 800) * SPOT_SHEET_PEEK) + FIT_GAP : 300);
 
-  const filter: CategoryFilter | null = selection?.kind === "category" ? { key: selection.key, season: selection.season } : null;
-  const chipCategories = useMemo(() => categories.filter((c) => c.slugs.length > 0), [categories]);
-  const stripLabels = useMemo(() => ({ all: t("all"), summer: t("summer"), winter: t("winter") }), [t]);
   const seasonLabels = useMemo(
     () => ({
       summer: t("summer"),
@@ -158,29 +155,45 @@ export default function ExploreMapPane({
     [t, season],
   );
 
-  const sheetHeader = (
-    <div>
-      {/* EIN Saison-Schalter je Bildschirm, immer im Sheet bzw. in der Listen-Spalte, nie über der Karte
-          (Anton 14.12.2026, gilt für App und Web gleich). Über der Karte bleibt nur „Liste". */}
-      <div className="mb-2 flex items-center justify-between gap-3 px-4">
-        <p className="text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
-        <SeasonPill
-          season={season}
-          onToggle={() => onSeason(season === "summer" ? "winter" : "summer")}
-          labels={seasonLabels}
-        />
-      </div>
-      <CategoryFilterStrip
-        categories={chipCategories}
-        season={season}
-        value={filter}
-        onSelect={(next) => {
+  // Was die Auswahl zeigt, als Titel im Sheet (wie die Kopfzeile einer Seite in der App).
+  const selectionTitle = useMemo(() => {
+    if (!selection) return null;
+    if (selection.kind === "search") return t("searchResultsFor", { q: selection.q });
+    if (selection.kind === "list") return selection.title;
+    const cat = categories.find((c) => c.key === selection.key && c.season === selection.season);
+    return cat ? `${cat.emoji ? `${cat.emoji} ` : ""}${cat.title}` : "";
+  }, [selection, categories, t]);
+  const selectionKey = !selection ? "all" : selection.kind === "category" ? selection.key : selection.kind === "search" ? `q:${selection.q}` : "list";
+
+  // Im Sheet zuerst die offenen Spots, die Geheimtipps danach: Die Karte zeigt alle, die Liste beginnt nie mit einer
+  // Wand aus verschwommenen Bildern.
+  const sheetSpots = useMemo(() => [...pinSpots.filter((s) => !s.locked), ...pinSpots.filter((s) => s.locked)], [pinSpots]);
+
+  // Kopf des Sheets. Ohne Auswahl: Anzahl und EIN Saison-Schalter (nie über der Karte, Anton 14.12.2026). Mit Auswahl
+  // (Kategorie oder Suche): „‹" und was gezeigt wird, wie eine Seite in der App. Keine Kategorie-Zeile mehr: Kategorien
+  // wählt man in der Suche, gewechselt wird über „‹" (Anton 15.12.2026, Web und App gleich, kein falsches „Alle").
+  const sheetHeader = selectionTitle != null ? (
+    <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 pl-2 pr-4">
+      <button
+        type="button"
+        aria-label={t("backToExplore")}
+        onClick={() => {
           closeSpot();
-          if (!next || (filter && next.key === filter.key && next.season === filter.season)) onSelect(null);
-          else onSelect({ kind: "category", key: next.key, season: next.season });
+          onSelect(null);
         }}
-        labels={stripLabels}
-      />
+        className="sg-hit flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-accent transition-transform active:scale-95"
+      >
+        <ChevronLeft className="h-6 w-6" />
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{selectionTitle}</p>
+        <p className="mt-0.5 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+      </div>
+    </div>
+  ) : (
+    <div data-sg="map-sheet-head" className="mb-3 flex items-center justify-between gap-3 px-4">
+      <p className="text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+      <SeasonPill season={season} onToggle={() => onSeason(season === "summer" ? "winter" : "summer")} labels={seasonLabels} />
     </div>
   );
 
@@ -192,7 +205,9 @@ export default function ExploreMapPane({
         padding={padding}
         focus={focus}
         viewKey={viewKey}
-        attributionLeft
+        // Quellen-„i" nur am Desktop links neben dem Logo: Dort schwebt rechts unten Toni über der Karte. Am Handy wie
+        // immer rechts (Anton 15.12.2026: „vor der Umstellung war das i rechts").
+        attributionLeft={!isPhone}
         clusterLocked
         clusterLabel={clusterLabel}
         fitWithin={LAND_BOX}
@@ -222,9 +237,9 @@ export default function ExploreMapPane({
               {t("showList")}
             </button>
           </div>
-          <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${filter?.key ?? "all"}`}>
+          <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
             <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 pb-[var(--sg-page-bottom)]">
-              {pinSpots.map((s, i) => (
+              {sheetSpots.map((s, i) => (
                 <div key={s.slug} data-sg={i === 0 ? "detent-anchor" : undefined}>
                   <SheetCard spot={s} eager={i < 4} lockedLabel={t("lockedLabel")} onOpen={openSpot} />
                 </div>

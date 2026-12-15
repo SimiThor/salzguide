@@ -167,6 +167,10 @@ export default function SpotMap({
   // Wurde schon einmal eingepasst? Das erste Einpassen springt (die Karte ist da noch unter dem Ladebild),
   // jedes spätere gleitet.
   const fittedOnce = useRef(false);
+  // Die zuletzt AUTOMATISCH eingepassten Pins. Ändert sich danach der Rand (das Sheet am Handy misst seine Höhe erst
+  // nach dem ersten Bild), wird mit dem richtigen Rand nachgepasst, sonst hing ein Pin halb unter dem Sheet
+  // (15.12.2026). Sobald jemand die Karte selbst bewegt oder ein Spot angeflogen wird, gilt das nicht mehr.
+  const lastAutoFit = useRef<mapboxgl.LngLatBounds | null>(null);
   const hlMarker = useRef<mapboxgl.Marker | null>(null);
   const poiMarkers = useRef<mapboxgl.Marker[]>([]);
   // DOM-Elemente der Routen-Enden (🥾/🏁) pro Schlüssel -> Hervorhebung + Antippen.
@@ -590,6 +594,9 @@ export default function SpotMap({
     map.on("moveend", recluster);
     map.on("resize", recluster);
     mapRef.current = map;
+    map.on("movestart", (e) => {
+      if ((e as { originalEvent?: unknown }).originalEvent) lastAutoFit.current = null;
+    });
     return () => {
       clusterPool.current = [];
       unbindView?.();
@@ -693,6 +700,7 @@ export default function SpotMap({
       duration: fittedOnce.current ? 600 : 0,
     });
     fittedOnce.current = true;
+    lastAutoFit.current = bounds;
     reclusterRef.current();
     // Nur abgleichen/einpassen, wenn sich die Marker WIRKLICH ändern (nicht bei
     // jedem Re-Render durch neue Array-Referenz) -> Karte springt nicht mehr.
@@ -712,9 +720,24 @@ export default function SpotMap({
   // (focus.route) auf die ganze Route einpassen – über dem Sheet (padBottom).
   const focusRouteLen = focus?.route?.length ?? 0;
   const focusBoundsKey = focus?.bounds ? focus.bounds.join(",") : "";
+  // Rand geändert (siehe lastAutoFit): dieselben Pins mit dem neuen Rand einpassen.
+  const padKey = `${padding?.top ?? ""}|${padding?.right ?? ""}|${padding?.bottom ?? ""}|${padding?.left ?? ""}`;
+  useEffect(() => {
+    const map = mapRef.current;
+    const bounds = lastAutoFit.current;
+    if (!map || !bounds) return;
+    map.fitBounds(bounds, {
+      padding: { top: padding?.top ?? 90, right: padding?.right ?? 90, bottom: padding?.bottom ?? 90, left: padding?.left ?? 90 },
+      maxZoom: 13,
+      duration: 300,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur der Rand löst aus
+  }, [padKey]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focus) return;
+    lastAutoFit.current = null;
     const pad = { top: focus.padTop ?? 60, right: 60, left: 60, bottom: focus.padBottom ?? 0 };
     // Bevorzugt die sofort vorhandene Routen-Bounding-Box -> genau EIN Zoom auf den
     // finalen Ausschnitt (identisch zum fitBounds der Route), ohne aufs Nachladen der

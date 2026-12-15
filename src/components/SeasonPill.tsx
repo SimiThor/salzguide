@@ -67,7 +67,11 @@ export default function SeasonPill({
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: 30 }}
             transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
-            className="absolute text-[17px] leading-none"
+            // inset-0 + flex: Das Emoji ist breiter als sein 20-px-Kasten (Apple-Emoji 23 px). Ohne Zentrierung im ganzen
+            // Kasten lag die Schneeflocke im runden Knopf am iPhone sichtbar rechts unten (15.12.2026, WebKit gemessen).
+            // sg-own-layer: Safari zeichnet in einer Fläche mit backdrop-filter eine reine Deckkraft-/Dreh-Animation
+            // sonst nicht neu, und das Symbol bliebe halb gedreht stehen (Erinnerung safari-blur-neuzeichnen).
+            className="sg-own-layer absolute inset-0 flex items-center justify-center text-[17px] leading-none"
           >
             {FACE[season]}
           </motion.span>

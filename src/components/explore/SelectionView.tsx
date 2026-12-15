@@ -62,7 +62,21 @@ export default function SelectionView({
         {t("backToExplore")}
       </button>
       <h2 className="text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h2>
-      <p className="mb-4 mt-1 text-[13px] font-medium text-muted">{t("resultCount", { count: spots.length })}</p>
+      <p className="mb-4 mt-1 text-[13px] font-medium text-muted">
+        {selection.kind === "search" && selection.pending ? "\u00a0" : t("resultCount", { count: spots.length })}
+      </p>
+      {selection.kind === "search" && selection.pending && (
+        // Geteilter Link mit ?suche=: Die Treffer laden noch. Gerüst in der Form des Rasters, nie ein leerer Moment.
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i}>
+              <div className="sg-skeleton aspect-[4/3] w-full rounded-[16px]" />
+              <div className="sg-skeleton mt-3 h-4 w-2/3 rounded" />
+              <div className="sg-skeleton mt-2 h-3 w-5/6 rounded" />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4" data-pins={spots.map((s) => s.slug).join(" ")}>
         {grid.map((s, i) => (
           <FeedSpotCard key={s.slug} spot={s} grid eager={i < 4} from={from} />
@@ -96,7 +110,9 @@ export default function SelectionView({
           </span>
         </button>
       )}
-      {spots.length === 0 && locked === 0 && <p className="text-sm text-muted">{t("empty")}</p>}
+      {spots.length === 0 && locked === 0 && !(selection.kind === "search" && selection.pending) && (
+        <p className="text-sm text-muted">{t("empty")}</p>
+      )}
     </section>
   );
 }
