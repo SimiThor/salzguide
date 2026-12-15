@@ -31,7 +31,7 @@ export default function SaveButton({
     startTransition(async () => {
       // Die Detailseite steht selbst in der URL – kein eigenes next nötig, das Gate
       // nimmt die aktuelle Adresse und schickt den Nutzer nach dem Login hierher zurück.
-      const r = await gate.run({ loggedIn, reason: "saveSpot" }, () => toggleSaved(slug, locale));
+      const r = await gate.run({ loggedIn, reason: "saveSpot" }, () => toggleSaved(slug, nudge.localeFor(locale)));
       nudge.note(slug, r);
       if (r && typeof r.saved === "boolean") setSaved(r.saved);
       if (!r || r.needLogin) setSaved(initialSaved); // optimistischen Flip zurücknehmen

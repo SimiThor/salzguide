@@ -58,7 +58,7 @@ export default function AiSpotSuggestion({
       // next: nach dem Login auf die Spot-Seite – der Chat-Verlauf lebt im Client.
       const r = await gate.run(
         { loggedIn, reason: "saveSpot", next: `/${locale}/spot/${spot.slug}` },
-        () => toggleSaved(spot.slug, locale),
+        () => toggleSaved(spot.slug, nudge.localeFor(locale)),
       );
       nudge.note(spot.slug, r);
       if (!r || r.needLogin) {

@@ -70,6 +70,9 @@ type Offer = { region: string; name: string; locked: number };
 type SaveNudgeValue = {
   /** Nach jedem toggleSaved aufrufen. Zählt, zeigt und tut sonst nichts. */
   note: (slug: string, result: ToggleResult | null | undefined) => void;
+  /** Die Sprache für toggleSaved, solange der Anstoß in diesem Besuch noch kommen kann; danach undefined, dann
+   *  rechnet der Server beim Merken nichts mehr dazu (kein Profil-Lesen, keine Konfiguration). */
+  localeFor: (locale: string) => string | undefined;
 };
 
 const Ctx = createContext<SaveNudgeValue | null>(null);
@@ -129,6 +132,13 @@ export default function SaveNudgeProvider({ children }: { children: ReactNode })
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+  // Wie ein iOS-Hinweis: geht nach 10 s von selbst (ohne sichtbaren Countdown), damit sie nicht auf Dauer den
+  // unteren Rand des Spot-Sheets oder den Chat verdeckt. Das X schliesst sofort.
+  useEffect(() => {
+    if (!shown) return;
+    const id = setTimeout(dismiss, 10_000);
+    return () => clearTimeout(id);
+  }, [shown, dismiss]);
 
   // Seitenwechsel schliesst, wie beim Pro-Fenster: Die Karte gehört zum Moment des Merkens.
   const [lastPath, setLastPath] = useState(pathname);
@@ -140,7 +150,8 @@ export default function SaveNudgeProvider({ children }: { children: ReactNode })
     }
   }
 
-  const value = useMemo(() => ({ note }), [note]);
+  const localeFor = useCallback((l: string) => (read().done ? undefined : l), []);
+  const value = useMemo(() => ({ note, localeFor }), [note, localeFor]);
   return (
     <Ctx.Provider value={value}>
       {children}
@@ -170,13 +181,14 @@ function NudgeCard({ offer, shown, onClose }: { offer: Offer; shown: boolean; on
   }
 
   return (
-    // role="status": wird ohne Fokusraub vorgelesen. Ausserhalb der Tab-Leiste (z-50), über dem Spot-Sheet (z-70);
-    // die Pro-Fenster liegen darüber (z-70/78), die Karte geht beim Öffnen ohnehin zu.
+    // role="status": wird ohne Fokusraub vorgelesen. z-58: über Tab-Leiste (50), Spot-Sheet und Toni-Knopf (55),
+    // UNTER dem Abdunkeln (60) und allen BottomSheets (70): Öffnet das Pro-Fenster oder der Chat, liegt sie darunter.
+    // Am PC links unten, rechts unten sitzt Toni.
     // Nur transform fährt (kein Deckkraft-Wechsel, Safari-Geister); geparkt liegt sie ganz unter dem Bildschirm.
     <div
       role="status"
       lang={locale}
-      className={`pointer-events-none fixed inset-x-0 z-[72] flex justify-center px-3 transition-transform duration-[320ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none bottom-[calc(var(--sg-nav-h)+12px)] md:inset-x-auto md:right-6 md:bottom-6 md:px-0 ${
+      className={`pointer-events-none fixed inset-x-0 z-[58] flex justify-center px-3 transition-transform duration-[320ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none bottom-[calc(var(--sg-nav-h)+12px)] md:inset-x-auto md:left-6 md:bottom-6 md:px-0 ${
         shown ? "translate-y-0" : "translate-y-[calc(100%+var(--sg-nav-h)+24px)]"
       }`}
     >

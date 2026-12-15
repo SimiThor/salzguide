@@ -58,7 +58,7 @@ export default function SpotCardDesktop({
       // nach dem Login käme man sonst auf der nackten Karte raus.
       const r = await gate.run(
         { loggedIn, reason: "saveSpot", next: `/${locale}/spot/${spot.slug}` },
-        () => toggleSaved(spot.slug, locale),
+        () => toggleSaved(spot.slug, nudge.localeFor(locale)),
       );
       nudge.note(spot.slug, r);
       if (r && typeof r.saved === "boolean" && r.saved !== next) {

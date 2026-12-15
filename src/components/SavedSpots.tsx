@@ -7,6 +7,7 @@ import { Link } from "@/i18n/navigation";
 import type { SavedSpot } from "@/lib/saved";
 import { toggleSaved } from "@/lib/saved-actions";
 import MapCard from "./MapCard";
+import { useSaveNudge } from "./SaveNudge";
 import SmoothImage from "./SmoothImage";
 import { BookmarkFilled } from "./icons";
 
@@ -32,6 +33,7 @@ export default function SavedSpots({
   const t = useTranslations("Saved");
   const [items, setItems] = useState(spots);
   const [, start] = useTransition();
+  const nudge = useSaveNudge();
 
   const markers = useMemo(
     () =>
@@ -58,7 +60,8 @@ export default function SavedSpots({
   function unsave(slug: string) {
     setItems((cur) => cur.filter((s) => s.slug !== slug)); // optimistisch entfernen
     start(async () => {
-      await toggleSaved(slug);
+      // Entmerken zählt auch für den Merken-Anstoß ab (sonst hiesse „2. Spot" einmal nur einen gemerkten).
+      nudge.note(slug, await toggleSaved(slug));
     });
   }
 
