@@ -86,8 +86,9 @@ function SeasonFeed({
                 href={`/region/${r.key}`}
                 name={r.name}
                 // Auf der Kachel nur „40 min": Wovon aus, sagt einmal die Zeile unter der Überschrift (Anton 15.12.2026,
-                // kurze Untertitel auf jedem Gerät). Die Stadt hat keine Fahrzeit und zeigt ihre kurze Zeile.
-                sub={r.driveMinutes == null ? r.line : t("driveShort", { minutes: r.driveMinutes })}
+                // kurze Untertitel auf jedem Gerät). Die Stadt ist der Ausgangspunkt, keine Fahrzeit: ein ebenso kurzes
+                // Wort, damit alle Kacheln gleich gebaut sind.
+                sub={r.driveMinutes == null ? t("cityShort") : t("driveShort", { minutes: r.driveMinutes })}
                 cover={cover(r.coverSlug, r.slugs)}
                 pins={r.slugs}
                 eager={i < 3}
@@ -114,25 +115,8 @@ function SeasonFeed({
         </section>
       )}
 
-      {ideas.length > 0 && (
-        <section aria-labelledby={`feed-ideas-${season}`}>
-          <FeedHeading id={`feed-ideas-${season}`}>{t("feedIdeas")}</FeedHeading>
-          <FeedRow>
-            {ideas.map((idea) => (
-              <IdeaBanner
-                key={idea.key}
-                href={ideaHref(idea)}
-                title={idea.title}
-                line={idea.line}
-                kind={idea.kind}
-                cover={cover(idea.coverSlug, idea.slugs)}
-                pins={idea.slugs}
-              />
-            ))}
-          </FeedRow>
-        </section>
-      )}
-
+      {/* Die Geheimtipps nach dem ersten Besuch und vor den Ideen, nicht ganz unten: Dort sah sie am Handy kaum
+          jemand (2,5 Bildschirme tief, Prüfung 15.12.2026). Auf diesem Bildschirm steht sonst kein Pro-Hinweis. */}
       {proSecrets.length > 0 ? (
         <section aria-labelledby={`feed-secrets-${season}`} data-pins={proSecrets.map((s) => s.slug).join(" ")}>
           <FeedHeading
@@ -165,6 +149,25 @@ function SeasonFeed({
           </section>
         )
       )}
+      {ideas.length > 0 && (
+        <section aria-labelledby={`feed-ideas-${season}`}>
+          <FeedHeading id={`feed-ideas-${season}`}>{t("feedIdeas")}</FeedHeading>
+          <FeedRow>
+            {ideas.map((idea) => (
+              <IdeaBanner
+                key={idea.key}
+                href={ideaHref(idea)}
+                title={idea.title}
+                line={idea.line}
+                kind={idea.kind}
+                cover={cover(idea.coverSlug, idea.slugs)}
+                pins={idea.slugs}
+              />
+            ))}
+          </FeedRow>
+        </section>
+      )}
+
     </div>
   );
 }

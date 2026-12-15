@@ -71,9 +71,11 @@ export default function LockedMedia({
           fetchPriority={eager ? "high" : "low"}
           onLoad={onLoad}
           onError={onError}
-          // Nur so viel Schleier, dass die Pixelkanten der hochskalierten Vorschau
-          // verschwinden und "gesperrt" lesbar bleibt – das Motiv soll wirken.
-          className={`absolute inset-0 h-full w-full scale-105 object-cover blur-[3px] saturate-110 ${imageClassName}`}
+          // Stimmung ja, Ort nein: Farben und grobe Form wirken (See, Berg, Wald), ein Wahrzeichen,
+          // ein Wasserfall oder eine Gasse dürfen nicht erkennbar sein. 3px reichten dafür nicht,
+          // seit die Geheimtipps einer Region nebeneinander im Raster stehen (Prüfung 15.12.2026).
+          // scale-110 überdeckt die weicheren Ränder des stärkeren Blur.
+          className={`absolute inset-0 h-full w-full scale-110 object-cover blur-[10px] saturate-110 ${imageClassName}`}
         />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-accent/15 to-muted/15" />

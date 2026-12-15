@@ -38,6 +38,8 @@ async function findIdea(locale: string, key: string, firstVisitTitle: string): P
         coverSlug: h.firstVisit.slugs[0] ?? null,
         slugs: h.firstVisit.slugs,
         lockedCount: 0,
+        teaserSlugs: [],
+        tileSlug: null,
       };
     const summer = fv(home.summer);
     const winter = fv(home.winter);
@@ -50,7 +52,7 @@ async function findIdea(locale: string, key: string, firstVisitTitle: string): P
   const main = s ?? w;
   if (!main) return null;
   const toList = (i: typeof s): ListSeason =>
-    i && { title: i.title, sub: null, coverSlug: i.coverSlug, slugs: i.slugs, lockedCount: i.lockedCount };
+    i && { title: i.title, sub: null, coverSlug: i.coverSlug, slugs: i.slugs, lockedCount: i.lockedCount, teaserSlugs: i.teaserSlugs ?? [], tileSlug: i.tileSlug ?? null };
   return { summer: toList(s), winter: toList(w), kind: main.kind, title: main.title, line: main.line, coverSlug: main.coverSlug, data };
 }
 
@@ -114,8 +116,8 @@ export default async function IdeaPage({ params }: { params: Params }) {
           spots={spots}
           from="explore_idea"
           secretsLabel={{
-            summer: t("ideaSecrets", { count: found.summer?.lockedCount ?? 0 }),
-            winter: t("ideaSecrets", { count: found.winter?.lockedCount ?? 0 }),
+            summer: t("ideaSecrets", { count: (found.summer?.lockedCount ?? 0) - (found.summer?.teaserSlugs?.length ?? 0) }),
+            winter: t("ideaSecrets", { count: (found.winter?.lockedCount ?? 0) - (found.winter?.teaserSlugs?.length ?? 0) }),
           }}
         />
       </ExploreShell>

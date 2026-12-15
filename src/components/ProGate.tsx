@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -124,6 +125,24 @@ function ProGateSheet({
   onClose: () => void;
 }) {
   const t = useTranslations("Pro");
+  const locale = useLocale();
+  // Der Preis gehört in den Moment der Entscheidung (Prüfung 15.12.2026): Wer erst auf /pro erfährt, was es kostet,
+  // bricht dort öfter ab. Geholt erst beim ersten Öffnen, einmal je Sprache.
+  const [price, setPrice] = useState<{ lang: string; label: string | null } | null>(null);
+  useEffect(() => {
+    if (!open || price?.lang === locale) return;
+    let alive = true;
+    fetch(`/api/pro/price?lang=${encodeURIComponent(locale)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { price?: string | null } | null) => {
+        if (alive) setPrice({ lang: locale, label: j?.price ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, locale, price?.lang]);
+  const priceLabel = price?.lang === locale ? price.label : null;
 
   return (
     // EIN Detent: Der Hinweis hat eine feste Menge Inhalt, es gibt nichts aufzuziehen.
@@ -150,7 +169,9 @@ function ProGateSheet({
           </Link>
           {/* „einmalig · kein Abo" direkt unter dem Knopf: Das ist der Einwand, der die
               meisten Finger in der Sekunde davor anhält. */}
-          <p className="mt-2.5 text-center text-[12px] text-muted/80">{t("oneTime")}</p>
+          <p className="mt-2.5 text-center text-[12px] text-muted/80">
+            {priceLabel ? `${priceLabel} · ${t("oneTime")}` : t("oneTime")}
+          </p>
         </>
       }
     >

@@ -150,8 +150,8 @@ async function queryProShowcase(
     const candidates = inSeason
       .filter((r) => r.subtype && subtypes.includes(r.subtype) && !picked.includes(r))
       .sort(byRank(subtypes));
-    // Fällt nichts in eine Zeile, bleibt der beste Kandidat: Die Silbentrennung in
-    // ProShowcase.tsx fängt ihn auf, abgeschnitten wird nie etwas.
+    // Fällt nichts in eine Zeile, bleibt der beste Kandidat, aber ohne Beschriftung (unten): Das Motiv
+    // verkauft auch ohne Wort, ein getrenntes „Winterwan-derung" nicht (Anton 12.09. und 15.12.2026).
     const pick = candidates.find((r) => labelFitsOneLine(r.subtype, locale)) ?? candidates[0];
     if (pick) picked.push(pick);
   }
@@ -177,7 +177,7 @@ async function queryProShowcase(
     tiles: picked.slice(0, TILE_MAX).map((p, i) => ({
       key: `tile-${i}`,
       previewUrl: heroPreviewFromMedia(mediaBySlug.get(p.slug)),
-      label: factSubtype(p.subtype, locale) ?? null,
+      label: labelFitsOneLine(p.subtype, locale) ? (factSubtype(p.subtype, locale) ?? null) : null,
     })),
   };
 }

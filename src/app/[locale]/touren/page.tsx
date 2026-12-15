@@ -107,7 +107,7 @@ export default async function ToursPage({
               <div className="p-4">
                 <h2 className="text-[17px] font-bold text-ink">{tour.title}</h2>
                 {tour.subtitle && (
-                  <p className="mt-1 line-clamp-2 text-[14px] leading-relaxed text-muted">
+                  <p className="mt-1 text-[14px] leading-relaxed text-muted">
                     {tour.subtitle}
                   </p>
                 )}

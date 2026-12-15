@@ -9,7 +9,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "./supabase/service";
-import { EXPLORE_REVALIDATE, SPOTS_TAG, loadExploreData } from "./spots";
+import { EXPLORE_REVALIDATE, SPOTS_TAG, loadExploreCatalog } from "./spots";
 import { buildExploreHome, type ExploreHome, type FeedSpotFact } from "./explore-feed";
 import { LOCALE_CODES } from "@/i18n/locales";
 import {
@@ -129,15 +129,17 @@ const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts"], {
  * Ablauf alles frisch abfragen.
  */
 export async function loadExploreHome(locale: string, canSeePro: boolean): Promise<ExploreHome> {
-  const [config, facts, catalog] = await Promise.all([
+  const [config, facts, catalogAndIds] = await Promise.all([
     loadExploreHomeConfig(locale),
     loadSpotFacts(),
-    loadExploreData(locale, canSeePro),
+    loadExploreCatalog(locale, canSeePro),
   ]);
+  const { data: catalog, lockedIds } = catalogAndIds;
   // loadExploreData liefert bei einem Datenbankfehler still eine leere Liste. Ohne Karten wäre der Feed leer.
   if (catalog.spots.length === 0) throw new Error("explore home: Katalog leer");
   const cards = new Set(catalog.spots.filter((s) => !s.locked).map((s) => s.slug));
-  return buildExploreHome({ config, facts, shelves: catalog.categories, cards, canSeePro });
+  const lockedTokens = new Map(Object.entries(lockedIds).map(([token, id]) => [id, token]));
+  return buildExploreHome({ config, facts, shelves: catalog.categories, cards, canSeePro, lockedTokens });
 }
 
 async function querySearch(locale: string, q: string, season: Season | null, canSeePro: boolean) {

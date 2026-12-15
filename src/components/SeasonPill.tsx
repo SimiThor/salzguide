@@ -53,7 +53,7 @@ export default function SeasonPill({
       // vom Untergrund abheben, ohne ihn zuzudecken.
       // Gleiche Höhe und Schrift wie das Suchfeld daneben und „Liste" auf der Karte (44 px, 15 px halbfett):
       // Nebeneinander stehende Knöpfe einer Zeile sind gleich gross (Anton 14.12.2026).
-      className={`sg-native-tap sg-glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full pl-3.5 pr-4 text-[15px] font-semibold text-ink transition active:scale-95 ${className}`}
+      className={`sg-native-tap sg-glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full pl-3.5 pr-4 text-[15px] font-semibold text-ink transition active:scale-95 max-[359px]:w-11 max-[359px]:justify-center max-[359px]:px-0 ${className}`}
     >
       {/* Das Symbol wechselt als kleine Blende statt hart umzuspringen: Der Wechsel baut
           die ganze Karte um (andere Pins, anderer Ausschnitt), und ein Knopf, der dabei
@@ -75,7 +75,8 @@ export default function SeasonPill({
       </span>
       {/* aria-hidden, weil der Knopf seinen Namen schon aus dem aria-label bezieht:
           sonst läse ein Screenreader „Auf Winter umschalten, Sommer". */}
-      <span aria-hidden>{labels[season]}</span>
+      {/* Unter 360 px nur das Symbol: Sonst bleibt dem Suchfeld daneben zu wenig Platz für seinen Text. */}
+      <span aria-hidden className="max-[359px]:hidden">{labels[season]}</span>
     </button>
   );
 }

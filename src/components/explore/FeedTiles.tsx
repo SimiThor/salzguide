@@ -49,7 +49,7 @@ export function RegionTile({
           {/* Nie abschneiden, auch am schmalsten Handy (320 px, Kachel 128 px): Lange Wörter wie „Salzkammergut" trennt
               der Browser nach den Regeln der Seitensprache (lang am <html>), sonst brechen sie im Wort um. */}
           <p className="hyphens-auto text-[16px] font-semibold leading-tight tracking-tight [overflow-wrap:break-word]">{name}</p>
-          {sub && <p className="mt-0.5 hyphens-auto text-[12.5px] font-medium leading-snug text-white/85 [overflow-wrap:break-word]">{sub}</p>}
+          {sub && <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-white/85 [overflow-wrap:break-word]">{sub}</p>}
         </div>
       </div>
     </Link>
@@ -93,8 +93,8 @@ export function IdeaBanner({
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-          <p className="text-[18px] font-bold leading-tight tracking-tight">{title}</p>
-          {line && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-white/85">{line}</p>}
+          <p className="hyphens-auto text-[18px] font-bold leading-tight tracking-tight [overflow-wrap:break-word]">{title}</p>
+          {line && <p className="mt-1 text-[13px] leading-snug text-white/85 [overflow-wrap:break-word]">{line}</p>}
         </div>
       </div>
     </Link>

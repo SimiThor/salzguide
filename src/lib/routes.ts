@@ -103,3 +103,11 @@ export function isAppPromoRoute(pathname: string): boolean {
 export function isExploreRoute(pathname: string): boolean {
   return pathname === "/explore" || /^\/(region|ideen)\/[^/]+$/.test(pathname);
 }
+
+/**
+ * Spot-Seiten tragen ihren App-Hinweis im Inhalt („Diesen Spot offline dabeihaben" bzw. unter der Wanderkarte). Eine
+ * Launch-Leiste obendrauf wäre der zweite Hinweis auf derselben Seite (Prüfung 15.12.2026: ein Hinweis je Seite).
+ */
+export function hasOwnAppMoment(pathname: string): boolean {
+  return /^\/spot\/[^/]+$/.test(pathname);
+}

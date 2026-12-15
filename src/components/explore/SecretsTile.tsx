@@ -15,6 +15,7 @@ export default function SecretsTile({
   previews,
   pins,
   from,
+  gate: context,
 }: {
   title: string;
   line: string;
@@ -22,33 +23,37 @@ export default function SecretsTile({
   previews: (string | null)[];
   pins: string[];
   from: ProGateSurface;
+  /** Ort und Satz für den Pro-Hinweis auf Region- und Ideen-Seiten (wie FeedSpotCard). */
+  gate?: { label: string; subtitle: string };
 }) {
   const gate = useProGate();
-  const shown = previews.slice(0, 3);
+  const preview = previews.find((p) => p != null) ?? null;
   return (
     <div className="px-4 md:px-6" data-pins={pins.length ? pins.join(" ") : undefined}>
+      {/* Ein großes verschwommenes Motiv statt drei Daumennägeln (Prüfung 15.12.2026): Das Bild verkauft, die Zahl
+          sagt, wie viel dahinter liegt. aspect-ratio wächst mit, wenn der Text in einer langen Sprache nicht in die
+          Fläche passt (min-height auto), darum steht der Text im Fluss und nie über dem Rand. Dafür overflow-clip,
+          nicht overflow-hidden: hidden macht den Knopf zum Scroll-Container, dann wächst er nicht mit und der Text
+          lief oben aus dem Bild (Ungarisch bei 320 px). */}
       <button
         type="button"
-        onClick={() => gate.show({ previewUrl: shown[0] ?? null, label: lockedLabel, from })}
-        className="sg-tap-card flex w-full cursor-pointer items-center gap-4 rounded-[22px] bg-ink p-3 pr-4 text-left text-white"
+        onClick={() => gate.show({
+          previewUrl: preview,
+          label: context?.label ?? lockedLabel,
+          subtitle: context?.subtitle,
+          from,
+        })}
+        className="sg-tap-card relative isolate flex aspect-[16/9] w-full transform-gpu cursor-pointer flex-col justify-end overflow-clip rounded-[22px] bg-ink text-left text-white md:aspect-[21/9]"
       >
-        {shown.length > 0 && (
-          <span className="flex shrink-0 -space-x-6" aria-hidden>
-            {shown.map((p, i) => (
-              <LockedMedia
-                key={i}
-                previewUrl={p}
-                className="h-[72px] w-[56px] rounded-[12px] ring-2 ring-ink"
-              />
-            ))}
+        <LockedMedia previewUrl={preview} className="absolute! inset-0 h-full w-full" />
+        <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/5" />
+        <span className="relative block p-4 pt-10 md:p-5 md:pt-12">
+          <span className="block text-[22px] font-bold leading-tight tracking-tight [overflow-wrap:break-word]">
+            🤫 {title}
           </span>
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-semibold leading-tight">🤫 {title}</span>
-          <span className="mt-1 block text-[13px] leading-snug text-white/70">{line}</span>
-        </span>
-        <span aria-hidden className="text-[22px] leading-none text-white/50">
-          ›
+          <span className="mt-1 block max-w-[30rem] text-[14px] leading-snug text-white/85 [overflow-wrap:break-word]">
+            {line}
+          </span>
         </span>
       </button>
     </div>
