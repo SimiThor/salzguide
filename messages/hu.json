@@ -136,6 +136,8 @@
     },
     "modeBike": "S-Bike hangos túra",
     "startNavigation": "Navigáció indítása",
+    "startInApp": "Indítás az appban",
+    "startInAppNote": "Navigáció és hang, térerő nélkül is",
     "navRecenter": "Középre",
     "navRerouting": "Útvonal újraszámítása…",
     "navPlaying": "Most szól",
@@ -837,7 +839,7 @@
       },
       "tour": {
         "title": "Ez az audiotúra az appban",
-        "text": "Hallgasd útközben, térerő nélkül is"
+        "text": "Navigáció és hang, térerő nélkül is"
       },
       "saved": {
         "title": "Vidd magaddal offline a listádat",

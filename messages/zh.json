@@ -136,6 +136,8 @@
     },
     "modeBike": "S-Bike 语音导览",
     "startNavigation": "开始导航",
+    "startInApp": "在 App 中开始",
+    "startInAppNote": "导航和语音，无网络也能用",
     "navRecenter": "居中",
     "navRerouting": "正在重新计算路线…",
     "navPlaying": "正在播放",
@@ -837,7 +839,7 @@
       },
       "tour": {
         "title": "在 App 中收听这个导览",
-        "text": "边走边听，离线也能用"
+        "text": "导航和语音，无网络也能用"
       },
       "saved": {
         "title": "离线带上你的收藏",

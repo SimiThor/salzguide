@@ -136,6 +136,8 @@
     },
     "modeBike": "Audioguide à S-Bike",
     "startNavigation": "Démarrer la navigation",
+    "startInApp": "Démarrer dans l’app",
+    "startInAppNote": "Navigation et audio, même hors ligne",
     "navRecenter": "Recentrer",
     "navRerouting": "Recalcul de l'itinéraire…",
     "navPlaying": "En cours",
@@ -837,7 +839,7 @@
       },
       "tour": {
         "title": "Cette visite dans l’app",
-        "text": "À écouter en route, même hors ligne"
+        "text": "Navigation et audio, même hors ligne"
       },
       "saved": {
         "title": "Garde ta liste hors ligne",

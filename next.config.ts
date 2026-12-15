@@ -152,7 +152,14 @@ const nextConfig: NextConfig = {
   // käme /alle/gaisberg/ dort schon als /de/alle/gaisberg an und träfe nie.
   // Begründung je Zeile: src/lib/legacy-redirects.ts.
   async redirects() {
-    return legacyRedirects;
+    return [
+      ...legacyRedirects,
+      // Navigation einer Runde nur noch in der App (Anton 15.12.2026): Alte Links und Mails führen zur Tour-Seite.
+      // Hier und nicht nur in der Seite: Ein redirect() in der Seite käme erst im gestreamten HTML (Lade-Grenze
+      // auf [locale]) und wäre für Browser und Google eine 200. permanent: false, damit es sich zurückholen lässt.
+      { source: "/:locale/touren/meine/:id/navigation", destination: "/:locale/touren/meine/:id", permanent: false },
+      { source: "/:locale/touren/:slug/navigation", destination: "/:locale/touren/:slug", permanent: false },
+    ];
   },
   // Bild-Pipeline: moderne Formate (AVIF/WebP) + On-Demand-Resize (next/image liefert je
   // nach Anzeige-Größe passende Auflösungen aus dem 1600px-WebP-Master -> ein 44px-Thumbnail

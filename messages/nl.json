@@ -136,6 +136,8 @@
     },
     "modeBike": "S-Bike audiotour",
     "startNavigation": "Navigatie starten",
+    "startInApp": "Start in de app",
+    "startInAppNote": "Navigatie en audio, ook zonder bereik",
     "navRecenter": "Centreren",
     "navRerouting": "Route wordt herberekend…",
     "navPlaying": "Speelt nu",
@@ -837,7 +839,7 @@
       },
       "tour": {
         "title": "Deze tour in de app",
-        "text": "Luisteren onderweg, ook offline"
+        "text": "Navigatie en audio, ook zonder bereik"
       },
       "saved": {
         "title": "Je lijst offline bij je",

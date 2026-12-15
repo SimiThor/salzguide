@@ -7,7 +7,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { sendLoginLink } from "@/lib/login-link";
 import { authOrigin } from "@/lib/site-url";
 import { safeLocale } from "@/i18n/locales";
-import { safeTourSlug, tourNavPath } from "@/lib/url";
+import { safeTourSlug, tourPagePath } from "@/lib/url";
 import {
   PRO_CLAIM_COOKIE,
   claimMatches,
@@ -70,8 +70,10 @@ export async function GET(
   /** Ab hier ist die session_id nicht mehr in der Adresse. */
   const done = async (state: ProCheckoutState): Promise<Response> => {
     (await cookies()).delete(PRO_CLAIM_COOKIE);
-    const ziel = zurueckZu
-      ? `/${locale}${tourNavPath(zurueckZu)}?checkout=${state}`
+    // Erfolg führt zurück zur Runde (seit 15.12.2026 die Tour-Seite, nicht mehr der Fahrbildschirm). Alles andere
+    // auf /pro: Nur dort steht die Meldung zum jeweiligen Zustand.
+    const ziel = zurueckZu && state === "success"
+      ? `/${locale}${tourPagePath(zurueckZu)}`
       : `/${locale}/pro?checkout=${state}`;
     return NextResponse.redirect(new URL(ziel, origin));
   };
@@ -222,7 +224,7 @@ async function sendAccessLink(
       email,
       locale,
       next: returnTour
-        ? `/${locale}${tourNavPath(returnTour)}?checkout=success`
+        ? `/${locale}${tourPagePath(returnTour)}`
         : `/${locale}/pro?checkout=success`,
       origin: await authOrigin(requestUrl),
     });

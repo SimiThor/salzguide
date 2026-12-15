@@ -73,6 +73,15 @@ export function safeTourSlug(slug: string | null | undefined): string | null {
  *
  * Erwartet einen Slug, der safeTourSlug() bestanden hat (oder aus der Datenbank kommt).
  */
+export function tourPagePath(slug: string): string {
+  const own = /^meine-(.+)$/.exec(slug);
+  return own ? `/touren/meine/${own[1]}` : `/touren/${slug}`;
+}
+
+/**
+ * Seit 15.12.2026 gibt es im Web keine Navigation mehr (Anton: „nicht zuverlässig“, Touren führt die App). Die
+ * Adressen leiten auf die Tour-Seite um; der Fahrbildschirm (components/tours/nav) bleibt bis Schritt 2 liegen.
+ */
 export function tourNavPath(slug: string): string {
   const own = /^meine-(.+)$/.exec(slug);
   return own ? `/touren/meine/${own[1]}/navigation` : `/touren/${slug}/navigation`;

@@ -1,5 +1,11 @@
 # Rad-Audioguide: Navigation, Audio-Spots, Auslegung
 
+> **Seit 15.12.2026 im Web abgeschaltet (Antons Entscheidung):** Die Navigation einer Runde gibt es nur noch in der
+> iOS-App, im Web war sie nicht zuverlässig genug. `/touren/<slug>/navigation` und `/touren/meine/<id>/navigation`
+> leiten auf die Tour-Seite um, dort führt der große Knopf in die App (am PC QR-Code, auf Android spielt er den ersten
+> Stopp). Der Code unten bleibt vorerst liegen (Schritt 1). Gelöscht wird er in Schritt 2, sobald die App Touren
+> direkt aus einem Web-Link öffnet. Bis dahin ist dieses Dokument die Beschreibung für die App.
+
 Stand: 2026-09-16 · Code: `src/lib/bike-nav-core.ts`, `src/components/tours/nav/` · Prüfung: `npm run nav:check` (32 Prüfungen, davon 6 zu Fuss)
 
 Seit 16.09.2026 gilt alles hier auch für die **Geh-Runden**: derselbe Bildschirm, derselbe
