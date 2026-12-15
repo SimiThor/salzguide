@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -20,7 +20,7 @@ import { chainCoords, flattenChain } from "@/lib/tour-route";
 import { useSheetPeek } from "@/lib/sheet-metrics";
 import { TOUR_MODE_EMOJI } from "@/lib/tour-mode";
 import { kmLabel } from "@/lib/tour-format";
-import AppMoment from "@/components/app/AppMoment";
+import AppMoment, { useAppPromoView } from "@/components/app/AppMoment";
 import { appStoreUrl, trackAppPromo } from "@/lib/app-promo";
 
 // Im Ruhezustand zeigt das Sheet die RUNDE und genau eine Aktion: Titel, eine leise
@@ -251,6 +251,9 @@ export default function TourView({
   // Wiedergabe. Vorher standen beide untereinander, zwei rote Knöpfe, gleich laut.
   const cta =
     "flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(204,41,36,0.55)] transition active:scale-[0.98]";
+  // „Gezeigt" für den Knopf am iPhone; am PC zählt die QR-Karte (AppMoment) selbst. Versteckte Fassungen zählen nie.
+  const appLinkRef = useRef<HTMLAnchorElement>(null);
+  useAppPromoView(appLinkRef, "tour");
   const playAction =
     firstPlayable >= 0 ? (
       <button type="button" onClick={startTour} className={`cursor-pointer ${cta} mt-4`}>
@@ -259,10 +262,21 @@ export default function TourView({
     ) : null;
   // Welche Fassung zu sehen ist, entscheidet das Startskript im <head> (lib/app-promo-boot.ts) per CSS, bevor
   // gezeichnet wird: iPhone der Knopf in den App Store, PC der QR-Code (AppMoment), sonst die Wiedergabe.
+  // Bei gesperrten Pro-Touren steht der App-Knopf trotzdem oben, obwohl weiter unten der Web-Kauf steht (Anton
+  // 15.12.2026: Navigation gibt es nur in der App, auch wenn dort manche über Apple kaufen). Ohne App-Hinweis und
+  // ohne hörbaren Stopp führt der Knopf zu Pro, damit nie eine Runde ohne Aktion dasteht.
+  const fallbackAction =
+    playAction ??
+    (tour.isPro && !tour.canSeePro ? (
+      <Link href="/pro" className={`${cta} mt-4`}>
+        {tPro("cta")}
+      </Link>
+    ) : null);
   const primaryAction = inApp ? (
     <>
       <div className="sg-app-promo sg-app-moment">
         <a
+          ref={appLinkRef}
           href={appStoreUrl("tour")}
           onClick={() => trackAppPromo("click", "tour", locale)}
           className={`sg-only-ios ${cta} mt-4`}
@@ -272,7 +286,7 @@ export default function TourView({
         <p className="sg-only-ios mt-2 text-center text-[12px] text-muted">{t("startInAppNote")}</p>
         <AppMoment placement="tour" className="sg-only-desktop mt-4" />
       </div>
-      {playAction && <div className="sg-no-app-moment">{playAction}</div>}
+      {fallbackAction && <div className="sg-no-app-moment">{fallbackAction}</div>}
     </>
   ) : (
     playAction

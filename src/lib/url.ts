@@ -63,6 +63,13 @@ export function safeTourSlug(slug: string | null | undefined): string | null {
   return /^[a-z0-9][a-z0-9-]{0,79}$/.test(trimmed) ? trimmed : null;
 }
 
+/** Pfad (ohne Sprach-Praefix) zur Seite einer Runde: kuratiert /touren/<slug>, eigene (`meine-<id>`) /touren/meine/<id>.
+ *  Rückweg nach dem Kauf und Ziel der Zugangs-Mail (seit 15.12.2026, vorher der Fahrbildschirm). */
+export function tourPagePath(slug: string): string {
+  const own = /^meine-(.+)$/.exec(slug);
+  return own ? `/touren/meine/${own[1]}` : `/touren/${slug}`;
+}
+
 /**
  * Pfad (ohne Sprach-Praefix) zum Navigations-Bildschirm einer Runde, aus ihrem Slug.
  * EINE Stelle dafuer, weil der Pfad an vier Orten gebaut wird (Tour-Seite, Kasse-Rueckweg,
@@ -73,11 +80,6 @@ export function safeTourSlug(slug: string | null | undefined): string | null {
  *
  * Erwartet einen Slug, der safeTourSlug() bestanden hat (oder aus der Datenbank kommt).
  */
-export function tourPagePath(slug: string): string {
-  const own = /^meine-(.+)$/.exec(slug);
-  return own ? `/touren/meine/${own[1]}` : `/touren/${slug}`;
-}
-
 /**
  * Seit 15.12.2026 gibt es im Web keine Navigation mehr (Anton: „nicht zuverlässig“, Touren führt die App). Die
  * Adressen leiten auf die Tour-Seite um; der Fahrbildschirm (components/tours/nav) bleibt bis Schritt 2 liegen.

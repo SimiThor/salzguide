@@ -10,7 +10,7 @@
 // Die Abwehr ist, dass NUR EIN SLUG mitreist und der Server den Pfad selbst baut. Diese
 // Prüfung hält fest, dass der Slug-Filter hält und dass aus dem, was er durchlässt, kein
 // Pfad entstehen kann, der unsere Seite verlässt.
-import { safeTourSlug, tourNavPath } from "@/lib/url";
+import { safeTourSlug, tourPagePath } from "@/lib/url";
 import { stopAudioAccess } from "@/lib/tour-audio-gate";
 
 let failed = 0;
@@ -56,10 +56,9 @@ console.log("\n2. Alles, womit man aus dem Pfad ausbrechen koennte, wird abgewie
 
 console.log("\n3. Aus einem durchgelassenen Slug entsteht immer ein Pfad auf UNSERER Seite");
 {
-  // Genau die beiden Ziele, die stripe-actions.ts und die Aktivieren-Route bauen.
+  // Das Ziel, das stripe-actions.ts (Abbruch) und die Aktivieren-Route (Erfolg) aus dem Slug bauen.
   const bauen = (locale: string, slug: string) => [
-    `/${locale}/touren/${slug}/navigation?checkout=success`,
-    `/${locale}/touren/${slug}/navigation?checkout=cancel`,
+    `/${locale}${tourPagePath(slug)}`,
   ];
   const proben = ["die-stadt-von-aussen", "a", "runde-2"];
   let alleGut = true;
@@ -123,17 +122,17 @@ console.log("\n6. Der Rueckweg kennt beide Arten von Runden");
   // Runde heraus gekauft hatte, landete nach dem Bezahlen im Nichts.
   const id = "3f2a9c1e-7b4d-4e8a-9c21-0d5e6f7a8b9c";
   const faelle: [string, string][] = [
-    ["die-stadt-von-aussen", "/touren/die-stadt-von-aussen/navigation"],
-    ["antons-hausrunde", "/touren/antons-hausrunde/navigation"],
-    [`meine-${id}`, `/touren/meine/${id}/navigation`],
+    ["die-stadt-von-aussen", "/touren/die-stadt-von-aussen"],
+    ["antons-hausrunde", "/touren/antons-hausrunde"],
+    [`meine-${id}`, `/touren/meine/${id}`],
   ];
   let alleGut = true;
   for (const [slug, soll] of faelle) {
     const sicher = safeTourSlug(slug);
     if (!sicher) { bad("Slug faelschlich abgewiesen", slug); alleGut = false; continue; }
-    const ist = tourNavPath(sicher);
+    const ist = tourPagePath(sicher);
     if (ist !== soll) { bad(`falscher Rueckweg fuer ${slug}`, `${ist} statt ${soll}`); alleGut = false; }
-    const u = new URL(`/de${ist}?checkout=success`, "https://salzguide.com");
+    const u = new URL(`/de${ist}`, "https://salzguide.com");
     if (u.origin !== "https://salzguide.com") { bad("Pfad verlaesst die Seite", u.href); alleGut = false; }
   }
   if (alleGut) ok(`alle ${faelle.length} Rueckwege stimmen und bleiben auf der Seite`);

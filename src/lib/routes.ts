@@ -88,6 +88,8 @@ export function isAppEmbedRoute(pathname: string): boolean {
 //     Apples eigenes Banner.
 //   · Pro und alles rund um den Kauf: Pro kaufen die Leute auf der Website (kein Apple-Anteil),
 //     ein App-Hinweis daneben wäre ein zweiter Weg weg von der Kasse.
+//     Ausnahme Tour-Seite (Anton 15.12.2026): Navigation gibt es nur in der App, darum führt ihr
+//     großer Knopf auch bei gesperrten Pro-Touren in die App (TourView.tsx).
 //   · Admin, Anmeldung, App-Ansicht und /iphone selbst (dort IST die Seite der Hinweis).
 export function isAppPromoRoute(pathname: string): boolean {
   if (isFullscreenMapRoute(pathname) || isImmersiveRoute(pathname) || isAppEmbedRoute(pathname)) {
