@@ -203,13 +203,20 @@ export default function BottomSheet({
     if (isDesktop || !vh) return;
     if (open) idxRef.current = initialDetent;
     const target = open ? snapY(steps[initialDetent]) : closedY;
+    // `live` schützt vor einem späten Fertig-Signal: Beim Öffnen hält das Aufräumen die Schließ-Animation an, und
+    // deren onComplete kam danach noch und parkte das gerade aufgehende Sheet (unsichtbar, nur der verschwommene
+    // Hintergrund blieb; live gemessen 15.12.2026 auf /events am Handy).
+    let live = true;
     const controls = animate(y, target, {
       ...SPRING,
       onComplete: () => {
-        if (!open) setParked(true);
+        if (live && !open) setParked(true);
       },
     });
-    return () => controls.stop();
+    return () => {
+      live = false;
+      controls.stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, vh, isDesktop]);
 
@@ -398,7 +405,6 @@ export default function BottomSheet({
             y,
             height: sheetH,
             bottom: open ? kb.inset : undefined,
-            visibility: parked ? "hidden" : undefined,
           }}
           drag="y"
           dragListener={false}
@@ -410,9 +416,13 @@ export default function BottomSheet({
           // durchblitzen lassen, weil darunter keine Fläche mehr kommt.
           dragElastic={{ top: 0, bottom: 0.1 }}
           onDragEnd={handleDragEnd}
+          // Unsichtbar NUR, solange es zu ist: `!open && parked`. Allein `parked` reichte nicht. Am Handy blieb es
+          // beim Öffnen stehen, und jedes Sheet ging unsichtbar auf, nur der verschwommene Hintergrund kam (live
+          // gemessen 15.12.2026 auf /events: Das Zurücksetzen beim Öffnen ging gegen ein spätes "geparkt" verloren).
+          // Über die Klasse statt über `style`, weil Framer die Stil-Werte eines motion.div selbst schreibt.
           className={`fixed inset-x-0 bottom-0 ${zSheet} mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-t-[22px] bg-cream shadow-2xl ${
             open ? "" : "pointer-events-none"
-          }`}
+          } ${!open && parked ? "invisible" : ""}`}
         >
           {/* Der GANZE Kopf zieht, nicht nur der Balken: Balken, Titel, Avatar und die
               freie Fläche daneben. Der Balken allein ist rund 22px hoch – den trifft man
