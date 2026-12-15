@@ -136,6 +136,8 @@
     },
     "modeBike": "S-Bike Audio Tour",
     "startNavigation": "Start navigation",
+    "startInApp": "Start in the app",
+    "startInAppNote": "Navigation and audio, even offline",
     "navRecenter": "Recenter",
     "navRerouting": "Recalculating route …",
     "navPlaying": "Playing",
@@ -839,7 +841,7 @@
       },
       "tour": {
         "title": "This tour in the app",
-        "text": "Listen on the go, even offline"
+        "text": "Navigation and audio, even offline"
       },
       "saved": {
         "title": "Take your list offline",

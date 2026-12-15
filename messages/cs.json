@@ -136,6 +136,8 @@
     },
     "modeBike": "Audioprůvodce na S-Bike",
     "startNavigation": "Spustit navigaci",
+    "startInApp": "Spustit v aplikaci",
+    "startInAppNote": "Navigace a audio, i bez signálu",
     "navRecenter": "Vycentrovat",
     "navRerouting": "Přepočítávám trasu…",
     "navPlaying": "Přehrává se",
@@ -839,7 +841,7 @@
       },
       "tour": {
         "title": "Tahle audioprohlídka v aplikaci",
-        "text": "K poslechu cestou, i bez signálu"
+        "text": "Navigace a audio, i bez signálu"
       },
       "saved": {
         "title": "Měj svůj seznam offline",

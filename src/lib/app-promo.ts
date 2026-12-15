@@ -48,8 +48,8 @@ export type AppPromoPlacement = (typeof APP_PROMO_PLACEMENTS)[number];
  * - `hike`: Spot mit Route, unter der Karte. App: Spot offline speichern, Wanderung starten
  *   (Führung auf der Linie mit „vom Weg ab", GPS und Karte ohne Netz).
  * - `spot`: jeder andere freie Spot. App: Text, Fotos und Karte offline.
- * - `tour`: Audio-Tour. App: Tour samt Audio und Karte laden, Navigation ohne Netz. Nicht,
- *   solange auf der Seite der Kauf-Block steht (kein App-Hinweis im Kauf).
+ * - `tour`: Audio-Tour. App: Tour samt Audio und Karte laden, Navigation ohne Netz. Seit 15.12.2026 der große
+ *   Knopf im Ruhezustand der Tour-Seite (TourView.tsx): Navigation gibt es im Web nicht mehr, nur in der App.
  * - `saved`: Merkliste. App: dieselbe Liste mit demselben Konto, „Alle offline speichern".
  * - `pro-done`: nach dem Pro-Kauf. App: liest Pro aus dem Konto (GET /me, canSeePro), dann
  *   lassen sich auch die Geheimtipps offline speichern. Nicht „Pro gilt auch in der App":
@@ -57,8 +57,7 @@ export type AppPromoPlacement = (typeof APP_PROMO_PLACEMENTS)[number];
  * - `toni`: unter einer Toni-Antwort im Web, Text je Thema (AppPromo.moment.toni-<thema>,
  *   ai-types.ts AI_APP_TOPICS). Wann Toni sie setzt: lib/ai-assistant.ts › AppPromoMode.
  * Bewusst noch nicht: Event-Erinnerung am Vortag und Badewetter/Nebel-Mitteilungen (erst ab
- * App 1.3 und wenn der Server sendet, PUSH_MODE=live) und der Fahrbildschirm (dort führt
- * nichts weg, siehe touren/[slug]/navigation).
+ * App 1.3 und wenn der Server sendet, PUSH_MODE=live).
  */
 export const APP_MOMENT_PLACEMENTS = ["hike", "spot", "tour", "saved", "pro-done", "toni"] as const;
 export type AppMomentPlacement = (typeof APP_MOMENT_PLACEMENTS)[number];

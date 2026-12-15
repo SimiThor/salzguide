@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -20,7 +20,8 @@ import { chainCoords, flattenChain } from "@/lib/tour-route";
 import { useSheetPeek } from "@/lib/sheet-metrics";
 import { TOUR_MODE_EMOJI } from "@/lib/tour-mode";
 import { kmLabel } from "@/lib/tour-format";
-import AppMoment from "@/components/app/AppMoment";
+import AppMoment, { useAppPromoView } from "@/components/app/AppMoment";
+import { appStoreUrl, trackAppPromo } from "@/lib/app-promo";
 
 // Im Ruhezustand zeigt das Sheet die RUNDE und genau eine Aktion: Titel, eine leise
 // Faktenzeile, ein Knopf. Vorher stand hier der Mini-Player des ersten Stopps, und damit
@@ -40,7 +41,7 @@ const SHEET_DETENTS = [0.62, 1];
 export default function TourView({
   tour,
   proPrice = "",
-  navHref,
+  inApp = false,
   onRestart,
   topRight,
 }: {
@@ -52,12 +53,11 @@ export default function TourView({
    */
   proPrice?: string;
   /**
-   * Pfad zum Navigations-Bildschirm dieser Runde (ohne Sprach-Praefix). Gesetzt heisst:
-   * Der grosse Knopf im Ruhezustand fuehrt dorthin, am Rad wie zu Fuss (seit 16.09.2026,
-   * vorher nur bei mode="bike"). Fehlt er (die Vorschau im Builder hat noch keine URL),
-   * spielt der Knopf den ersten offenen Stopp.
+   * Die Runde hat eine eigene Seite und steht damit auch in der App. Dann führt der große Knopf in die App: Die
+   * Navigation gibt es seit 15.12.2026 nur dort (Anton: im Web nicht zuverlässig). Am PC steht der QR-Code, auf
+   * Android und ohne App-Hinweise spielt der Knopf den ersten offenen Stopp, wie in der Vorschau im Builder.
    */
-  navHref?: string;
+  inApp?: boolean;
   onRestart?: () => void;
   topRight?: React.ReactNode;
 }) {
@@ -251,16 +251,46 @@ export default function TourView({
   // Wiedergabe. Vorher standen beide untereinander, zwei rote Knöpfe, gleich laut.
   const cta =
     "flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(204,41,36,0.55)] transition active:scale-[0.98]";
-  const primaryAction =
-    navHref ? (
-      <Link href={navHref} className={`${cta} mt-4`}>
-        🧭 {t("startNavigation")}
-      </Link>
-    ) : firstPlayable >= 0 ? (
+  // „Gezeigt" für den Knopf am iPhone; am PC zählt die QR-Karte (AppMoment) selbst. Versteckte Fassungen zählen nie.
+  const appLinkRef = useRef<HTMLAnchorElement>(null);
+  useAppPromoView(appLinkRef, "tour");
+  const playAction =
+    firstPlayable >= 0 ? (
       <button type="button" onClick={startTour} className={`cursor-pointer ${cta} mt-4`}>
         {audio.playing ? `⏸ ${t("pause")}` : started ? `▶ ${t("play")}` : `▶ ${t("start")}`}
       </button>
     ) : null;
+  // Welche Fassung zu sehen ist, entscheidet das Startskript im <head> (lib/app-promo-boot.ts) per CSS, bevor
+  // gezeichnet wird: iPhone der Knopf in den App Store, PC der QR-Code (AppMoment), sonst die Wiedergabe.
+  // Bei gesperrten Pro-Touren steht der App-Knopf trotzdem oben, obwohl weiter unten der Web-Kauf steht (Anton
+  // 15.12.2026: Navigation gibt es nur in der App, auch wenn dort manche über Apple kaufen). Ohne App-Hinweis und
+  // ohne hörbaren Stopp führt der Knopf zu Pro, damit nie eine Runde ohne Aktion dasteht.
+  const fallbackAction =
+    playAction ??
+    (tour.isPro && !tour.canSeePro ? (
+      <Link href="/pro" className={`${cta} mt-4`}>
+        {tPro("cta")}
+      </Link>
+    ) : null);
+  const primaryAction = inApp ? (
+    <>
+      <div className="sg-app-promo sg-app-moment">
+        <a
+          ref={appLinkRef}
+          href={appStoreUrl("tour")}
+          onClick={() => trackAppPromo("click", "tour", locale)}
+          className={`sg-only-ios ${cta} mt-4`}
+        >
+          🧭 {t("startInApp")}
+        </a>
+        <p className="sg-only-ios mt-2 text-center text-[12px] text-muted">{t("startInAppNote")}</p>
+        <AppMoment placement="tour" className="sg-only-desktop mt-4" />
+      </div>
+      {fallbackAction && <div className="sg-no-app-moment">{fallbackAction}</div>}
+    </>
+  ) : (
+    playAction
+  );
 
   // ── Panel-Inhalt (identisch in Sheet [mobil] und Aside [Desktop]) ──
   const panel = (
@@ -488,12 +518,6 @@ export default function TourView({
           </div>
         </div>
       )}
-
-      {/* Die Tour in der App: samt Audio und Karte laden, unterwegs ohne Netz. Nicht neben dem
-          Kauf-Block oben: Im Kauf steht kein App-Hinweis (lib/app-promo.ts). Nur auf der
-          Seite einer gespeicherten Tour (navHref); eine im Baukasten frisch erzeugte, nicht
-          gespeicherte Runde gibt es in der App nicht. */}
-      {navHref && !(tour.isPro && !tour.canSeePro) && <AppMoment placement="tour" className="mt-8" />}
 
       {/* Partner-Nennung: Pflicht auf jeder Seite (lib/partners.ts). Hier im Panel, weil
           der LegalFooter auf den Vollbild-Karten nicht rendert (lib/routes.ts). */}

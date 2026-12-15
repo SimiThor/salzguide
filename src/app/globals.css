@@ -1389,6 +1389,11 @@ html:not([data-sg-appbar="on"]) .sg-appbar,
 html:not([data-sg-moments="on"]) .sg-app-moment {
   display: none !important;
 }
+/* Der Ersatz, wo kein App-Hinweis steht (Android, Hinweise im Admin aus, kein JavaScript): z. B. „Tour starten"
+   spielt den ersten Stopp, wenn der Knopf in die App nicht zu sehen ist (TourView.tsx). */
+html[data-sg-moments="on"] .sg-no-app-moment {
+  display: none !important;
+}
 
 /* Die Launch-Leiste liegt im Fluss ganz oben, die fixen Kopfleisten darunter. Beim Scrollen
    wandert die Leiste mit dem Inhalt weg und die Kopfleiste rückt nach, bis sie oben steht:

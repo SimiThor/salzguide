@@ -136,6 +136,8 @@
     },
     "modeBike": "S-Bike 오디오 투어",
     "startNavigation": "내비게이션 시작",
+    "startInApp": "앱에서 시작하기",
+    "startInAppNote": "내비게이션과 오디오, 오프라인에서도",
     "navRecenter": "중앙으로",
     "navRerouting": "경로를 다시 계산하는 중…",
     "navPlaying": "재생 중",
@@ -839,7 +841,7 @@
       },
       "tour": {
         "title": "이 투어를 앱에서",
-        "text": "오프라인에서도 걸으며 듣기"
+        "text": "내비게이션과 오디오, 오프라인에서도"
       },
       "saved": {
         "title": "내 목록을 오프라인으로",

@@ -136,6 +136,8 @@
     },
     "modeBike": "Audioprzewodnik rowerem S-Bike",
     "startNavigation": "Rozpocznij nawigację",
+    "startInApp": "Zacznij w aplikacji",
+    "startInAppNote": "Nawigacja i audio, także offline",
     "navRecenter": "Wyśrodkuj",
     "navRerouting": "Przeliczanie trasy…",
     "navPlaying": "Odtwarzanie",
@@ -839,7 +841,7 @@
       },
       "tour": {
         "title": "Ten audioprzewodnik w aplikacji",
-        "text": "Do słuchania w drodze, także offline"
+        "text": "Nawigacja i audio, także offline"
       },
       "saved": {
         "title": "Zabierz swoją listę offline",

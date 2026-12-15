@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import AppIcon from "./AppIcon";
 import { APP_GET_PILL } from "./LaunchBar";
@@ -23,22 +23,11 @@ import {
 //   · Computer: dieselbe Karte mit QR-Code statt Badge (führt über /iphone?c=qr)
 //   · Android: nichts
 // So bleibt die Seite vorberechnet und nichts springt nach dem Laden.
-export default function AppMoment({
-  placement,
-  textKey = placement,
-  className = "",
-}: {
-  placement: AppMomentPlacement;
-  /** Eigener Text unter AppPromo.moment.<textKey>, sonst der der Stelle (Toni: je Thema). */
-  textKey?: string;
-  className?: string;
-}) {
-  const t = useTranslations("AppPromo");
+/** Zählt „gezeigt" erst, wenn das Element wirklich zu sehen ist: halb im Bild und nicht per CSS ausgeblendet
+ *  (offsetParent ist dann null, etwa auf Android, bei Schalter aus oder in der Fassung eines anderen Geräts).
+ *  Auch für Knöpfe außerhalb der Karte (Tour-Seite, TourView.tsx). */
+export function useAppPromoView(ref: RefObject<HTMLElement | null>, placement: AppMomentPlacement) {
   const locale = useLocale();
-  const ref = useRef<HTMLDivElement>(null);
-
-  // „Gezeigt" erst, wenn die Karte wirklich zu sehen ist: halb im Bild und nicht per CSS
-  // ausgeblendet (offsetParent ist dann null, etwa auf Android oder bei Schalter aus).
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -53,7 +42,23 @@ export default function AppMoment({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [placement, locale]);
+  }, [ref, placement, locale]);
+}
+
+export default function AppMoment({
+  placement,
+  textKey = placement,
+  className = "",
+}: {
+  placement: AppMomentPlacement;
+  /** Eigener Text unter AppPromo.moment.<textKey>, sonst der der Stelle (Toni: je Thema). */
+  textKey?: string;
+  className?: string;
+}) {
+  const t = useTranslations("AppPromo");
+  const locale = useLocale();
+  const ref = useRef<HTMLDivElement>(null);
+  useAppPromoView(ref, placement);
 
   const title = t(`moment.${textKey}.title`);
   const text = t(`moment.${textKey}.text`);
