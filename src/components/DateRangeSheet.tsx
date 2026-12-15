@@ -208,7 +208,7 @@ export default function DateRangeSheet({
                 {/* Kein Spaltenabstand: Der Balken der Spanne läuft von Zelle zu Zelle
                     durch, eine Lücke dazwischen sähe aus wie mehrere Zeiträume. */}
                 <div className="grid grid-cols-7">
-                  {monthGrid(month).map((day, i) => {
+                  {monthGrid(month).map((day, i, cells) => {
                     if (!day) return <span key={`x${i}`} />;
                     const disabled = day < todayKey || day > maxDay;
                     const isFrom = range?.from === day;
@@ -216,17 +216,23 @@ export default function DateRangeSheet({
                     const spans = range != null && range.from !== range.to;
                     const inside =
                       range != null && day > range.from && day < range.to;
-                    // Der Balken liegt HINTER der Zahl und reicht bei den Endpunkten nur
-                    // bis zur Mitte — sonst schwämme der volle Kreis auf einer Fläche, die
-                    // links und rechts ins Leere läuft. Seine Höhe ist auf 4px genau die des
-                    // Kreises (48er Zelle minus 2×4 = 40 = h-10): Der gefüllte Kreis sitzt
-                    // dadurch bündig im Balken statt darauf zu liegen.
+                    // Der Balken wie im Kalender von Apple: EINE ruhige Fläche je Wochenzeile, die an
+                    // Wochen- und Monatsgrenzen rund ausläuft und an den Endtagen genau im Kreis endet
+                    // (Anton 15.12.2026: „der Verlauf über die 16 läuft nicht sauber bis 17“).
+                    // - Deckende Farbe statt Rot mit Transparenz: Zellen sind 51,4 px breit, an den
+                    //   Bruchkanten schimmerten sonst feine Nähte durch. Darum auch 1 px Überlappung.
+                    // - Endtag am Zeilenrand (Start am Sonntag, Ende am Montag): kein Stummel neben dem
+                    //   Kreis, dort beginnt bzw. endet die Fläche in der nächsten bzw. vorigen Zeile.
+                    // - Höhe = Kreis (48er Zelle minus 2 × 4 = 40 = h-10): Der Kreis sitzt bündig darin.
+                    const col = i % 7;
+                    const rowStart = col === 0 || cells[i - 1] == null;
+                    const rowEnd = col === 6 || i === cells.length - 1;
                     const band = inside
-                      ? "inset-x-0"
-                      : spans && isFrom
-                        ? "left-1/2 right-0"
-                        : spans && isTo
-                          ? "left-0 right-1/2"
+                      ? `${rowStart ? "left-1 rounded-l-full" : "-left-px"} ${rowEnd ? "right-1 rounded-r-full" : "-right-px"}`
+                      : spans && isFrom && !rowEnd
+                        ? "left-1/2 -right-px"
+                        : spans && isTo && !rowStart
+                          ? "-left-px right-1/2"
                           : null;
                     return (
                       <button
@@ -243,7 +249,7 @@ export default function DateRangeSheet({
                       >
                         {band && (
                           <span
-                            className={`absolute inset-y-1 bg-accent/12 ${band}`}
+                            className={`absolute inset-y-1 bg-[color-mix(in_srgb,var(--color-accent)_13%,var(--color-cream))] ${band}`}
                             aria-hidden
                           />
                         )}
