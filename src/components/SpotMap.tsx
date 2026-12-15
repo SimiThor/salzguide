@@ -171,6 +171,9 @@ export default function SpotMap({
   // nach dem ersten Bild), wird mit dem richtigen Rand nachgepasst, sonst hing ein Pin halb unter dem Sheet
   // (15.12.2026). Sobald jemand die Karte selbst bewegt oder ein Spot angeflogen wird, gilt das nicht mehr.
   const lastAutoFit = useRef<mapboxgl.LngLatBounds | null>(null);
+  // Läuft gerade eine dieser automatischen Einpassungen? Jede ANDERE Bewegung (Hand, Sammel-Pin, Standort, Route)
+  // beendet das Nachpassen.
+  const autoFitting = useRef(false);
   const hlMarker = useRef<mapboxgl.Marker | null>(null);
   const poiMarkers = useRef<mapboxgl.Marker[]>([]);
   // DOM-Elemente der Routen-Enden (🥾/🏁) pro Schlüssel -> Hervorhebung + Antippen.
@@ -594,8 +597,11 @@ export default function SpotMap({
     map.on("moveend", recluster);
     map.on("resize", recluster);
     mapRef.current = map;
-    map.on("movestart", (e) => {
-      if ((e as { originalEvent?: unknown }).originalEvent) lastAutoFit.current = null;
+    map.on("movestart", () => {
+      if (!autoFitting.current) lastAutoFit.current = null;
+    });
+    map.on("moveend", () => {
+      autoFitting.current = false;
     });
     return () => {
       clusterPool.current = [];
@@ -684,8 +690,10 @@ export default function SpotMap({
     reclusterRef.current();
     if (valid.length === 0 || skipFit) {
       if (valid.length) fittedOnce.current = true;
+      lastAutoFit.current = null;
       return;
     }
+    autoFitting.current = true;
     const bounds = new mapboxgl.LngLatBounds();
     for (const mk of fitSubset(valid)) bounds.extend([mk.lng, mk.lat]);
     map.fitBounds(bounds, {
@@ -726,6 +734,7 @@ export default function SpotMap({
     const map = mapRef.current;
     const bounds = lastAutoFit.current;
     if (!map || !bounds) return;
+    autoFitting.current = true;
     map.fitBounds(bounds, {
       padding: { top: padding?.top ?? 90, right: padding?.right ?? 90, bottom: padding?.bottom ?? 90, left: padding?.left ?? 90 },
       maxZoom: 13,

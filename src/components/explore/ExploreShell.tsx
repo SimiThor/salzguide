@@ -55,9 +55,10 @@ function selectionUrl(sel: ExploreSelection | null): URL {
  * Felder (__NA, Baum der Seite), und mit ihnen übernimmt Next die Adresse nicht (useSearchParams bliebe alt, Zurück
  * stellte eine falsche Seite her). Next ergänzt seine Felder selbst.
  */
-function ownState(extra: NonNullable<HistoryState> & { sgMap?: boolean }): NonNullable<HistoryState> & { sgMap?: boolean } {
-  const cur = (window.history.state ?? {}) as NonNullable<HistoryState> & { sgMap?: boolean };
-  return { sgSel: cur.sgSel, sgSelPushed: cur.sgSelPushed, sgMap: cur.sgMap, ...extra };
+type OwnState = NonNullable<HistoryState> & { sgMap?: boolean; sgMapFrom?: string };
+function ownState(extra: OwnState): OwnState {
+  const cur = (window.history.state ?? {}) as OwnState;
+  return { sgSel: cur.sgSel, sgSelPushed: cur.sgSelPushed, sgMap: cur.sgMap, sgMapFrom: cur.sgMapFrom, ...extra };
 }
 const selectionId = (sel: ExploreSelection | null) =>
   !sel ? "" : sel.kind === "category" ? `c:${sel.season}:${sel.key}` : sel.kind === "search" ? `s:${sel.q}:${sel.pending ? 1 : 0}` : `l:${sel.title}`;
@@ -170,12 +171,19 @@ export default function ExploreShell({
     const url = new URL(window.location.href);
     url.searchParams.set("ansicht", "karte");
     // Die Auswahl (mit den Treffern einer Suche) reist mit: Zurück von der Karte braucht sie nicht neu zu laden.
-    window.history.pushState({ sgMap: true, sgSel: (window.history.state as HistoryState)?.sgSel ?? null }, "", url);
+    // sgMapFrom: welche Auswahl beim Öffnen galt. Wird auf der Karte geleert („‹"), führt „Liste" nicht per Zurück auf
+    // den alten Eintrag (dort stünde die Auswahl wieder), sondern bleibt auf diesem.
+    window.history.pushState(
+      { sgMap: true, sgSel: (window.history.state as HistoryState)?.sgSel ?? null, sgMapFrom: selectionId(selectionRef.current) },
+      "",
+      url,
+    );
     pushedRef.current = true;
   }, []);
   const closeMap = useCallback(() => {
-    const state = window.history.state as { sgMap?: unknown } | null;
-    if (pushedRef.current || state?.sgMap === true) {
+    const state = window.history.state as { sgMap?: unknown; sgMapFrom?: string } | null;
+    const sameSelection = (state?.sgMapFrom ?? "") === selectionId(selectionRef.current);
+    if ((pushedRef.current || state?.sgMap === true) && sameSelection) {
       pushedRef.current = false;
       window.history.back();
       return;
@@ -204,7 +212,7 @@ export default function ExploreShell({
         const url = selectionUrl(s);
         if (state.sgSel) window.history.replaceState(ownState({ sgSel: s }), "", url);
         else window.history.pushState({ sgSel: s, sgSelPushed: true }, "", url);
-      } else if (state.sgSelPushed && !mapView) {
+      } else if (state.sgSelPushed && !(mapView && isPhone)) {
         window.history.back();
       } else {
         window.history.replaceState(ownState({ sgSel: null, sgSelPushed: undefined }), "", selectionUrl(null));
@@ -212,7 +220,7 @@ export default function ExploreShell({
       // Neue Auswahl: oben anfangen, sonst stünde man mitten in einer anderen Liste.
       window.scrollTo({ top: 0, behavior: "instant" });
     },
-    [season, mapView],
+    [season, mapView, isPhone],
   );
 
   // Adresse -> Auswahl: beim Laden (geteilter Link) und bei Browser-Zurück/-Vor. Die Treffer einer Suche liegen im
