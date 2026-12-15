@@ -1,17 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { bcp47 } from "@/i18n/locales";
 import { useLocale, useTranslations } from "next-intl";
 import { eventTimeLabel, type EventItem } from "@/lib/events-format";
-import { toggleSavedEvent } from "@/lib/saved-event-actions";
-import { isOperatorClient } from "@/lib/analytics-operator";
-import { safeHttpUrl } from "@/lib/url";
 import { Bookmark, BookmarkFilled } from "./icons";
-import { useLoginGate } from "@/components/auth/LoginGate";
-import { STATUS_ACCENT, STATUS_GOOD, STATUS_NEUTRAL } from "@/lib/ui";
+import { useEventSave } from "./useEventSave";
+import { STATUS_ACCENT } from "@/lib/ui";
 
-function StarBadge({ label }: { label: string }) {
+export function StarBadge({ label }: { label: string }) {
   return (
     <span className={`shrink-0 gap-1 ${STATUS_ACCENT}`}>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -22,27 +18,9 @@ function StarBadge({ label }: { label: string }) {
   );
 }
 
-function ExternalIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M7 17L17 7M17 7H8M17 7v9" />
-    </svg>
-  );
-}
-
-// Event-Karte (iOS-Look) mit Merken-Bookmark. Wird in der Wochenansicht UND auf
-// der Gespeichert-Seite genutzt. onSavedChange -> Aufrufer kann reagieren
-// (z.B. abgespeichertes Event aus der Merkliste entfernen).
+// Event-Zeile (iOS-Look) mit Merken-Bookmark, auf /events, /gespeichert und im KI-Chat. Seit 15.12.2026 ruhig wie
+// in der App und bei Apple: Emoji, Titel, Wann und Wo, Kategorie. Text und offizielle Seite stehen im Detail-Sheet
+// (EventDetailSheet), das ein Tipp auf die Zeile öffnet (Anton: „zu eng, wirkt wie ein Overload").
 export default function EventCard({
   event: e,
   saved: initialSaved,
@@ -50,37 +28,21 @@ export default function EventCard({
   onSavedChange,
   onOpen,
   showDate = false,
-  expanded = false,
 }: {
   event: EventItem;
   saved: boolean;
   loggedIn: boolean;
   onSavedChange?: (saved: boolean) => void;
-  // Optional (KI-Chat): ganze Karte klickbar -> z.B. zur Events-Übersicht. Der
-  // Speichern-Button und der Quelllink fangen den Klick ab (stopPropagation).
+  // Ganze Zeile klickbar: auf /events und /gespeichert öffnet sie das Detail-Sheet, im KI-Chat führt sie zur
+  // Events-Seite. Der Merken-Knopf fängt den Klick ab (stopPropagation).
   onOpen?: () => void;
   // Optional (KI-Chat): Datum in der Meta-Zeile zeigen. Auf /events & /gespeichert
   // sind die Events nach Tag gruppiert (Datum steht im Abschnitts-Header) -> dort aus.
   showDate?: boolean;
-  // Optional (/events?e=<id>): die ganze Beschreibung statt zwei Zeilen. Für das Event, zu dem
-  // ein Link geführt hat: Wer dort ankommt, will genau dessen Details lesen.
-  expanded?: boolean;
 }) {
   const t = useTranslations("Events");
   const locale = useLocale();
-  const gate = useLoginGate();
-  const [saved, setSaved] = useState(initialSaved);
-  const [prevInitial, setPrevInitial] = useState(initialSaved);
-  const [, start] = useTransition();
-
-  // Merk-Status übernehmen, wenn sich der Prop ändert (z.B. wenn der echte Zustand
-  // im KI-Chat nachgeladen wird). React-Muster „State beim Rendern anpassen" (statt
-  // Effekt) -> greift nur bei echter Wertänderung, überschreibt die optimistische
-  // Anzeige auf /events also nicht.
-  if (initialSaved !== prevInitial) {
-    setPrevInitial(initialSaved);
-    setSaved(initialSaved);
-  }
+  const { saved, toggle: onSave } = useEventSave(e.id, initialSaved, loggedIn, onSavedChange);
 
   const time = eventTimeLabel(e, locale) ?? t("allDay");
 
@@ -111,48 +73,6 @@ export default function EventCard({
       : `${wd(e.startsAt)} ${dm(e.startsAt)}`;
   }
 
-  // Event-Link-Klick cookieless tracken (nur Produktion, NICHT der Betreiber) ->
-  // welche Events wirklich interessieren (Klicks auf die offizielle Seite).
-  // Best effort, blockiert nie.
-  function trackLinkClick() {
-    if (process.env.NODE_ENV !== "production") return;
-    void isOperatorClient().then((operator) => {
-      if (operator) return; // Betreiber (Admin) nicht mitzählen
-      void fetch("/api/track", {
-        method: "POST",
-        credentials: "omit",
-        keepalive: true,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          type: "event_link",
-          target: e.id,
-          category: e.category,
-          locale,
-        }),
-      }).catch(() => {});
-    });
-  }
-
-  function onSave() {
-    const next = !saved;
-    if (loggedIn) {
-      setSaved(next); // optimistisch
-      onSavedChange?.(next);
-    }
-    start(async () => {
-      const r = await gate.run({ loggedIn, reason: "saveEvent" }, () => toggleSavedEvent(e.id));
-      if (!r || r.needLogin) {
-        setSaved(!next); // optimistischen Flip zurücknehmen
-        onSavedChange?.(!next);
-        return;
-      }
-      if (typeof r.saved === "boolean" && r.saved !== next) {
-        setSaved(r.saved);
-        onSavedChange?.(r.saved);
-      }
-    });
-  }
-
   return (
     <article
       onClick={onOpen}
@@ -168,7 +88,7 @@ export default function EventCard({
             }
           : undefined
       }
-      className={`flex gap-3 rounded-[16px] bg-white p-3.5 shadow-sm ring-1 ring-black/[0.04]${
+      className={`flex gap-3.5 rounded-[16px] bg-white p-4 shadow-sm ring-1 ring-black/[0.04]${
         onOpen ? " cursor-pointer transition active:scale-[0.99]" : ""
       }`}
     >
@@ -178,7 +98,7 @@ export default function EventCard({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-ink">
+          <h3 className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-ink">
             {e.title}
           </h3>
           {e.isHighlight && <StarBadge label={t("highlight")} />}
@@ -190,7 +110,7 @@ export default function EventCard({
             }}
             aria-label={saved ? t("saved") : t("save")}
             aria-pressed={saved}
-            className="cursor-pointer -mr-1 -mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink/50 transition active:scale-90 active:bg-black/5"
+            className="sg-hit cursor-pointer -mr-1.5 -my-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink/50 transition active:scale-90 active:bg-black/5"
           >
             {saved ? (
               <BookmarkFilled className="h-[18px] w-[18px] text-accent" />
@@ -200,45 +120,24 @@ export default function EventCard({
           </button>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-          {dateLabel && <span className="font-medium text-ink/80">{dateLabel}</span>}
-          <span className="font-medium text-ink/80">{time}</span>
-          {e.locationName && (
-            <span className="text-muted">· {e.locationName}</span>
-          )}
-          <span className={STATUS_NEUTRAL}>
-            {t(`cat.${e.category}`)}
+        {/* Wann und Wo als EIN fließender Satz: Früher waren es lose Flex-Stücke, und in einer schmalen Karte
+            rutschte „· Ort" in die nächste Zeile und begann dort mit dem Punkt (Anton 15.12.2026). Das geschützte
+            Leerzeichen hält den Punkt an der Zeit. Kategorie und Gratis als ruhige zweite Zeile ohne Kapseln. */}
+        <p className="mt-1 text-[14px] leading-snug text-muted">
+          <span className="font-medium text-ink/80">
+            {dateLabel ? `${dateLabel}\u00a0· ${time}` : time}
           </span>
+          {e.locationName && <>{"\u00a0· "}{e.locationName}</>}
+        </p>
+        <p className="mt-1 text-[13px] leading-snug text-muted">
+          {t(`cat.${e.category}`)}
           {e.isFree && (
-            <span className={STATUS_GOOD}>
-              {t("free")}
-            </span>
+            <>
+              {"\u00a0· "}
+              <span className="font-medium text-emerald-700">{t("free")}</span>
+            </>
           )}
-        </div>
-
-        {e.description && (
-          <p
-            className={`mt-1.5 text-[13px] leading-relaxed text-muted${expanded ? "" : " line-clamp-2"}`}
-          >
-            {e.description}
-          </p>
-        )}
-
-        {safeHttpUrl(e.sourceUrl) && (
-          <a
-            href={safeHttpUrl(e.sourceUrl)!}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              trackLinkClick();
-            }}
-            className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold text-accent transition active:opacity-70"
-          >
-            {t("website")}
-            <ExternalIcon />
-          </a>
-        )}
+        </p>
       </div>
     </article>
   );

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { dayLabel, groupByDay, type EventItem } from "@/lib/events-format";
 import EventCard from "./EventCard";
+import EventDetailSheet from "./EventDetailSheet";
 import { STATUS_ACCENT } from "@/lib/ui";
 
 // iOS-artige Entfern-Animation (fade + leicht schrumpfen, Lücke federt zu).
@@ -32,6 +33,9 @@ export default function SavedEventsList({
   const locale = useLocale();
   const t = useTranslations("Events");
   const [items, setItems] = useState(events);
+  // Das Event im Detail-Sheet (Text und offizielle Seite stehen seit 15.12.2026 nur dort).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openEvent = items.find((e) => e.id === openId) ?? null;
   const days = useMemo(() => groupByDay(items, todayKey), [items, todayKey]);
 
   function handleSavedChange(id: string, saved: boolean) {
@@ -67,6 +71,7 @@ export default function SavedEventsList({
                           saved
                           loggedIn
                           onSavedChange={(s) => handleSavedChange(e.id, s)}
+                          onOpen={() => setOpenId(e.id)}
                         />
                       </motion.div>
                     ))}
@@ -77,6 +82,18 @@ export default function SavedEventsList({
           })}
         </AnimatePresence>
       </div>
+      <EventDetailSheet
+        event={openEvent}
+        open={openEvent != null}
+        onClose={() => setOpenId(null)}
+        saved
+        loggedIn
+        onSavedChange={(id, on) => {
+          // Im Sheet ent-merkt: Sheet zu, dann gleitet die Zeile raus.
+          if (!on) setOpenId(null);
+          handleSavedChange(id, on);
+        }}
+      />
     </section>
   );
 }

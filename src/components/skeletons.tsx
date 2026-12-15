@@ -36,10 +36,24 @@ export function CardSkeleton({ lines = 3 }: { lines?: number }) {
 export function PageHeadSkeleton({
   pill = false,
   subtitle = true,
+  button = false,
 }: {
   pill?: boolean;
   subtitle?: boolean;
+  /** Runder Knopf rechts neben Titel und Unterzeile (Filter der Events-Seite). */
+  button?: boolean;
 }) {
+  if (button) {
+    return (
+      <div className="flex items-start justify-between gap-3" aria-hidden>
+        <div className="min-w-0 flex-1">
+          <div className="sg-skeleton h-7 w-40 rounded-lg" />
+          {subtitle && <div className="sg-skeleton mt-2 h-4 w-3/4 max-w-[320px] rounded" />}
+        </div>
+        <div className="sg-skeleton mt-0.5 h-9 w-9 shrink-0 rounded-full" />
+      </div>
+    );
+  }
   return (
     <div aria-hidden>
       <div className="flex items-end justify-between gap-2">
