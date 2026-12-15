@@ -12,7 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
-import { searchCacheKey, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
+import { searchCacheKey, type EventsPage, type ExploreSearchResult, type SearchEventHit } from "@/lib/explore-home-shape";
 import { eventDaySpan, type EventItem } from "@/lib/events-format";
 import { bcp47 } from "@/i18n/locales";
 import { useProGate } from "@/components/ProGate";
@@ -405,6 +405,12 @@ export default function ExploreHead({
                           </span>
                         </Link>
                       ))}
+                      {/* „heute“, „gratis am Wochenende“ …: alle passenden auf /events, mit demselben Filter. */}
+                      {done?.eventsPage && done.eventsPage.count > shownEvents.length && (
+                        <Link href={eventsPageHref(done.eventsPage)} onClick={remember} className={`${row} text-[15px] font-semibold text-accent`}>
+                          {t("searchAll", { count: done.eventsPage.count })}
+                        </Link>
+                      )}
                     </Group>
                   )}
                   {shownRegions.length > 0 && (
@@ -506,6 +512,16 @@ function eventWhen(e: SearchEventHit, locale: string): string {
   if (span.first === span.last) return day.format(new Date(e.startsAt));
   const at = (key: string) => new Date(`${key}T12:00:00Z`);
   return `${plain.format(at(span.first))} – ${plain.format(at(span.last))}`;
+}
+
+/** /events mit dem Filter der Suche (readEventPageFilter liest ihn dort wieder). */
+function eventsPageHref(p: EventsPage): string {
+  const q = new URLSearchParams();
+  if (p.from) q.set("from", p.from);
+  if (p.to && p.to !== p.from) q.set("to", p.to);
+  if (p.category) q.set("cat", p.category);
+  if (p.free) q.set("free", "1");
+  return `/events?${q.toString()}`;
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {

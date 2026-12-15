@@ -8,11 +8,14 @@ import "server-only";
 import { logOps } from "./ops";
 import { createServiceClient } from "./supabase/service";
 import { loadExploreHome, searchExplore } from "./explore-home";
-import { startOfViennaDayIso } from "./events-format";
+import { EVENT_CATEGORIES, startOfViennaDayIso, type EventCategory } from "./events-format";
 import {
+  EMPTY_SEARCH,
+  eventsPageFor,
   isEmptySearch,
-  matchSearchEvents,
+  searchEvents,
   searchMissKey,
+  toHits,
   type ExploreSearchResult,
   type SearchableEvent,
   type Season,
@@ -29,17 +32,22 @@ export async function runExploreSearch(
   season: Season | null,
   canSeePro: boolean,
 ): Promise<ExploreSearchResult> {
-  const [result, home, events] = await Promise.all([
-    searchExplore(lang, q, season, canSeePro),
+  const events = await loadSearchEvents(lang);
+  // Zeit- und Event-Wörter („heute“, „am Wochenende“, „gratis“) filtern die Events. Für Spots, Regionen und Ideen
+  // bleibt nur der Rest übrig: „heute“ allein sucht dort nichts, statt Spots mit „heute“ im Text zu zeigen.
+  const found = searchEvents(events, q, lang);
+  const spotQ = found.query.spotQuery.trim();
+  const [result, home] = await Promise.all([
+    spotQ.length >= 2 ? searchExplore(lang, spotQ, season, canSeePro) : Promise.resolve(EMPTY_SEARCH),
     loadExploreHome(lang, canSeePro),
-    loadSearchEvents(lang),
   ]);
   const seasons = season ? [home[season]] : [home.summer, home.winter];
   const regions = new Set(seasons.flatMap((x) => x.regions.map((r) => r.key)));
   const ideas = new Set(seasons.flatMap((x) => x.ideas.map((i) => i.key)));
   const filtered: ExploreSearchResult = {
     ...result,
-    events: matchSearchEvents(events, q),
+    events: toHits(found.list),
+    eventsPage: eventsPageFor(found),
     regions: result.regions.filter((k) => regions.has(k)),
     ideas: result.ideas.filter((k) => ideas.has(k)),
   };
@@ -95,6 +103,8 @@ type EventRow = {
   all_day: boolean;
   location_name: string | null;
   is_highlight: boolean;
+  category: string | null;
+  is_free: boolean | null;
   translations: Record<string, { title?: string; description?: string } | undefined> | null;
 };
 
@@ -118,7 +128,7 @@ async function fetchSearchEvents(lang: string): Promise<SearchableEvent[]> {
   const { data, error } = await createServiceClient()
     .from("events")
     .select(
-      "id, title, title_en, description, description_en, emoji, starts_at, ends_at, all_day, location_name, is_highlight, translations",
+      "id, title, title_en, description, description_en, emoji, starts_at, ends_at, all_day, location_name, is_highlight, category, is_free, translations",
     )
     .eq("status", "published")
     .or(`ends_at.gte.${now.toISOString()},and(ends_at.is.null,starts_at.gte.${startOfViennaDayIso(now)})`)
@@ -138,6 +148,8 @@ async function fetchSearchEvents(lang: string): Promise<SearchableEvent[]> {
       endsAt: r.ends_at,
       allDay: r.all_day,
       locationName: r.location_name,
+      category: (EVENT_CATEGORIES as string[]).includes(r.category ?? "") ? (r.category as EventCategory) : "kultur",
+      isFree: r.is_free === true,
       isHighlight: r.is_highlight,
     };
   });
