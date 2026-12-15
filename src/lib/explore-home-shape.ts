@@ -1,7 +1,8 @@
 // Entdecken neu: Formen und reine Hilfsfunktionen (ohne Datenbank, ohne server-only), damit
 // scripts/explore-check.ts sie direkt prüfen kann. Gelesen wird in explore-home.ts (nur Server).
 
-import { startOfViennaDayIso } from "./events-format";
+import { eventDaySpan, startOfViennaDayIso, viennaDayKey, viennaWallToUtcIso, type EventCategory, type EventItem } from "./events-format";
+import { parseEventQuery, type EventQuery } from "./event-query";
 
 export type Season = "summer" | "winter";
 
@@ -69,10 +70,24 @@ export interface SearchEventHit {
   locationName: string | null;
 }
 
+/** Filter für /events (?from=…&to=…&cat=…&free=1) und die Zahl der passenden Events. */
+export interface EventsPage {
+  count: number;
+  from: string | null;
+  to: string | null;
+  category: EventCategory | null;
+  free: boolean;
+}
+
 export interface ExploreSearchResult {
   spots: SearchSpotHit[];
   /** Kommende Events (Anton 14.12.2026), höchstens 5, die nächsten zuerst unter gleich guten. */
   events: SearchEventHit[];
+  /**
+   * Die Suche war eine Event-Frage wie „heute“ oder „gratis am Wochenende“ (event-query.ts): Wie viele Events passen,
+   * und mit welchem Filter /events sie alle zeigt. Fehlt bei älteren Antworten und bei freiem Text.
+   */
+  eventsPage?: EventsPage | null;
   /** Gesperrte Geheimtipps, die über Kategorie oder Region passen. Nur eine Zahl, nie Titel. */
   lockedCount: number;
   regions: string[];
@@ -202,6 +217,8 @@ export interface SearchableEvent extends SearchEventHit {
   titleDe: string;
   description: string | null;
   isHighlight: boolean;
+  category: EventCategory;
+  isFree: boolean;
 }
 
 /** Höchstens eine Änderung (Tauschen, Einfügen, Löschen) Abstand? Für Tippfehler, darum mit früher Grenze. */
@@ -233,29 +250,66 @@ function hitLong(doc: string, words: string[], tok: string): boolean {
 /**
  * Events zur Suche: Jedes Suchwort muss im Titel, im Ort oder im Text stehen. Im Titel zählt es mehr; unter gleich
  * guten kommt das nächste zuerst, Redaktions-Highlights etwas vor. `now` nur für Prüfungen.
+ *
+ * Zeit- und Event-Wörter (event-query.ts) filtern statt zu suchen: „heute“ zeigt alles, was heute läuft, „Konzert
+ * heute“ die Konzerte von heute, „gratis am Wochenende“ alles Freie am Wochenende. Dann nach Beginn geordnet.
  */
-export function matchSearchEvents(events: SearchableEvent[], q: string, limit = 5, now = new Date()): SearchEventHit[] {
-  const tokens = (searchCacheKey(q) ?? "").split(" ").filter(Boolean);
-  if (!tokens.length) return [];
+export function searchEvents(
+  events: SearchableEvent[],
+  q: string,
+  lang = "de",
+  now = new Date(),
+): { list: SearchableEvent[]; query: EventQuery } {
+  const todayKey = viennaDayKey(now.toISOString());
+  const query = parseEventQuery(q, lang, todayKey);
+  const tokens = query.active ? query.rest : (searchCacheKey(q) ?? "").split(" ").filter(Boolean);
+  if (!query.active && !tokens.length) return { list: [], query };
   const nowMs = now.getTime();
   const todayMs = Date.parse(startOfViennaDayIso(now));
+  const overlaps = (e: SearchableEvent, r: { from: string; to: string }) => {
+    const { first, last } = eventDaySpan(e as unknown as EventItem);
+    return first <= r.to && last >= r.from;
+  };
+  // Am Abend: ganztägig zählt (läuft auch abends), sonst muss es ab 18 Uhr noch laufen. Ohne Ende: Beginn ab 16 Uhr.
+  const inEvening = (e: SearchableEvent) => {
+    if (e.allDay) return true;
+    const { first, last } = eventDaySpan(e as unknown as EventItem);
+    const from = query.range ? (query.range.from > first ? query.range.from : first) : first < todayKey ? todayKey : first;
+    const to = query.range ? (query.range.to < last ? query.range.to : last) : last;
+    for (let d = from; d <= to; d = shiftKey(d)) {
+      const six = Date.parse(viennaWallToUtcIso(`${d}T18:00`) ?? "");
+      const four = Date.parse(viennaWallToUtcIso(`${d}T16:00`) ?? "");
+      const start = Date.parse(e.startsAt);
+      if (e.endsAt ? start < six + 6 * 3600_000 && Date.parse(e.endsAt) > six : start >= four && start < six + 6 * 3600_000) return true;
+    }
+    return false;
+  };
   const scored: { e: SearchableEvent; score: number }[] = [];
   for (const e of events) {
     // Vorbei ist vorbei, auch wenn die gemerkte Liste ein paar Minuten alt ist (Regel wie getUpcomingEvents).
     if (e.endsAt ? Date.parse(e.endsAt) < nowMs : Date.parse(e.startsAt) < todayMs) continue;
+    if (query.range && !overlaps(e, query.range)) continue;
+    if (query.free && !e.isFree) continue;
+    if (query.evening && !inEvening(e)) continue;
     const head = foldSearchText(`${e.title} ${e.titleDe} ${e.locationName ?? ""}`);
     const headWords = head.split(/\s+/);
     const title = foldSearchText(`${e.title} ${e.titleDe}`);
     const titleWords = title.split(/\s+/);
     const body = foldSearchText(e.description ?? "");
     const bodyWords = body.split(/\s+/);
-    if (!tokens.every((t) => hitShort(head, headWords, t) || hitLong(body, bodyWords, t))) continue;
-    const inTitle = tokens.every((t) => hitShort(title, titleWords, t));
-    scored.push({ e, score: (inTitle ? 3 : 2) + (e.isHighlight ? 0.5 : 0) });
+    const hit = (t: string) => hitShort(head, headWords, t) || hitLong(body, bodyWords, t);
+    if (
+      !query.soft.every(
+        (s) => s.cats.includes(e.category) || (s.range != null && overlaps(e, s.range)) || s.words.every(hit),
+      )
+    ) continue;
+    if (!tokens.every(hit)) continue;
+    const inTitle = tokens.length > 0 && tokens.every((t) => hitShort(title, titleWords, t));
+    scored.push({ e, score: query.active ? 0 : (inTitle ? 3 : 2) + (e.isHighlight ? 0.5 : 0) });
   }
   // Ein Markt, der jeden Tag als eigenes Event eingetragen ist, steht nur einmal da: der nächste Termin.
   const seen = new Set<string>();
-  return scored
+  const list = scored
     .sort((a, b) => b.score - a.score || a.e.startsAt.localeCompare(b.e.startsAt))
     .filter(({ e }) => {
       const key = foldSearchText(e.title);
@@ -263,8 +317,36 @@ export function matchSearchEvents(events: SearchableEvent[], q: string, limit = 
       seen.add(key);
       return true;
     })
+    .map(({ e }) => e);
+  return { list, query };
+}
+
+/** Nächster Kalendertag „YYYY-MM-DD“ (Mittag in UTC, damit die Sommerzeit nie einen Tag verschluckt). */
+function shiftKey(d: string): string {
+  return new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Die Treffer für die Liste: höchstens `limit`, nur die Felder, die die Anzeige braucht. */
+export function matchSearchEvents(
+  events: SearchableEvent[],
+  q: string,
+  limit = 5,
+  now = new Date(),
+  lang = "de",
+): SearchEventHit[] {
+  return toHits(searchEvents(events, q, lang, now).list, limit);
+}
+
+/** Filter für /events, wenn die Suche eine reine Event-Frage war (sonst null). */
+export function eventsPageFor(found: { list: SearchableEvent[]; query: EventQuery }): EventsPage | null {
+  const f = found.query.pageFilter;
+  return f && found.list.length ? { count: found.list.length, ...f } : null;
+}
+
+export function toHits(list: SearchableEvent[], limit = 5): SearchEventHit[] {
+  return list
     .slice(0, limit)
-    .map(({ e }) => ({
+    .map((e) => ({
       id: e.id,
       title: e.title,
       emoji: e.emoji,

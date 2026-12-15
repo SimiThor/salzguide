@@ -14,6 +14,7 @@ import {
   type EventItem,
 } from "@/lib/events-format";
 import { offeredScopes, type EventScope } from "@/lib/event-scopes";
+import { readEventPageFilter } from "@/lib/event-query";
 import DateRangeSheet from "./DateRangeSheet";
 import EventCard from "./EventCard";
 import EventDetailSheet from "./EventDetailSheet";
@@ -91,6 +92,20 @@ export default function EventsWeek({
     setTargetId(id);
   }, []);
 
+  // Filter aus der Suche übernehmen. Ein Zeitraum, der genau einer Pille entspricht, wird diese Pille (dann ist sie
+  // markiert), sonst ein eigener Zeitraum wie aus dem Kalender.
+  const applyUrlFilter = useCallback(
+    (f: NonNullable<ReturnType<typeof readEventPageFilter>>) => {
+      setCategory(f.category);
+      setFreeOnly(f.free);
+      if (!f.range) return setWhen({ kind: "all" });
+      const r = f.range;
+      const pill = offeredScopes(todayKey, maxDay).find((s) => s.range.from === r.from && s.range.to === r.to);
+      setWhen(pill ? { kind: "scope", scope: pill.scope } : { kind: "custom", range: r });
+    },
+    [todayKey, maxDay],
+  );
+
   useEffect(() => {
     if (!targetId) return;
     const el = document.getElementById(`ev-${targetId}`);
@@ -160,6 +175,7 @@ export default function EventsWeek({
       {/* Suspense: useSearchParams darf die vorgerenderte Seite nicht auf den Client zwingen. */}
       <Suspense fallback={null}>
         <EventJump onJump={jumpTo} />
+        <EventFilterFromUrl onFilter={applyUrlFilter} />
       </Suspense>
       {/* Kopf wie ein iOS-Großtitel: Titel, darunter die Unterzeile, rechts der Filter-Knopf (Kategorie, Gratis).
           Früher stand rechts die ganze Spanne als Datums-Pille; in langen Sprachen rutschte sie unter den Titel und
@@ -352,5 +368,19 @@ function EventJump({ onJump }: { onJump: (id: string) => void }) {
   useEffect(() => {
     if (id) onJump(id);
   }, [id, onJump]);
+  return null;
+}
+
+/**
+ * Liest /events?from=…&to=…&cat=…&free=1 (aus der Suche: „heute“, „gratis am Wochenende“ …) und stellt die Seite
+ * darauf ein. Aus demselben Grund wie EventJump in Suspense und über useSearchParams.
+ */
+function EventFilterFromUrl({ onFilter }: { onFilter: (f: NonNullable<ReturnType<typeof readEventPageFilter>>) => void }) {
+  const params = useSearchParams();
+  const key = params.toString();
+  useEffect(() => {
+    const f = readEventPageFilter(new URLSearchParams(key));
+    if (f) onFilter(f);
+  }, [key, onFilter]);
   return null;
 }
