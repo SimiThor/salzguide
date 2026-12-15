@@ -105,6 +105,14 @@ export async function appSearchRateLimit(req: Request): Promise<boolean> {
 }
 
 /**
+ * Enger eigener Topf für das Zählen in Entdecken (/api/app/v1/explore/interest): 10 Bündel je Minute und IP. Die App
+ * schickt gesammelt, ein Gast braucht davon höchstens eins oder zwei. Fällt offen aus wie appRateLimit.
+ */
+export async function appInterestRateLimit(req: Request): Promise<boolean> {
+  return ipRateLimit(req, "app-interest", 60, 10);
+}
+
+/**
  * Dieselbe Such-Grenze für das Web (/api/explore/search), aber ein eigener Topf: Wer im Hotel-WLAN am Laptop sucht,
  * nimmt den App-Nutzern daneben nichts weg. Gleiche Zahlen, fällt offen aus.
  */

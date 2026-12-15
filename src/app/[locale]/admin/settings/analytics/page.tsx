@@ -18,6 +18,13 @@ import {
 } from "@/lib/analytics-queries";
 import { bucketRange, dayCount, shiftDay, type Bucket } from "@/lib/vienna-day";
 import { getAiInsights, type AiInsightsData } from "@/lib/ai-insights";
+import {
+  exploreInterestText,
+  getExploreInterest,
+  K_WORDS,
+  type ExploreInterest,
+  type InterestRow,
+} from "@/lib/explore-interest-queries";
 import { siteUrl } from "@/lib/site-url";
 import { routing } from "@/i18n/routing";
 import { localeMeta } from "@/i18n/locales";
@@ -566,6 +573,135 @@ function demoInsights(spanDays: number, from: string, to: string): AiInsightsDat
 
 const s = (v: string | undefined): string | null => (v && v.trim() ? v : null);
 
+/**
+ * Interesse je Kategorie oder Region neben dem Angebot. Die letzte Spalte ist die eigentliche Antwort: Interesse je
+ * vorhandenem Spot. Rot markiert sind die Lücken (pickGaps), also wo ein neuer Spot am meisten bringt.
+ */
+function InterestTable({ title, rows, gaps }: { title: string; rows: InterestRow[]; gaps: Set<string> }) {
+  const shown = rows.filter((r) => r.demand > 0).slice(0, 12);
+  return (
+    <div className="rounded-[16px] bg-white p-4 shadow-sm ring-1 ring-black/[0.04]">
+      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+      <p className="text-[11px] text-muted">Interesse = Kachel geöffnet + Spot-Aufrufe · je Spot = Interesse geteilt durch Spots</p>
+      {shown.length === 0 ? (
+        <p className="mt-3 text-[13px] text-muted">Noch keine Daten.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+                <th className="pb-1.5 font-medium">Name</th>
+                <th className="pb-1.5 text-right font-medium">Interesse</th>
+                <th className="pb-1.5 text-right font-medium">Spots</th>
+                <th className="pb-1.5 text-right font-medium">je Spot</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.key} className="border-t border-black/[0.05]">
+                  <td className="py-1.5 pr-2 text-ink">
+                    {r.label}
+                    {gaps.has(r.key) && (
+                      <span className="ml-1.5 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent">Lücke</span>
+                    )}
+                  </td>
+                  <td className="py-1.5 text-right font-semibold text-ink">{de(r.demand)}</td>
+                  <td className="py-1.5 text-right text-muted">{de(r.spots)}</td>
+                  <td className="py-1.5 text-right text-muted">{r.spots > 0 ? de1(r.perSpot) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Was suchen die Leute in Entdecken?" (Migration 0088). Nur Tageszahlen ohne Personenbezug. */
+function ExploreInterestBlock({ x, blocked }: { x: ExploreInterest | null; blocked: string | null }) {
+  if (blocked) {
+    return <p className="px-1 text-[13px] text-muted">{blocked}</p>;
+  }
+  if (!x) {
+    return <p className="px-1 text-[13px] text-muted">Noch keine Zahlen (Migration 0088 eingespielt?).</p>;
+  }
+  const t = x.totals;
+  const seasonTotal = x.seasons.summer + x.seasons.winter;
+  const gaps = new Set(x.gaps.map((g) => g.key));
+  const word = (rows: ExploreInterest["searches"], field: "searches" | "empty") =>
+    rows.map((r) => ({ label: r.key, value: r[field] }));
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard
+          label="Suchen" value={t.searches}
+          sub={x.wordsDailyFrom && !x.lang ? "inkl. ganzer Monate vor der 90-Tage-Grenze" : `Web ${de(t.searchesWeb)} · App ${de(t.searchesApp)}`}
+        />
+        <StatCard
+          label="Ohne Treffer" value={t.empty}
+          sub={t.searches > 0 ? `${Math.round((t.empty / t.searches) * 100)} % der Suchen` : undefined}
+          goodWhenUp={false}
+        />
+        <StatCard label="Kacheln geöffnet" value={t.category + t.region + t.idea} sub="Kategorien, Regionen, Ideen" />
+        <StatCard
+          label="Sommer : Winter"
+          display={seasonTotal > 0 ? `${Math.round((x.seasons.summer / seasonTotal) * 100)} : ${Math.round((x.seasons.winter / seasonTotal) * 100)}` : "–"}
+          sub={`umgeschaltet: ☀️ ${de(x.seasons.switchSummer)} · ❄️ ${de(x.seasons.switchWinter)}`}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <BarList
+          title="Häufigste Suchwörter"
+          subtitle={`ab ${K_WORDS} Suchen, seltenere verborgen (${de(x.hiddenWords)})${x.wordsDailyFrom ? (x.lang ? ` · erst ab ${x.wordsDailyFrom}` : ` · vor ${x.wordsDailyFrom} ganze Monate, Wörter ab 5`) : ""}`}
+          items={word(x.searches, "searches")} empty="Noch kein Suchwort mit genug Suchen."
+        />
+        <BarList
+          title="Gesucht und nichts gefunden" subtitle="fehlende Spots, fehlende Wörter, Tippfehler"
+          items={word(x.empty, "empty")} empty="Keine Suche ohne Treffer, die oft genug vorkam."
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <InterestTable title="Kategorien" rows={x.categories} gaps={gaps} />
+        <InterestTable title="Regionen" rows={x.regions} gaps={gaps} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <BarList
+          title="Ideen" subtitle="wie oft geöffnet"
+          items={x.ideas.map((i) => ({ label: i.label, value: i.opens }))} empty="Noch keine Daten."
+        />
+        <div className="rounded-[16px] bg-white p-4 shadow-sm ring-1 ring-black/[0.04]">
+          <h2 className="text-[15px] font-semibold text-ink">Wo neue Spots am meisten bringen</h2>
+          <p className="text-[11px] text-muted">viel Interesse je vorhandenem Spot, ab 10 Interesse</p>
+          {x.gaps.length === 0 ? (
+            <p className="mt-3 text-[13px] text-muted">Noch zu wenig Daten für eine Aussage.</p>
+          ) : (
+            <ol className="mt-3 space-y-1.5 text-[13px]">
+              {x.gaps.map((g) => (
+                <li key={g.key} className="flex justify-between gap-2">
+                  <span className="text-ink">{g.label}</span>
+                  <span className="shrink-0 text-muted">{de(g.demand)} Interesse · {de(g.spots)} Spots</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+
+      {/* Dieselben Zahlen als Text: für die KI-Auswertung oben und zum Kopieren in eine andere KI. */}
+      <details className="rounded-[16px] bg-white p-4 shadow-sm ring-1 ring-black/[0.04]">
+        <summary className="cursor-pointer text-[13px] font-semibold text-ink">Als Text für eine KI</summary>
+        <pre className="mt-3 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-muted select-all">
+          {exploreInterestText(x)}
+        </pre>
+      </details>
+    </>
+  );
+}
+
 export default async function AnalyticsPage({
   params,
   searchParams,
@@ -612,6 +748,14 @@ export default async function AnalyticsPage({
   // „KI-Anfragen" steht hier zweimal auf einer Seite, sie darf nicht zwei Fenster meinen.
   const insightsQuery = { range, from: data.from, to: data.to };
   const realInsights = await getAiInsights(insightsQuery);
+  // Entdecken-Interesse (0088): kennt nur Sprache, nicht Land, Gerät, Quelle oder Kampagne.
+  const f = query.filters ?? {};
+  const exploreBlocked =
+    f.country || f.device || f.source || f.campaign
+      ? "Entdecken zählt ohne Land, Gerät, Quelle und Kampagne. Nur der Sprachfilter wirkt hier."
+      : null;
+  // Auch ohne Seitenaufrufe (Vorschau, Sprachfilter ohne Treffer): Die App zählt hier ebenfalls.
+  const explore = exploreBlocked ? null : await getExploreInterest(data.from, data.to, { lang: f.locale ?? null });
   const insights =
     isDemo || !realInsights
       ? demoInsights(dayCount(data.from, data.to), data.from, data.to)
@@ -731,6 +875,17 @@ export default async function AnalyticsPage({
         <BarList title="Top-Events" subtitle="nach Merkungen" items={data.topEventsSaved} empty="Noch keine gemerkten Events." answerable={a.saves} reason={a.note} />
         <BarList title="Event-Kategorien" subtitle="nach Merkungen" items={data.eventCategories} labelMap={EVENT_CAT_LABELS} empty="Keine Daten." answerable={a.saves} reason={a.note} />
       </div>
+
+      {/* ══ 3b. Was suchen die Leute in Entdecken? (Migration 0088) ════════
+          Direkt nach den Lücken aus Toni: dieselbe Frage („was fehlt?"), hier aus Suche und Kacheln. */}
+      <Section
+        title="Was suchen die Leute in Entdecken?"
+        hint={`Suchwörter, geöffnete Kategorien, Regionen und Ideen, Sommer oder Winter. Nur Tageszahlen ohne Personenbezug, Web und App zusammen · ${data.from} bis ${data.to}`}
+      />
+      <ExploreInterestBlock
+        x={explore}
+        blocked={exploreBlocked}
+      />
 
       {/* ══ 4. Woher kommen die Leute? ════════════════════════════════════ */}
       <Section

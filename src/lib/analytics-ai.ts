@@ -5,6 +5,7 @@
 // Visitor-Hashes, keine IP) -> keine personenbezogenen Daten. Admin-geprüft.
 import { getAnalyticsData, type AnalyticsQuery } from "./analytics-queries";
 import { fetchWithRetry } from "./ai-fetch";
+import { exploreInterestText, getExploreInterest } from "./explore-interest-queries";
 
 const list = (items: { label: string; value: number }[], n = 5) =>
   items.slice(0, n).map((i) => `${i.label} ${i.value}`).join(", ") || "—";
@@ -16,6 +17,13 @@ export async function runAnalyticsInsights(
   if (!data) return { ok: false, error: "forbidden" };
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "no_key" };
+
+  // Was Gäste in Entdecken suchen und öffnen (0088): ebenfalls nur Zahlen, Suchwörter erst ab 3 Suchen. Diese Zählung
+  // kennt nur die Sprache. Ist ein anderer Filter gesetzt, fehlt sie, wie im Dashboard, statt ungefiltert neben
+  // gefilterten Zahlen zu stehen.
+  const f = q.filters ?? {};
+  const exploreFiltered = Boolean(f.country || f.device || f.source || f.campaign);
+  const explore = exploreFiltered ? null : await getExploreInterest(data.from, data.to, { lang: f.locale ?? null });
 
   const o = data.overview;
   const a = data.answerable;
@@ -47,13 +55,14 @@ export async function runAnalyticsInsights(
     `Sprache: ${list(data.locales)}`,
     `Kampagnen: ${data.campaigns.map((c) => `${c.campaign} (Besuche ${c.sessions}, Seiten/Besuch ${c.avgPages}, Bounce ${c.bounceRate}%)`).join("; ") || "—"}`,
     a.note ? `Hinweis zum Filter: ${a.note}` : "",
+    exploreFiltered ? `ENTDECKEN: ${NA} (zählt ohne Land, Gerät, Quelle und Kampagne)` : explore ? exploreInterestText(explore) : "",
   ]
     .filter(Boolean)
     .join("\n");
 
   const system = `Du bist Wachstums-/Analytics-Berater für SalzGuide, eine mobile Reise-Spot- & Event-App fürs Salzburger Land (Zielgruppe: junge Locals & Reisende). Du bekommst ANONYME Aggregat-Kennzahlen eines Zeitraums.
 Gib eine SEHR KURZE, konkrete Einschätzung auf Deutsch als 3–5 Stichpunkte. Jeder Punkt beginnt mit einem Emoji (✅ gut / ⚠️ schwach / 💡 Idee) und nennt eine ECHTE Zahl aus den Daten + eine direkt umsetzbare Maßnahme.
-Fokus: Was zieht Nutzer an, wo brechen sie ab (Bounce/Verweildauer), welche Spots/Events/Kategorien/Kanäle/Kampagnen lohnen sich, was für die Conversion zu Pro. KEINE Erklärung der Metriken, KEINE Floskeln, KEINE Einleitung – direkt die Stichpunkte.
+Fokus: Was zieht Nutzer an, wo brechen sie ab (Bounce/Verweildauer), welche Spots/Events/Kategorien/Kanäle/Kampagnen lohnen sich, was für die Conversion zu Pro, und aus dem Block ENTDECKEN: wonach gesucht wird, was fehlt (Suchen ohne Treffer, Lücken) und wo neue Spots am meisten bringen. KEINE Erklärung der Metriken, KEINE Floskeln, KEINE Einleitung – direkt die Stichpunkte.
 Steht bei einer Kennzahl „nicht erhoben", dann GIBT ES SIE FÜR DIESEN FILTER NICHT. Behandle sie nie als Null, leite nichts daraus ab und erwähne sie höchstens als Datenlücke.`;
 
   try {

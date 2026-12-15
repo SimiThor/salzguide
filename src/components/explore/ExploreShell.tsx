@@ -36,6 +36,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import { readSeasonChoice, writeStoredSeason, type Season } from "@/lib/season";
+import { trackExploreInterest } from "@/lib/explore-interest-track";
 import SelectionView from "./SelectionView";
 
 /** Die Auswahl in der Adresse. Werte sind Schlüssel bzw. der Suchtext, nie Slugs (die stehen im History-Eintrag). */
@@ -155,6 +156,7 @@ export default function ExploreShell({
   children: ReactNode;
 }) {
   const t = useTranslations("Explore");
+  const locale = useLocale();
   const params = useSearchParams();
   // Erstes Bild schon mit der Auswahl aus der Adresse; eine Kategorie der anderen Saison bringt ihre Saison mit.
   const [initialSelection] = useState(() => selectionFromUrl((k) => params.get(k), categories, initialSeason, null));
@@ -193,13 +195,15 @@ export default function ExploreShell({
   const setSeason = useCallback((s: Season) => {
     setSeasonState(s);
     writeStoredSeason(s);
+    // Interesse zählen (lib/explore-interest-track.ts): nur der Wechsel durch den Gast, nicht das erste Bild.
+    trackExploreInterest("season", s, locale, s);
     // Eine Kategorie gehört zu ihrer Saison; eine Suche bleibt stehen.
     const cur = selectionRef.current;
     if (cur?.kind === "category" && cur.season !== s) {
       setSelection(null);
       window.history.replaceState(ownState({ sgSel: null }), "", selectionUrl(null));
     }
-  }, []);
+  }, [locale]);
 
   // ── Karte am Handy: ?ansicht=karte ──────────────────────────────────────────────────────────
   const pathname = usePathname();
@@ -245,6 +249,8 @@ export default function ExploreShell({
     (s: ExploreSelection | null) => {
       const state = (window.history.state ?? {}) as NonNullable<HistoryState>;
       setSelection(s);
+      // Interesse zählen: eine angetippte Kategorie (nicht die aus einem geteilten Link oder per Zurück).
+      if (s?.kind === "category") trackExploreInterest("category", s.key, locale, s.season);
       if (s?.kind === "category" && s.season !== season) {
         setSeasonState(s.season);
         writeStoredSeason(s.season);
@@ -261,7 +267,7 @@ export default function ExploreShell({
       // Neue Auswahl: oben anfangen, sonst stünde man mitten in einer anderen Liste.
       window.scrollTo({ top: 0, behavior: "instant" });
     },
-    [season, mapView, isPhone],
+    [season, mapView, isPhone, locale],
   );
 
   // Adresse -> Auswahl: beim Laden (geteilter Link) und bei Browser-Zurück/-Vor. Die Treffer einer Suche liegen im
@@ -290,7 +296,6 @@ export default function ExploreShell({
 
   // Wiederhergestellte Suche: Treffer nachladen, dann im History-Eintrag merken (Zurück lädt nicht erneut).
   const pendingQ = selection?.kind === "search" && selection.pending ? selection.q : null;
-  const locale = useLocale();
   useEffect(() => {
     if (!pendingQ) return;
     const ctrl = new AbortController();

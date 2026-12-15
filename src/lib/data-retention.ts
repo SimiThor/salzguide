@@ -99,11 +99,17 @@ export const RETENTION_DAYS = {
   pushDevicesIdle: 120,
   pushDevicesOff: 14,
   /**
-   * Suchen ohne Treffer in Entdecken (Migration 0084): Suchtext in Normalform (ohne Ziffern, ohne @), Sprache,
-   * Saison, Tag und Anzahl, ohne Person und ohne IP. Dient nur dazu, fehlende Spots und Wörter zu finden.
-   * 90 Tage reichen für einen Saisonvergleich innerhalb eines Quartals.
+   * Interesse in Entdecken (Migration 0088, lib/explore-interest-track.ts): nur Tageszahlen mit Plattform, Sprache,
+   * Saison, Art und Schlüssel, ohne Person, IP, Hash oder Gerät. Entscheidung Anton 15.12.2026 ("mit Vorjahr"):
+   *  · Suchwörter (search, search_empty) als Tageszahl 90 Tage. Davor bildet explore_interest_rollup() jede Nacht
+   *    die Monatszahlen: je Wort nur ab 5 Suchen im Monat, ohne Plattform, Sprache und Saison, dazu eine Gesamtzahl.
+   *  · Monatszahlen der Suchwörter 14 Monate (Vergleich mit dem Vorjahr).
+   *  · Feste Kürzel (Kategorie, Region, Idee, Saison, Spot) als Tageszahl 14 Monate wie die Reichweitenmessung.
+   * Steht so in der Datenschutzerklärung (§ 3c, § 3o und § 7).
    */
-  exploreSearchMisses: 90,
+  exploreInterestWords: 90,
+  exploreInterestMonthly: 425,
+  exploreInterestCounts: 425,
 } as const;
 
 export type RetentionResult = {
@@ -134,6 +140,10 @@ export async function pruneExpiredData(): Promise<RetentionResult> {
     // fängt nur, was wirklich wirft, praktisch also nur eine kaputte Konfiguration. Ein
     // Aufräumen, das leise scheitert, bricht die Fristen der Datenschutzerklärung, ohne dass
     // es irgendwo aufscheint: genau die Stille, gegen die dieses Modul gebaut ist.
+    // Erst die Monatssummen der Suchwörter bilden, dann löschen: Sonst wären Tageszahlen weg, bevor sie gezählt sind.
+    // Scheitert das, wird trotzdem gelöscht (die Frist gilt) und der Lauf als Fehler gemeldet.
+    const rollup = await service.rpc("explore_interest_rollup");
+
     const deletions = [
       // ai_usage steht bewusst an erster Stelle: Nur diese Löschung zählt mit, und das
       // Ergebnis unten greift sie über den Index 0.
@@ -202,8 +212,23 @@ export async function pruneExpiredData(): Promise<RetentionResult> {
           .lt("trip_until", day(0)),
       },
       {
-        table: "explore_search_misses",
-        query: service.from("explore_search_misses").delete().lt("day", day(RETENTION_DAYS.exploreSearchMisses)),
+        table: "explore_interest (Suchwörter)",
+        query: service
+          .from("explore_interest")
+          .delete()
+          .in("dim", ["search", "search_empty"])
+          .lt("day", day(RETENTION_DAYS.exploreInterestWords)),
+      },
+      {
+        table: "explore_interest",
+        query: service.from("explore_interest").delete().lt("day", day(RETENTION_DAYS.exploreInterestCounts)),
+      },
+      {
+        table: "explore_interest_monthly",
+        query: service
+          .from("explore_interest_monthly")
+          .delete()
+          .lt("month", day(RETENTION_DAYS.exploreInterestMonthly)),
       },
       {
         table: "ops_alerts",
@@ -216,6 +241,7 @@ export async function pruneExpiredData(): Promise<RetentionResult> {
       const error = settled[i].error;
       return error ? [{ table: d.table, message: error.message }] : [];
     });
+    if (rollup.error) failed.push({ table: "explore_interest_monthly (Monatssumme)", message: rollup.error.message });
 
     if (failed.length > 0) {
       await logOps("retention_failed", {
