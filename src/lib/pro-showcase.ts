@@ -131,10 +131,18 @@ export async function parseProVon(raw: string | string[] | undefined, locale: st
  * Mit `scope` (geprüft von parseProVon) stehen die Geheimtipps dieser Region oder Idee zuerst; sonst alles wie
  * bisher, auch der Cache-Schlüssel. Je Region/Idee ein eigener Eintrag, die Zahl ist durch die Prüfung begrenzt.
  */
-export function getProShowcase(locale: string, scope: ProShowcaseScope | null = null): Promise<ProShowcaseData | null> {
+export async function getProShowcase(
+  locale: string,
+  scope: ProShowcaseScope | null = null,
+): Promise<ProShowcaseData | null> {
   const season = seasonNow();
-  const parts = ["pro-showcase", locale, season, ...(scope ? [scope.kind, scope.key] : [])];
-  return unstable_cache(() => queryProShowcase(locale, season, scope), parts, {
+  // Die Slugs der Herkunft VOR dem Cache ausrechnen: Ein unstable_cache in einem anderen liest seinen Cache nicht
+  // (Next 16, siehe explore-home.ts), sonst liefen bei jedem Fehltreffer alle Konfig- und Spot-Abfragen erneut.
+  // Klappt das nicht oder ist die Menge leer, gilt der gewöhnliche Eintrag ohne Herkunft (nie falsch sortiert gecacht).
+  const near = scope ? await scopeSlugs(scope, locale, season) : null;
+  const scoped = scope && near && near.size > 0 ? scope : null;
+  const parts = ["pro-showcase", locale, season, ...(scoped ? [scoped.kind, scoped.key] : [])];
+  return unstable_cache(() => queryProShowcase(locale, season, scoped ? (near as Set<string>) : new Set<string>()), parts, {
     tags: [SPOTS_TAG],
     revalidate: EXPLORE_REVALIDATE,
   })();
@@ -162,7 +170,7 @@ async function scopeSlugs(scope: ProShowcaseScope, locale: string, season: "summ
 async function queryProShowcase(
   locale: string,
   season: "summer" | "winter",
-  scope: ProShowcaseScope | null,
+  near: Set<string>,
 ): Promise<ProShowcaseData | null> {
   const svc = createServiceClient();
   const { data, error } = await svc
@@ -190,7 +198,6 @@ async function queryProShowcase(
     a.slug.localeCompare(b.slug);
   const inSeason = pro.filter((r) => (r.seasons ?? []).includes(season));
   // Herkunft: die Geheimtipps von dort zuerst. Nur die Reihenfolge ändert sich, nie was ein Gast sieht.
-  const near = scope ? await scopeSlugs(scope, locale, season) : new Set<string>();
 
   // Je Art der beste Spot der laufenden Saison. Hat eine Art in dieser Saison keinen, fällt sie
   // weg, statt ein Motiv aus der falschen Jahreszeit zu zeigen.

@@ -253,9 +253,8 @@ export default function SpotMap({
     });
   });
 
-  // Gesperrte Pins nach Bildschirm-Nähe zusammenfassen (nur mit clusterLocked). Greedy im Pixelraum: Der
-  // erste freie Pin (nach Slug sortiert, also stabil) holt alle noch freien in ~56 px an sich. Gruppen mit einem
-  // Pin bleiben normale Pins. Der gewählte Spot bleibt immer einzeln. Elemente werden nur umgehängt, nie neu
+  // Gesperrte Pins nach Bildschirm-Nähe zusammenfassen (nur mit clusterLocked), im Pixelraum, nach Slug sortiert
+  // (also stabil). Gruppen mit einem Pin bleiben normale Pins. Der gewählte Spot bleibt immer einzeln. Elemente werden nur umgehängt, nie neu
   // gebaut: kein Drop-in, kein Flackern.
   const CLUSTER_PX = 56;
   const CLUSTER_MAX_ZOOM = 14.4;
@@ -269,16 +268,39 @@ export default function SpotMap({
       const locked = markersRef.current
         .filter((m) => m.locked && m.lat != null && m.lng != null && m.slug !== sel && markerEls.current.has(m.slug))
         .sort((a, b) => (a.slug < b.slug ? -1 : 1))
-        .map((m) => ({ m, p: map.project([m.lng, m.lat]), used: false }));
-      for (const seed of locked) {
-        if (seed.used) continue;
-        const members = locked.filter((o) => !o.used && Math.hypot(o.p.x - seed.p.x, o.p.y - seed.p.y) <= CLUSTER_PX);
-        for (const o of members) o.used = true;
-        if (members.length < 2) continue;
+        .map((m) => ({ m, p: map.project([m.lng, m.lat]) }));
+      // Zusammenfassen, bis kein Paar mehr zu nah steht: immer das nächste Paar (Mittelpunkte in Pixeln). So bleibt
+      // nie ein einzelner 🤫 halb unter einem Sammel-Pin liegen (ein Durchgang um je einen Startpin ließ das zu).
+      type Group = { items: typeof locked; x: number; y: number };
+      const gs: Group[] = locked.map((o) => ({ items: [o], x: o.p.x, y: o.p.y }));
+      for (;;) {
+        let bi = -1;
+        let bj = -1;
+        let best = CLUSTER_PX;
+        for (let i = 0; i < gs.length; i++)
+          for (let j = i + 1; j < gs.length; j++) {
+            const d = Math.hypot(gs[i].x - gs[j].x, gs[i].y - gs[j].y);
+            if (d <= best) {
+              best = d;
+              bi = i;
+              bj = j;
+            }
+          }
+        if (bi < 0) break;
+        const items = [...gs[bi].items, ...gs[bj].items];
+        gs[bi] = {
+          items,
+          x: items.reduce((acc, o) => acc + o.p.x, 0) / items.length,
+          y: items.reduce((acc, o) => acc + o.p.y, 0) / items.length,
+        };
+        gs.splice(bj, 1);
+      }
+      for (const g of gs) {
+        if (g.items.length < 2) continue;
         groups.push({
-          slugs: members.map((o) => o.m.slug),
-          lng: members.reduce((a, o) => a + o.m.lng, 0) / members.length,
-          lat: members.reduce((a, o) => a + o.m.lat, 0) / members.length,
+          slugs: g.items.map((o) => o.m.slug),
+          lng: g.items.reduce((acc, o) => acc + o.m.lng, 0) / g.items.length,
+          lat: g.items.reduce((acc, o) => acc + o.m.lat, 0) / g.items.length,
         });
       }
     }
@@ -294,6 +316,9 @@ export default function SpotMap({
         inner.className = "sg-marker sg-marker--group";
         el.appendChild(inner);
         const entry = { marker: new mapboxgl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(map), el, inner, slugs: g.slugs };
+        // Unter die übrigen Pins legen (Reihenfolge im DOM entscheidet): Ein freier Spot daneben bleibt antippbar.
+        const canvas = map.getCanvas();
+        if (el.parentElement === canvas.parentElement) canvas.after(el);
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const m = mapRef.current;

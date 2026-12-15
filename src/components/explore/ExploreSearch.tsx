@@ -338,7 +338,7 @@ export default function ExploreHead({
                   {startSpots.length > 0 && (
                     <div>
                       <p className="mb-2 text-[13px] font-semibold text-muted">{t("searchStart")}</p>
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-5">
                         {startSpots.map((s, i) => (
                           <FeedSpotCard key={s.slug} spot={s} grid eager={i < 2} from="explore_search" />
                         ))}
