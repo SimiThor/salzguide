@@ -3,8 +3,8 @@
 // Die Karte der Entdecken-Seiten samt Spot-Vorschau. Kommt per dynamic() nach (ExploreShell), damit Mapbox nur lädt,
 // wenn die Karte wirklich zu sehen ist: ab md immer (rechte Spalte), am Handy erst mit „Karte".
 //
-// Am Handy liegt über der Karte das bekannte Sheet: eingefahren die Anzahl und die Kategorien, hochgezogen die
-// Karten zum Durchsehen. Ein Tipp auf eine Karte dort oder auf einen Pin öffnet die Vorschau (SpotSheet), wie auf
+// Am Handy liegt über der Karte das bekannte Sheet: eingefahren die Anzahl, hochgezogen ohne Auswahl die Kategorien als
+// Reihen zum Wischen, mit Auswahl deren Karten als Raster. Ein Tipp auf eine Karte dort oder auf einen Pin öffnet die Vorschau (SpotSheet), wie auf
 // der bisherigen Karte. Ab md öffnet ein Pin die schwebende Vorschau über der Karte (SpotCardDesktop).
 
 import { AnimatePresence } from "framer-motion";
@@ -16,7 +16,7 @@ import type { Season } from "@/lib/season";
 import { SHEET_PEEK_VAR, useSheetPeek } from "@/lib/sheet-metrics";
 import { useViewportHeight } from "@/lib/viewport";
 import { useAi } from "@/components/ai/AiProvider";
-import { ChevronLeft } from "@/components/icons";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import MobileSheet, { type Detent } from "@/components/MobileSheet";
 import SeasonPill from "@/components/SeasonPill";
 import SpotCard from "@/components/SpotCard";
@@ -25,6 +25,8 @@ import SpotMap, { type MapMarker } from "@/components/SpotMap";
 import SpotSheet, { SPOT_SHEET_PEEK } from "@/components/SpotSheet";
 import { useSpotSelection } from "@/components/useSpotSelection";
 import type { ExploreSelection } from "./ExploreShell";
+import FeedRow from "./FeedRow";
+import SecretsTile from "./SecretsTile";
 
 // Wie auf der bisherigen Karte: mittlere Stufe = erste Kartenreihe ganz im Bild, dann ganz auf.
 const DETENTS: Detent[] = [{ fits: '[data-sg="detent-anchor"]', fallback: 0.5 }, 1];
@@ -171,6 +173,32 @@ export default function ExploreMapPane({
   // Wand aus verschwommenen Bildern.
   const sheetSpots = useMemo(() => [...pinSpots.filter((s) => !s.locked), ...pinSpots.filter((s) => s.locked)], [pinSpots]);
 
+  // Ohne Auswahl nicht alle Spots als eine lange Wand, sondern nach Kategorien in Reihen zum Wischen, wie früher und
+  // wie auf der Startseite (Anton 15.12.2026: „schön nach Kategorien sortiert … übersichtlich, ohne Overload“). Je
+  // Reihe die offenen Spots in der Reihenfolge der Kategorie; ein Tipp auf den Titel zeigt die ganze Kategorie auf der
+  // Karte. Geheimtipps bleiben als Pins auf der Karte, in den Reihen stünden sie nur verschwommen da.
+  const rows = useMemo(() => {
+    if (selection) return [];
+    const onMap = new Set(pinSlugs);
+    const list: { key: string; title: string; cat: ExploreSelection | null; spots: ExploreSpot[] }[] = categories
+      .filter((c) => c.season === season)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((c) => {
+        const spots = c.slugs
+          .map((slug) => bySlug.get(slug))
+          .filter((sp): sp is ExploreSpot => sp != null && !sp.locked && onMap.has(sp.slug));
+        return { key: c.key, title: `${c.emoji ? `${c.emoji} ` : ""}${c.title}`, cat: { kind: "category" as const, key: c.key, season }, spots };
+      })
+      // Eine Reihe mit nur einem Spot wirkt verloren (Winter, wo für Gäste vieles Geheimtipp ist): Der Spot kommt in
+      // die letzte Reihe „Weitere Spots", zusammen mit offenen Spots ohne Kategorie dieser Saison.
+      .filter((r) => r.spots.length > 1);
+    const inRow = new Set(list.flatMap((r) => r.spots.map((sp) => sp.slug)));
+    const left = sheetSpots.filter((sp) => !sp.locked && !inRow.has(sp.slug));
+    if (left.length) list.push({ key: "more", title: t("mapMoreSpots"), cat: null, spots: left });
+    return list;
+  }, [selection, categories, season, pinSlugs, bySlug, sheetSpots, t]);
+  const lockedPins = useMemo(() => pinSpots.filter((s) => s.locked), [pinSpots]);
+
   // Kopf des Sheets. Ohne Auswahl: Anzahl und EIN Saison-Schalter (nie über der Karte, Anton 14.12.2026). Mit Auswahl
   // (Kategorie oder Suche): „‹" und was gezeigt wird, wie eine Seite in der App. Keine Kategorie-Zeile mehr: Kategorien
   // wählt man in der Suche, gewechselt wird über „‹" (Anton 15.12.2026, Web und App gleich, kein falsches „Alle").
@@ -240,6 +268,52 @@ export default function ExploreMapPane({
             </button>
           </div>
           <MobileSheet hide={previewSpot != null} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
+            {rows.length > 0 ? (
+              <div className="mt-3 space-y-8 pb-[var(--sg-page-bottom)]">
+                {rows.map((r, ri) => (
+                  <section key={r.key} aria-labelledby={`map-row-${r.key}`}>
+                    {r.cat ? (
+                      // Titel mit „›" wie im App Store: zeigt die ganze Kategorie auf der Karte.
+                      <button
+                        type="button"
+                        onClick={() => onSelect(r.cat)}
+                        className="sg-hit mb-2.5 flex cursor-pointer items-center gap-1 px-4 text-left transition-opacity active:opacity-60"
+                      >
+                        <h3 id={`map-row-${r.key}`} className="text-[19px] font-bold tracking-tight text-ink">
+                          {r.title}
+                        </h3>
+                        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted" />
+                      </button>
+                    ) : (
+                      <h3 id={`map-row-${r.key}`} className="mb-2.5 px-4 text-[19px] font-bold tracking-tight text-ink">
+                        {r.title}
+                      </h3>
+                    )}
+                    <div data-sg={ri === 0 ? "detent-anchor" : undefined}>
+                      <FeedRow>
+                        {/* Zwei Karten und der Anfang der dritten: Man sieht, dass es zur Seite weitergeht. */}
+                        {r.spots.slice(0, 8).map((sp, i) => (
+                          <div key={sp.slug} className="w-[42vw] max-w-[190px]">
+                            <SheetCard spot={sp} eager={ri === 0 && i < 3} lockedLabel={t("lockedLabel")} onOpen={openSpot} sizes="42vw" />
+                          </div>
+                        ))}
+                      </FeedRow>
+                    </div>
+                  </section>
+                ))}
+                {lockedPins.length > 0 && (
+                  <SecretsTile
+                    title={t("ideaSecrets", { count: lockedPins.length })}
+                    line={t("secretsLine")}
+                    lockedLabel={t("lockedLabel")}
+                    previews={[lockedPins[0]?.previewUrl ?? null]}
+                    pins={[]}
+                    from="explore_secrets"
+                    variant="row"
+                  />
+                )}
+              </div>
+            ) : (
             <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 pb-[var(--sg-page-bottom)]">
               {sheetSpots.map((s, i) => (
                 <div key={s.slug} data-sg={i === 0 ? "detent-anchor" : undefined}>
@@ -247,6 +321,7 @@ export default function ExploreMapPane({
                 </div>
               ))}
             </div>
+            )}
           </MobileSheet>
         </>
       )}
@@ -288,11 +363,13 @@ function SheetCard({
   eager,
   lockedLabel,
   onOpen,
+  sizes = "45vw",
 }: {
   spot: ExploreSpot;
   eager: boolean;
   lockedLabel: string;
   onOpen: (slug: string) => void;
+  sizes?: string;
 }) {
   const card = (
     <SpotCard
@@ -307,7 +384,7 @@ function SheetCard({
       lockedLabel={lockedLabel}
       eager={eager}
       sizeClassName="w-full"
-      sizes="45vw"
+      sizes={sizes}
     />
   );
   if (spot.locked) {
