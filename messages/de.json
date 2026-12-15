@@ -378,6 +378,7 @@
     "searchPlaceholder": "Wonach suchst du?",
     "searchCancel": "Abbrechen",
     "searchRecent": "Zuletzt gesucht",
+    "searchStart": "Vorschläge",
     "searchCategories": "Kategorien",
     "searchSpots": "Spots",
     "searchEvents": "Events",
@@ -911,5 +912,8 @@
         "text": "Spots, Wanderungen und Touren, auch ohne Netz"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{count, plural, one {{key, select, stadt {In der Stadt Salzburg} other {Im {region}}} wartet noch ein Geheimtipp auf dich.} other {{key, select, stadt {In der Stadt Salzburg} other {Im {region}}} warten noch # Geheimtipps auf dich.}}"
   }
 }

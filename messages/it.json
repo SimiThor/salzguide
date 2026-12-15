@@ -335,6 +335,7 @@
     "searchPlaceholder": "Cosa cerchi?",
     "searchCancel": "Annulla",
     "searchRecent": "Ricerche recenti",
+    "searchStart": "Suggerimenti",
     "searchCategories": "Categorie",
     "searchSpots": "Spot",
     "searchEvents": "Eventi",
@@ -868,5 +869,8 @@
         "text": "Spot, escursioni e tour, anche offline"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: ti aspetta ancora uno spot segreto.} other {{region}: ti aspettano ancora # spot segreti.}}}}"
   }
 }

@@ -5,6 +5,7 @@
 
 import { getTranslations } from "next-intl/server";
 import type { ExploreSpot } from "@/lib/spots";
+import type { CoverPhoto } from "@/lib/explore-feed";
 import type { Season } from "@/lib/season";
 import type { ProGateSurface } from "@/lib/pro-gate-track";
 import SmoothImage from "@/components/SmoothImage";
@@ -17,6 +18,8 @@ export type ListSeason = {
   /** z. B. Fahrzeit der Region; steht mit der Spot-Zahl in einer Zeile. */
   sub: string | null;
   coverSlug: string | null;
+  /** Anderes Foto des Titel-Spots, wie auf der Kachel der Startseite (HomeRegion.coverPhoto). */
+  coverPhoto?: CoverPhoto | null;
   slugs: string[];
   lockedCount: number;
   /** Ohne Pro: die Geheimtipps als getarnte Einträge (locked-N), unscharf zwischen den offenen Spots. */
@@ -47,11 +50,14 @@ export default async function ExploreListPage({
   data,
   spots,
   from,
+  von,
   secretsLabel,
 }: {
   data: Record<Season, ListSeason>;
   spots: ExploreSpot[];
   from: ProGateSurface;
+  /** Herkunft für /pro: "region:<key>" bzw. "idee:<key>". */
+  von: string;
   /** „+N Geheimtipps hier" bzw. „+N Geheimtipps dazu", fertig mit Zahl je Saison. */
   secretsLabel: Record<Season, string>;
 }) {
@@ -66,7 +72,8 @@ export default async function ExploreListPage({
         const pick = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s): s is ExploreSpot => s != null);
         const coverOf = (x: NonNullable<ListSeason>) => {
           const c = (x.coverSlug && bySlug.get(x.coverSlug)) || pick(x.slugs).find((s) => s.imageUrl) || null;
-          return c && !c.locked ? c : null;
+          if (!c || c.locked) return null;
+          return x.coverPhoto && c.slug === x.coverSlug ? { ...c, imageUrl: x.coverPhoto.url, imageAiOrigin: x.coverPhoto.aiOrigin } : c;
         };
         if (!d) {
           // Falsche Saison (Winter-Idee im Sommer, geteilter Link, Google): Titel und Bild trotzdem zeigen, sonst weiß
@@ -85,7 +92,7 @@ export default async function ExploreListPage({
         const list = mixTeasers(openList, pick(d.teaserSlugs));
         const cover = coverOf(d);
         // Oben die ganze Zahl, Geheimtipps eingerechnet: Die Seite soll zeigen, wie viel es hier gibt.
-        const gate = { label: `🤫 ${d.title}`, subtitle: t("gateHere", { count: d.lockedCount }) };
+        const gate = { label: `🤫 ${d.title}`, subtitle: t("gateHere", { count: d.lockedCount }), von };
         const meta = [d.sub, t("spotCount", { count: openList.length + d.lockedCount })].filter(Boolean).join(" · ");
         return (
           <article key={season} data-only={season}>

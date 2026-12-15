@@ -67,6 +67,7 @@ export default async function ExplorePage({
           categories={categories}
           regions={links?.regions ?? { summer: [], winter: [] }}
           ideas={links?.ideas ?? { summer: [], winter: [] }}
+          firstVisit={home ? { summer: home.summer.firstVisit?.slugs ?? [], winter: home.winter.firstVisit?.slugs ?? [] } : undefined}
         />
         {home ? (
           <ExploreFeed home={home} spots={spots} hasEvents={hasEvents} />

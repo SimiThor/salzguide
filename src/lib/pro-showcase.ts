@@ -9,6 +9,8 @@ import type { ProShowcaseData } from "@/components/ProShowcase";
 import { createServiceClient } from "./supabase/service";
 import { EXPLORE_REVALIDATE, SPOTS_TAG, heroPreviewFromMedia } from "./spots";
 import { factSubtype } from "./facts-i18n";
+import { ideaProMembers, regionMembers } from "./explore-feed";
+import { loadExploreHomeConfig, loadSpotFacts } from "./explore-home";
 
 // Sechs Kacheln: fünf Motive mit ihrer Art und als sechste das „+N". Am iPhone sind drei ganz
 // und ein Stück der vierten sichtbar, der Rest kommt beim Wischen.
@@ -38,6 +40,26 @@ const THEMES: readonly (readonly string[])[] = [
   ["Klamm", "Wasserfall"],
   ["Spazierweg", "Stadtspaziergang", "Altstadt & Gasse", "Park & Garten"],
 ];
+
+/**
+ * Kurzes Wort je Art (gleiche Reihenfolge wie THEMES), wenn die genaue Art nicht in eine Zeile passt
+ * („Winterwanderung", „Escursione in montagna"). So trägt JEDE Kachel ihr Wort (Anton 15.12.2026: „beim ersten
+ * Bild fehlt der Text, das schaut nicht sauber aus"), ohne getrenntes Wort und ohne Kachel ohne Text.
+ * Jedes Wort passt in die 76 px (labelFitsOneLine rechnet nach; was nicht passt, bliebe trotzdem nie leer stehen).
+ */
+const THEME_LABELS: readonly Record<string, string>[] = [
+  { de: "Wandern", en: "Hiking", it: "Trekking", fr: "Randonnée", es: "Senderismo", pt: "Caminhada", nl: "Wandelen", pl: "Wędrówki", cs: "Turistika", sk: "Turistika", hu: "Túrázás", zh: "徒步", ko: "하이킹" },
+  { de: "See", en: "Lake", it: "Lago", fr: "Lac", es: "Lago", pt: "Lago", nl: "Meer", pl: "Jezioro", cs: "Jezero", sk: "Jazero", hu: "Tó", zh: "湖泊", ko: "호수" },
+  { de: "Einkehr", en: "Food", it: "Ristoro", fr: "Restaurant", es: "Comer", pt: "Comer", nl: "Eten", pl: "Jedzenie", cs: "Jídlo", sk: "Jedlo", hu: "Étkezés", zh: "美食", ko: "맛집" },
+  { de: "Aussicht", en: "Viewpoint", it: "Panorama", fr: "Panorama", es: "Mirador", pt: "Miradouro", nl: "Uitzicht", pl: "Widok", cs: "Vyhlídka", sk: "Vyhliadka", hu: "Kilátó", zh: "观景", ko: "전망" },
+  { de: "Klamm", en: "Gorge", it: "Gola", fr: "Gorge", es: "Garganta", pt: "Garganta", nl: "Kloof", pl: "Wąwóz", cs: "Soutěska", sk: "Tiesňava", hu: "Szurdok", zh: "峡谷", ko: "협곡" },
+  { de: "Spaziergang", en: "Walk", it: "Passeggiata", fr: "Balade", es: "Paseo", pt: "Passeio", nl: "Wandeling", pl: "Spacer", cs: "Procházka", sk: "Prechádzka", hu: "Séta", zh: "散步", ko: "산책" },
+];
+
+function textFits(label: string): boolean {
+  const width = [...label].reduce((w, ch) => w + (WIDE_CHAR.test(ch) ? WIDE_CHAR_PX : CHAR_PX), 0);
+  return width <= TILE_TEXT_WIDTH_PX;
+}
 
 // Innerhalb einer Art: erst Antons Stufe aus dem Admin (Highlight vor Stark vor Normal), dann
 // die Geheimtipps im engen Sinn. Setzt jemand später Highlights, rücken die von selbst nach vorn.
@@ -94,22 +116,82 @@ function labelFitsOneLine(subtype: string | null, locale: string): boolean {
   return width <= TILE_TEXT_WIDTH_PX;
 }
 
+/** Woher der Besucher kommt: eine Region oder eine Idee aus Entdecken (`/pro?von=region:tennengau`). */
+export type ProShowcaseScope = { kind: "region" | "idee"; key: string };
+
+const VON = /^(region|idee):([a-z][a-z0-9-]{0,39})$/;
+
+/**
+ * Der Wert von `?von=` für /pro, streng geprüft: Form, und der Schlüssel muss in explore_regions bzw. explore_ideas
+ * (aktiv, Idee mit Spots) stehen. Alles andere (fehlt, falsch, erfunden) ergibt null, dann bleibt /pro wie immer.
+ * Dadurch gibt es auch nur so viele Cache-Einträge, wie es Regionen und Ideen gibt.
+ */
+export async function parseProVon(raw: string | string[] | undefined, locale: string): Promise<ProShowcaseScope | null> {
+  const m = typeof raw === "string" ? VON.exec(raw) : null;
+  if (!m) return null;
+  const kind = m[1] as ProShowcaseScope["kind"];
+  const key = m[2];
+  try {
+    const config = await loadExploreHomeConfig(locale);
+    const known =
+      kind === "region"
+        ? config.regions.some((r) => r.key === key)
+        : config.ideas.some((i) => i.key === key && i.kind === "spots" && i.placement !== "first_visit");
+    return known ? { kind, key } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Die Motive in der Sprache der Seite. Ein Ergebnis je Sprache und Saison, gecacht wie der
  * Katalog (SPOTS_TAG): Stellt jemand im Admin einen Spot um, zieht der Streifen mit. null, wenn
  * es nichts zu zeigen gibt oder die Abfrage scheitert: Dann bleibt die Pro-Seite, wie sie war.
+ *
+ * Mit `scope` (geprüft von parseProVon) stehen die Geheimtipps dieser Region oder Idee zuerst; sonst alles wie
+ * bisher, auch der Cache-Schlüssel. Je Region/Idee ein eigener Eintrag, die Zahl ist durch die Prüfung begrenzt.
  */
-export function getProShowcase(locale: string): Promise<ProShowcaseData | null> {
+export async function getProShowcase(
+  locale: string,
+  scope: ProShowcaseScope | null = null,
+): Promise<ProShowcaseData | null> {
   const season = seasonNow();
-  return unstable_cache(() => queryProShowcase(locale, season), ["pro-showcase", locale, season], {
+  // Die Slugs der Herkunft VOR dem Cache ausrechnen: Ein unstable_cache in einem anderen liest seinen Cache nicht
+  // (Next 16, siehe explore-home.ts), sonst liefen bei jedem Fehltreffer alle Konfig- und Spot-Abfragen erneut.
+  // Klappt das nicht oder ist die Menge leer, gilt der gewöhnliche Eintrag ohne Herkunft (nie falsch sortiert gecacht).
+  const near = scope ? await scopeSlugs(scope, locale, season) : null;
+  const scoped = scope && near && near.size > 0 ? scope : null;
+  // "v3": Seit 15.12.2026 trägt jede Kachel ihre Beschriftung; alte Einträge im Daten-Cache (überlebt Deploys) gelten nicht.
+  const parts = ["pro-showcase-v3", locale, season, ...(scoped ? [scoped.kind, scoped.key] : [])];
+  return unstable_cache(() => queryProShowcase(locale, season, scoped ? (near as Set<string>) : new Set<string>()), parts, {
     tags: [SPOTS_TAG],
     revalidate: EXPLORE_REVALIDATE,
   })();
 }
 
+/** Slugs der Pro-Spots dieser Region/Idee in der Saison. Rechnet mit denselben Funktionen wie die Startseite. */
+async function scopeSlugs(scope: ProShowcaseScope, locale: string, season: "summer" | "winter"): Promise<Set<string>> {
+  try {
+    const [config, facts] = await Promise.all([loadExploreHomeConfig(locale), loadSpotFacts()]);
+    const inSeason = facts.filter((f) => f.seasons.includes(season));
+    const members =
+      scope.kind === "region"
+        ? regionMembers(config, inSeason, scope.key).filter((f) => f.isPro)
+        : (() => {
+            const idea = config.ideas.find((i) => i.key === scope.key);
+            return idea ? ideaProMembers(idea, inSeason, season) : [];
+          })();
+    return new Set(members.map((f) => f.slug));
+  } catch (e) {
+    console.error("getProShowcase (Herkunft):", e instanceof Error ? e.message : e);
+    return new Set();
+  }
+}
+
 async function queryProShowcase(
   locale: string,
   season: "summer" | "winter",
+  near: Set<string>,
 ): Promise<ProShowcaseData | null> {
   const svc = createServiceClient();
   const { data, error } = await svc
@@ -136,6 +218,7 @@ async function queryProShowcase(
     subtypes.indexOf(a.subtype ?? "") - subtypes.indexOf(b.subtype ?? "") ||
     a.slug.localeCompare(b.slug);
   const inSeason = pro.filter((r) => (r.seasons ?? []).includes(season));
+  // Herkunft: die Geheimtipps von dort zuerst. Nur die Reihenfolge ändert sich, nie was ein Gast sieht.
 
   // Je Art der beste Spot der laufenden Saison. Hat eine Art in dieser Saison keinen, fällt sie
   // weg, statt ein Motiv aus der falschen Jahreszeit zu zeigen.
@@ -146,16 +229,28 @@ async function queryProShowcase(
   // die zweitbeliebteste Art statt der beliebtesten. Nur das Zerhacken WORTE stört: Ein Umbruch
   // am Leerzeichen („Lac de montagne") ist in Ordnung, deshalb zählt das längste Wort.
   const picked: Row[] = [];
-  for (const subtypes of THEMES) {
+  const labels = new Map<Row, string | null>();
+  for (const [ti, subtypes] of THEMES.entries()) {
     const candidates = inSeason
       .filter((r) => r.subtype && subtypes.includes(r.subtype) && !picked.includes(r))
       .sort(byRank(subtypes));
-    // Fällt nichts in eine Zeile, bleibt der beste Kandidat, aber ohne Beschriftung (unten): Das Motiv
-    // verkauft auch ohne Wort, ein getrenntes „Winterwan-derung" nicht (Anton 12.09. und 15.12.2026).
-    const pick = candidates.find((r) => labelFitsOneLine(r.subtype, locale)) ?? candidates[0];
-    if (pick) picked.push(pick);
+    // Nur Spots, deren Beschriftung ganz in eine Zeile passt. Passt in einer Art keiner, fällt die Art weg und die
+    // nächste rückt nach: Jede Kachel trägt ihr Wort, nie eine ohne (Anton 15.12.2026: „beim ersten Bild fehlt der
+    // Text, das schaut nicht sauber aus") und nie ein getrenntes „Winterwan-derung" (Anton 12.09.2026).
+    // Bevorzugt ein Spot, dessen genaue Art in eine Zeile passt („Café", „Fotospot"); sonst der beste mit dem kurzen
+    // Wort seiner Art („Wandern"). Herkunft (`near`) zuerst.
+    const fits = (r: Row) => labelFitsOneLine(r.subtype, locale);
+    const nearby = candidates.filter((r) => near.has(r.slug));
+    const pick = nearby.find(fits) ?? nearby[0] ?? candidates.find(fits) ?? candidates[0];
+    if (pick) {
+      picked.push(pick);
+      const themeWord = THEME_LABELS[ti]?.[locale] ?? THEME_LABELS[ti]?.de ?? null;
+      labels.set(pick, fits(pick) ? (factSubtype(pick.subtype, locale) ?? themeWord) : themeWord && textFits(themeWord) ? themeWord : null);
+    }
   }
   if (picked.length === 0) return null;
+  // Die Motive von dort vorn, sonst bleibt die Reihenfolge der Arten (Array.sort ist stabil).
+  if (near.size > 0) picked.sort((a, b) => Number(near.has(b.slug)) - Number(near.has(a.slug)));
 
   // Die Vorschau NUR für die gezeigten Motive (zweite, schlanke Abfrage wie in lib/spots.ts).
   const { data: media, error: mediaErr } = await svc
@@ -177,7 +272,7 @@ async function queryProShowcase(
     tiles: picked.slice(0, TILE_MAX).map((p, i) => ({
       key: `tile-${i}`,
       previewUrl: heroPreviewFromMedia(mediaBySlug.get(p.slug)),
-      label: labelFitsOneLine(p.subtype, locale) ? (factSubtype(p.subtype, locale) ?? null) : null,
+      label: labels.get(p) ?? null,
     })),
   };
 }

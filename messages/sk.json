@@ -335,6 +335,7 @@
     "searchPlaceholder": "Čo hľadáš?",
     "searchCancel": "Zrušiť",
     "searchRecent": "Naposledy hľadané",
+    "searchStart": "Návrhy",
     "searchCategories": "Kategórie",
     "searchSpots": "Spoty",
     "searchEvents": "Podujatia",
@@ -868,5 +869,8 @@
         "text": "Spoty, túry a prehliadky aj bez signálu"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: čaká na teba ešte # tajný tip.} few {{region}: čakajú na teba ešte # tajné tipy.} many {{region}: čaká na teba ešte # tajného tipu.} other {{region}: čaká na teba ešte # tajných tipov.}}}}"
   }
 }

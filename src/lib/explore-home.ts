@@ -9,7 +9,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "./supabase/service";
-import { EXPLORE_REVALIDATE, SPOTS_TAG, loadExploreCatalog } from "./spots";
+import { EXPLORE_REVALIDATE, SPOTS_TAG, aiOriginsFromMedia, imagesFromMedia, loadExploreCatalog } from "./spots";
 import { buildExploreHome, type ExploreHome, type FeedSpotFact } from "./explore-feed";
 import { LOCALE_CODES } from "@/i18n/locales";
 import {
@@ -99,7 +99,7 @@ export const loadExploreHomeConfig = (locale: string): Promise<ExploreHomeConfig
 async function querySpotFacts(): Promise<FeedSpotFact[]> {
   const { data, error } = await createServiceClient()
     .from("spots")
-    .select("id, slug, is_pro, area, seasons, spot_categories(categories(key, season))")
+    .select("id, slug, is_pro, area, seasons, spot_categories(categories(key, season)), media(url, role, sort_order, ai_origin)")
     .eq("status", "published");
   if (error) throw new Error(`explore spot facts: ${error.message}`);
   return (data ?? []).map((s) => {
@@ -113,11 +113,18 @@ async function querySpotFacts(): Promise<FeedSpotFact[]> {
       area: s.area ?? null,
       seasons: s.seasons ?? [],
       categories: links.flatMap((l) => (Array.isArray(l.categories) ? l.categories : l.categories ? [l.categories] : [])),
+      // Ersatzfotos für Kacheln (explore-feed.ts coverOf). Von Pro-Spots nie: Ihre Fotos verlassen den Server nicht.
+      morePhotos:
+        s.is_pro === true
+          ? []
+          : imagesFromMedia(s.media)
+              .map((url, i) => ({ url, aiOrigin: aiOriginsFromMedia(s.media)[i] ?? null }))
+              .slice(1),
     };
   });
 }
 
-const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts"], {
+export const loadSpotFacts = unstable_cache(querySpotFacts, ["explore-spot-facts-v2"], {
   tags: [SPOTS_TAG],
   revalidate: EXPLORE_REVALIDATE,
 });

@@ -171,6 +171,16 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   pruefe(fv.summer.firstVisit?.slugs.join() === "berg-b,einzeln,drei" && fv.summer.regions.find((r) => r.key === "salzkammergut")?.coverSlug === "see-a"
     && fv.summer.ideas.find((i) => i.key === "wasser")?.coverSlug === "see-a",
     "Titelbild: nie der Spot einer Karte im Ersten Besuch; nur wenn kein anderer bleibt, doppelt");
+  // Nur noch vergebene Spots (Flachgau im Winter): dann ein ANDERES Foto desselben Spots, jedes nur einmal.
+  const foto = (url: string) => ({ url, aiOrigin: null });
+  const mitFotos = facts.map((f) => (f.slug === "see-a" ? { ...f, morePhotos: [foto("see-2"), foto("see-3")] } : f.isPro ? { ...f, morePhotos: [foto("pro-geheim")] } : f));
+  const alle = buildExploreHome({ config: { ...config, ideas: [{ ...config.ideas[0], spotIds: ["a", "b", "f"] }, ...config.ideas.slice(1)] }, facts: mitFotos, shelves, cards, canSeePro: false });
+  const regAlle = alle.summer.regions.find((r) => r.key === "salzkammergut");
+  const ideeAlle = alle.summer.ideas.find((i) => i.key === "wasser");
+  pruefe(regAlle?.coverSlug === "see-a" && regAlle.coverPhoto?.url === "see-2" && ideeAlle?.coverSlug === "see-a" && ideeAlle.coverPhoto?.url === "see-3",
+    "Titelbild doppelt: anderes Foto desselben Spots, jedes nur einmal");
+  pruefe(fv.summer.regions.find((r) => r.key === "salzkammergut")?.coverPhoto === null, "Titelbild frei: kein Ersatzfoto (Titelbild des Spots)");
+  pruefe(!JSON.stringify(alle).includes("pro-geheim"), "Ersatzfoto nie von einem Geheimtipp");
   // Geheimtipps als getarnte Einträge: nur ohne Pro, nur mit Tarnung aus dem Katalog, nie der echte Slug.
   const tarn = buildExploreHome({ config, facts, shelves, cards, canSeePro: false, lockedTokens: new Map([["c", "locked-7"], ["d", "locked-9"]]) });
   pruefe(tarn.summer.regions.find((r) => r.key === "salzkammergut")?.teaserSlugs.join() === "locked-7"

@@ -9,6 +9,7 @@ import { toggleSaved } from "@/lib/saved-actions";
 import { Bookmark, BookmarkFilled } from "@/components/icons";
 import type { AiSpotCard } from "@/lib/ai-types";
 import { useLoginGate } from "@/components/auth/LoginGate";
+import { useSaveNudge } from "@/components/SaveNudge";
 
 // Ein von Toni vorgeschlagener Spot: Karte (verlinkt zur Detailseite) + Speichern-
 // Button oben rechts (iOS-Stil, wie bei Events). Der Button fängt den Klick ab,
@@ -31,6 +32,7 @@ export default function AiSpotSuggestion({
   const tPro = useTranslations("Pro");
   const locale = useLocale();
   const gate = useLoginGate();
+  const nudge = useSaveNudge();
   const [saved, setSaved] = useState(initialSaved);
   const [prevInitial, setPrevInitial] = useState(initialSaved);
   const [busy, start] = useTransition();
@@ -56,8 +58,9 @@ export default function AiSpotSuggestion({
       // next: nach dem Login auf die Spot-Seite – der Chat-Verlauf lebt im Client.
       const r = await gate.run(
         { loggedIn, reason: "saveSpot", next: `/${locale}/spot/${spot.slug}` },
-        () => toggleSaved(spot.slug),
+        () => toggleSaved(spot.slug, nudge.localeFor(locale)),
       );
+      nudge.note(spot.slug, r);
       if (!r || r.needLogin) {
         setSaved(!next); // optimistischen Flip zurücknehmen
         onSavedChange?.(!next);

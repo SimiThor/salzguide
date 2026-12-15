@@ -23,7 +23,6 @@ import SpotCard from "@/components/SpotCard";
 import SpotCardDesktop from "@/components/SpotCardDesktop";
 import SpotMap, { type MapMarker } from "@/components/SpotMap";
 import SpotSheet, { SPOT_SHEET_PEEK } from "@/components/SpotSheet";
-import { MAP_CTRL_PAD } from "@/components/mapControls";
 import { useSpotSelection } from "@/components/useSpotSelection";
 import type { ExploreSelection } from "./ExploreShell";
 
@@ -31,6 +30,8 @@ import type { ExploreSelection } from "./ExploreShell";
 const DETENTS: Detent[] = [{ fits: '[data-sg="detent-anchor"]', fallback: 0.5 }, 1];
 const PEEK = { fits: '[data-sg="filter-strip"]', fallback: "calc(112px + var(--sg-nav-h))" };
 const FIT_GAP = 24;
+// Salzburger Land [minLng, minLat, maxLng, maxLat]: Nur Pins darin bestimmen den Start-Ausschnitt.
+const LAND_BOX: [number, number, number, number] = [12.05, 46.93, 14.0, 48.06];
 
 export default function ExploreMapPane({
   spots,
@@ -130,7 +131,10 @@ export default function ExploreMapPane({
   const padding = useMemo(
     () =>
       isPhone
-        ? { top: 120, right: MAP_CTRL_PAD, left: 40, bottom: sheetPeek + FIT_GAP }
+        ? // Seitlich wenig Rand: Am Hochformat bestimmt die Breite den Zoom, und das Land ist breiter als hoch. Mit
+          // dem Knopf-Rand rechts startete die Karte im Sommer bei Passau bis Lienz (15.12.2026). Die Knöpfe stehen
+          // oben rechts, ein Pin darunter stört nicht.
+          { top: 120, right: 20, left: 20, bottom: sheetPeek + FIT_GAP }
         : // Unten mehr Luft: Rechts unten schwebt Toni (ToniLauncher, 56 px + 24 px Rand) über der Karte. Rechts
           // stehen die Knöpfe. Am Tablet ist die Karte schmal (gut 350 px): weniger Rand, sonst zoomt sie bis
           // nach Bayern und Kärnten hinaus.
@@ -139,6 +143,7 @@ export default function ExploreMapPane({
           : { top: 60, right: 64, left: 60, bottom: 104 },
     [isPhone, sheetPeek, narrow],
   );
+  const clusterLabel = useCallback((n: number) => t("secretsCount", { count: n }), [t]);
   const focus = focusFor(isPhone ? 110 : 60, isPhone ? Math.round((vh || 800) * SPOT_SHEET_PEEK) + FIT_GAP : 300);
 
   const filter: CategoryFilter | null = selection?.kind === "category" ? { key: selection.key, season: selection.season } : null;
@@ -188,6 +193,9 @@ export default function ExploreMapPane({
         focus={focus}
         viewKey={viewKey}
         attributionLeft
+        clusterLocked
+        clusterLabel={clusterLabel}
+        fitWithin={LAND_BOX}
         selectedSlug={selectedSlug}
         route={route}
         showRouteEnds={false}

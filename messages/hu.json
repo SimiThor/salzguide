@@ -335,6 +335,7 @@
     "searchPlaceholder": "Mit keresel?",
     "searchCancel": "Mégse",
     "searchRecent": "Legutóbbi keresések",
+    "searchStart": "Javaslatok",
     "searchCategories": "Kategóriák",
     "searchSpots": "Spotok",
     "searchEvents": "Programok",
@@ -868,5 +869,8 @@
         "text": "Spotok, túrák és útvonalak, térerő nélkül is"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: még # titkos hely vár rád.} other {{region}: még # titkos hely vár rád.}}}}"
   }
 }

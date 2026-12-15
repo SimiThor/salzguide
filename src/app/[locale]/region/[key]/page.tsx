@@ -62,6 +62,7 @@ export default async function RegionPage({ params }: { params: Params }) {
       // Ohne Fahrzeit (Stadt) nichts: Die Zeile der Region steht schon darüber.
       sub: r.driveMinutes == null ? null : t("driveTime", { minutes: r.driveMinutes }),
       coverSlug: r.coverSlug,
+      coverPhoto: r.coverPhoto ?? null,
       slugs: r.slugs,
       lockedCount: r.lockedCount,
       teaserSlugs: r.teaserSlugs ?? [],
@@ -97,6 +98,7 @@ export default async function RegionPage({ params }: { params: Params }) {
           data={data}
           spots={found.spots}
           from="explore_region"
+          von={`region:${key}`}
           secretsLabel={{
             summer: t("regionSecrets", { count: (found.summer?.lockedCount ?? 0) - (found.summer?.teaserSlugs?.length ?? 0) }),
             winter: t("regionSecrets", { count: (found.winter?.lockedCount ?? 0) - (found.winter?.teaserSlugs?.length ?? 0) }),

@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProPrice, formatProPrice } from "@/lib/pro";
-import { getProShowcase } from "@/lib/pro-showcase";
+import { getProShowcase, parseProVon } from "@/lib/pro-showcase";
 import { alternatesFor, BASE_META_OTHER, ogFor } from "@/lib/metadata";
 import ProLanding from "@/components/ProLanding";
 import { ProWordmark } from "@/components/ProBadge";
@@ -63,10 +63,10 @@ export default async function ProPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ checkout?: string; invoice?: string }>;
+  searchParams: Promise<{ checkout?: string; invoice?: string; von?: string | string[] }>;
 }) {
   const { locale } = await params;
-  const { checkout, invoice } = await searchParams;
+  const { checkout, invoice, von } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("Pro");
 
@@ -172,7 +172,10 @@ export default async function ProPage({
 
   // Preis = Single Source of Truth aus Stripe (server-seitig). Parallel dazu „Was drin ist"
   // (lib/pro-showcase.ts): Motive und Zahlen live aus der Datenbank.
-  const [price, showcase] = await Promise.all([getProPrice(), getProShowcase(locale)]);
+  // `?von=region:<key>` / `idee:<key>` (aus Region- und Ideen-Seiten und dem Pro-Hinweis dort): die Geheimtipps von
+  // dort zuerst. Streng geprüft, sonst ignoriert; ohne den Parameter läuft nichts Zusätzliches.
+  const scope = von === undefined ? null : await parseProVon(von, locale);
+  const [price, showcase] = await Promise.all([getProPrice(), getProShowcase(locale, scope)]);
   const priceStr = formatProPrice(price, locale);
 
   return <ProLanding price={priceStr} canceled={checkout === "cancel"} showcase={showcase} />;

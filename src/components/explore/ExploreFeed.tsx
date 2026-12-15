@@ -7,7 +7,7 @@
 // Gäste bekommen von Geheimtipps nur Zahlen und die getarnten Pins (locked-N), nie Slug, Titel oder Foto.
 
 import { getTranslations } from "next-intl/server";
-import type { ExploreHome, HomeSeason } from "@/lib/explore-feed";
+import type { CoverPhoto, ExploreHome, HomeSeason } from "@/lib/explore-feed";
 import type { ExploreSpot } from "@/lib/spots";
 import type { Season } from "@/lib/season";
 import FeedRow from "./FeedRow";
@@ -56,9 +56,11 @@ function SeasonFeed({
   t: Awaited<ReturnType<typeof getTranslations<"Explore">>>;
 }) {
   const pick = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s): s is ExploreSpot => s != null && !s.locked);
-  const cover = (slug: string | null, fallback: string[]) => {
+  // photo: ein anderes Foto desselben Spots, wenn sein Titelbild schon weiter oben steht (explore-feed.ts coverOf).
+  const cover = (slug: string | null, fallback: string[], photo?: CoverPhoto | null) => {
     const s = (slug && bySlug.get(slug)) || pick(fallback)[0] || null;
-    return s && !s.locked ? s : null;
+    if (!s || s.locked) return null;
+    return photo && s.slug === slug ? { ...s, imageUrl: photo.url, imageAiOrigin: photo.aiOrigin } : s;
   };
   const first = home.firstVisit ? pick(home.firstVisit.slugs) : [];
   const ideas = home.ideas.filter((i) => i.kind !== "events" || hasEvents);
@@ -89,7 +91,7 @@ function SeasonFeed({
                 // kurze Untertitel auf jedem Gerät). Die Stadt ist der Ausgangspunkt, keine Fahrzeit: ein ebenso kurzes
                 // Wort, damit alle Kacheln gleich gebaut sind.
                 sub={r.driveMinutes == null ? t("cityShort") : t("driveShort", { minutes: r.driveMinutes })}
-                cover={cover(r.coverSlug, r.slugs)}
+                cover={cover(r.coverSlug, r.slugs, r.coverPhoto)}
                 pins={r.slugs}
                 eager={i < 3}
                 wide={i === 0 && home.regions.length === 5}
@@ -160,7 +162,7 @@ function SeasonFeed({
                 title={idea.title}
                 line={idea.line}
                 kind={idea.kind}
-                cover={cover(idea.coverSlug, idea.slugs)}
+                cover={cover(idea.coverSlug, idea.slugs, idea.coverPhoto)}
                 pins={idea.slugs}
               />
             ))}

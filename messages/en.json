@@ -335,6 +335,7 @@
     "searchPlaceholder": "What are you after?",
     "searchCancel": "Cancel",
     "searchRecent": "Recent searches",
+    "searchStart": "Suggestions",
     "searchCategories": "Categories",
     "searchSpots": "Spots",
     "searchEvents": "Events",
@@ -868,5 +869,8 @@
         "text": "Spots, hikes and tours, even offline"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {One more secret spot is waiting for you in {region}.} other {# more secret spots are waiting for you in {region}.}}}}"
   }
 }

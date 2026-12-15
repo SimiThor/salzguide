@@ -335,6 +335,7 @@
     "searchPlaceholder": "Que cherches-tu ?",
     "searchCancel": "Annuler",
     "searchRecent": "Recherches récentes",
+    "searchStart": "Suggestions",
     "searchCategories": "Catégories",
     "searchSpots": "Spots",
     "searchEvents": "Événements",
@@ -868,5 +869,8 @@
         "text": "Spots, randos et visites, même hors ligne"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region} : un spot secret t’attend encore.} other {{region} : encore # spots secrets t’attendent.}}}}"
   }
 }

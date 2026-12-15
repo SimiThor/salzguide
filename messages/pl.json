@@ -335,6 +335,7 @@
     "searchPlaceholder": "Czego szukasz?",
     "searchCancel": "Anuluj",
     "searchRecent": "Ostatnio szukane",
+    "searchStart": "Propozycje",
     "searchCategories": "Kategorie",
     "searchSpots": "Spoty",
     "searchEvents": "Wydarzenia",
@@ -868,5 +869,8 @@
         "text": "Spoty, wędrówki i trasy, także offline"
       }
     }
+  },
+  "SaveNudge": {
+    "line": "{key, select, other {{count, plural, one {{region}: czeka na ciebie jeszcze # sekretny spot.} few {{region}: czekają na ciebie jeszcze # sekretne spoty.} many {{region}: czeka na ciebie jeszcze # sekretnych spotów.} other {{region}: czeka na ciebie jeszcze # sekretnego spotu.}}}}"
   }
 }
