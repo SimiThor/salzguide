@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getSavedEventIds, getUpcomingEvents } from "@/lib/events";
-import { lastEventDay, rangeLabel, viennaDayKey } from "@/lib/events-format";
+import { lastEventDay, viennaDayKey } from "@/lib/events-format";
 import { alternatesFor, ogFor } from "@/lib/metadata";
 import { eventsLd } from "@/lib/jsonld";
 import JsonLd from "@/components/JsonLd";
@@ -59,7 +59,6 @@ export default async function EventsPage({
         events={events}
         todayKey={todayKey}
         maxDay={maxDay}
-        spanLabel={rangeLabel({ from: todayKey, to: maxDay }, locale)}
         savedIds={saved.ids}
         loggedIn={saved.loggedIn}
       />

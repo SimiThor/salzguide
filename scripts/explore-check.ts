@@ -16,7 +16,8 @@
 // Routen prüft scripts/explore-api-check.ts gegen einen laufenden Server.
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
-import { EMPTY_SEARCH, isEmptySearch, matchSearchEvents, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchWordKey } from "@/lib/explore-home-shape";
+import { parseEventQuery, readEventPageFilter } from "@/lib/event-query";
+import { EMPTY_SEARCH, eventsPageFor, isEmptySearch, matchSearchEvents, searchEvents, type SearchableEvent, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchWordKey } from "@/lib/explore-home-shape";
 import { buildExploreHome, MAX_IDEAS, MAX_TEASERS } from "@/lib/explore-feed";
 import {
   EXPLORE_INTEREST_DIMS,
@@ -213,7 +214,7 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   const now = new Date("2026-12-14T10:00:00Z");
   const ev = (id: string, title: string, o: Partial<Parameters<typeof matchSearchEvents>[0][number]> = {}) => ({
     id, title, titleDe: title, description: null, emoji: null, startsAt: "2026-12-20T17:00:00Z", endsAt: null,
-    allDay: false, locationName: null, isHighlight: false, ...o,
+    allDay: false, locationName: null, isHighlight: false, category: "kultur" as const, isFree: false, ...o,
   });
   const list = [
     ev("a", "Christkindlmarkt am Residenzplatz", { locationName: "Salzburg", startsAt: "2026-11-20T09:00:00Z", endsAt: "2026-12-24T15:00:00Z" }),
@@ -275,6 +276,56 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   const viele = parseInterestBatch({ events: ["eins", "zwei", "drei", "vier", "fuenf"].map((w) => ev("search", w)).concat(ev("search_empty", "eins"), ev("region", "pongau")) });
   pruefe(viele?.filter((e) => e.dim === "search").length === 3 && viele.some((e) => e.dim === "search_empty") && viele.some((e) => e.dim === "region"),
     "Bündel: höchstens 3 Suchwörter, Rest zählt weiter");
+}
+
+// ── Zeitwörter in der Suche (Anton 15.12.2026: „heute sollte Events heute anzeigen“) ──
+{
+  // Montag, 14.12.2026, 11 Uhr in Wien
+  const now = new Date("2026-12-14T10:00:00Z");
+  const ev = (id: string, title: string, o: Partial<SearchableEvent> = {}): SearchableEvent => ({
+    id, title, titleDe: title, description: null, emoji: null, startsAt: "2026-12-20T17:00:00Z", endsAt: null,
+    allDay: false, locationName: null, isHighlight: false, category: "kultur", isFree: false, ...o,
+  });
+  const list = [
+    ev("a", "Christkindlmarkt", { startsAt: "2026-11-20T09:00:00Z", endsAt: "2026-12-24T15:00:00Z", category: "tradition" }),
+    ev("c", "Adventsingen", { startsAt: "2026-12-19T15:00:00Z" }),
+    ev("d", "Silvester am Dom", { startsAt: "2026-12-31T20:00:00Z", category: "party" }),
+    ev("e", "Weihnachtsmarkt Hellbrunn", { category: "tradition" }),
+    ev("t1", "Konzert im Mozarteum", { startsAt: "2026-12-14T18:00:00Z" }),
+    ev("t2", "Kindertheater", { startsAt: "2026-12-14T14:00:00Z", endsAt: "2026-12-14T15:00:00Z", category: "kids", isFree: true }),
+    ev("t3", "Party im Rockhouse", { startsAt: "2026-12-19T21:00:00Z", category: "party" }),
+    ev("t4", "Wintermarkt", { startsAt: "2026-12-14T23:00:00Z", endsAt: "2026-12-15T22:59:00Z", allDay: true, isFree: true, category: "tradition" }),
+    ev("t5", "Kinderkonzert", { startsAt: "2026-12-16T09:00:00Z" }),
+  ];
+  const ids = (q: string, lang = "de") => matchSearchEvents(list, q, 20, now, lang).map((e) => e.id).join();
+  pruefe(ids("heute") === "a,t2,t1", "Zeit: heute = alles, was heute läuft, nach Beginn");
+  pruefe(ids("Heute Abend") === "a,t1" && ids("tonight") === "a,t1", "Zeit: heute Abend ohne das Nachmittags-Event");
+  pruefe(ids("morgen") === "a,t4", "Zeit: morgen, ganztägig zählt");
+  pruefe(ids("wochenende") === "a,c,t3,e" && ids("am Wochenende") === "a,c,t3,e" && ids("this weekend") === "a,c,t3,e", "Zeit: Wochenende in Wendungen");
+  pruefe(ids("samstag") === "a,c,t3", "Zeit: Wochentag = der nächste");
+  pruefe(ids("gratis") === "t2,t4" && ids("kostenlos") === "t2,t4", "Gratis filtert");
+  pruefe(ids("kinder") === "t2,t5", "Kategorie weich: Kinder-Events und das Kinderkonzert unter Kultur");
+  pruefe(ids("konzert heute") === "t1", "Zeit + freier Text");
+  pruefe(ids("silvester") === "d", "Feiertag: Silvester");
+  pruefe(ids("party samstag") === "t3", "Kategorie + Wochentag");
+  pruefe(ids("dezember").split(",").length === 9, "Monat: alles Kommende im Dezember");
+  pruefe(ids("ce soir", "fr") === "a,t1" && ids("stasera", "it") === "a,t1", "Zeit: Französisch, Italienisch");
+  pruefe(ids("今天活动", "zh") === "a,t2,t1" && ids("오늘", "ko") === "a,t2,t1", "Zeit: Chinesisch ohne Leerzeichen, Koreanisch");
+  pruefe(ids("was ist los").split(",").length === 9 && ids("events").split(",").length === 9, "Event-Wörter allein: alles Kommende");
+  pruefe(ids("dom") === "d" && ids("am") === "d", "ohne Zeitwort sucht alles wie bisher");
+  const pq = (q: string) => parseEventQuery(q, "de", "2026-12-14");
+  const gw = pq("gratis am wochenende").pageFilter;
+  pruefe(gw?.from === "2026-12-19" && gw.to === "2026-12-20" && gw.free && gw.category === null, "Seiten-Filter: gratis am Wochenende");
+  pruefe(pq("konzert heute").pageFilter === null && pq("silvester").pageFilter === null, "Seiten-Filter nur ohne freien Text");
+  pruefe(pq("heute").spotQuery === "" && pq("kinder heute").spotQuery === "kinder" && pq("dom").spotQuery === "dom", "Spot-Suche ohne Zeitwörter");
+  pruefe(parseEventQuery("wochenende", "de", "2026-12-20").range?.from === "2026-12-20", "Sonntag: Wochenende ist heute");
+  pruefe(parseEventQuery("nächste Woche", "de", "2026-12-16").range?.from === "2026-12-21", "nächste Woche ab Montag");
+  pruefe(parseEventQuery("silvester", "de", "2027-01-02").soft[0]?.range?.from === "2027-12-31", "Feiertag vorbei: nächstes Jahr");
+  const found = searchEvents(list, "heute", "de", now);
+  pruefe(eventsPageFor(found)?.count === 3 && eventsPageFor(found)?.from === "2026-12-14", "Anzahl und Zeitraum für /events");
+  const r = readEventPageFilter(new URLSearchParams("from=2026-12-19&to=2026-12-20&cat=party&free=1"));
+  pruefe(r?.range?.to === "2026-12-20" && r.category === "party" && r.free, "URL-Filter lesen");
+  pruefe(readEventPageFilter(new URLSearchParams("from=x&cat=evil")) === null, "URL-Filter: Unsinn fällt weg");
 }
 
 console.log(fehler ? `\n${fehler} Fehler` : "\nalles grün");

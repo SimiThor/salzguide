@@ -3,16 +3,14 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { bcp47 } from "@/i18n/locales";
-import { isoWeekdayIndex, monthGrid, monthsBetween } from "@/lib/calendar";
+import { monthGrid, monthsBetween } from "@/lib/calendar";
 import {
   eventsInRange,
   type DayRange,
   type EventItem,
 } from "@/lib/events-format";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/lib/ui";
-import { shiftDay } from "@/lib/vienna-day";
 import BottomSheet from "./BottomSheet";
-import ScrollStrip from "./ScrollStrip";
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
 //  Die Datumsauswahl über der Event-Liste. Ein Tag oder eine ganze Urlaubswoche.
@@ -146,39 +144,8 @@ export default function DateRangeSheet({
     });
   }
 
-  // Einen Vorschlag auf das begrenzen, worüber wir etwas wissen. `null` = nicht anbieten.
-  function usable(r: DayRange | null): DayRange | null {
-    if (!r || r.from > maxDay) return null;
-    const from = r.from < todayKey ? todayKey : r.from;
-    const to = r.to > maxDay ? maxDay : r.to;
-    if (from > to) return null;
-    // Deckt der Vorschlag den ganzen Zeitraum ab, filtert er nichts. Ein Knopf, der nichts
-    // tut, gehört nicht hin.
-    if (from === todayKey && to === maxDay) return null;
-    return { from, to };
-  }
-
-  // Das kommende Wochenende. Am Samstag ist es dieses (Sa+So). Am Sonntag wäre es nur noch
-  // heute — dafür steht „Heute" schon daneben, und zwei Knöpfe für denselben Tag sind einer
-  // zu viel.
-  function weekend(): DayRange | null {
-    const idx = isoWeekdayIndex(todayKey); // 0 = Montag
-    if (idx === 6) return null;
-    const sat = shiftDay(todayKey, 5 - idx);
-    return { from: sat, to: shiftDay(sat, 1) };
-  }
-
-  const presets = [
-    { key: "today", label: t("today"), range: usable({ from: todayKey, to: todayKey }) },
-    { key: "weekend", label: t("dateFilter.weekend"), range: usable(weekend()) },
-    {
-      key: "next7",
-      label: t("dateFilter.next7"),
-      range: usable({ from: todayKey, to: shiftDay(todayKey, 6) }),
-    },
-  ].flatMap((p) =>
-    p.range ? [{ ...p, range: p.range, count: eventsInRange(events, p.range).length }] : [],
-  );
+  // Die festen Zeiträume (Heute, Wochenende, 7 Tage) stehen seit 15.12.2026 als Pillen über der Liste
+  // (lib/event-scopes.ts). Hier bleibt nur der Kalender für einen eigenen Zeitraum.
 
   // Wie hoch das Sheet aufgeht. Ein fester Wert liesse einen einzelnen Monat zur Hälfte
   // leer stehen, zwei Monate dagegen abgeschnitten. Gezählt, nicht gemessen: Die Stufe
@@ -224,31 +191,6 @@ export default function DateRangeSheet({
     >
       {everOpen && (
         <div data-sg="date-picker">
-          {presets.length > 0 && (
-            <ScrollStrip className="-mt-1 mb-4">
-              <div className="flex w-max gap-2">
-                {presets.map((p) => {
-                  const active =
-                    range?.from === p.range.from && range?.to === p.range.to;
-                  return (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => setDraft(p.range)}
-                      disabled={p.count === 0}
-                      aria-pressed={active}
-                      className={`cursor-pointer shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
-                        active ? "bg-ink text-white" : "bg-black/[0.06] text-ink/70"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </ScrollStrip>
-          )}
-
           {/* Gedeckelt und zentriert: Am Handy ändert das nichts (dort ist weniger Platz),
               am Desktop zieht ein Monat sonst über die volle Modal-Breite und die Zahlen
               stehen weit auseinander wie in einer Tabelle. */}
