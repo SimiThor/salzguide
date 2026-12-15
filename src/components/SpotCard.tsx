@@ -87,14 +87,16 @@ export default function SpotCard({
 
       <div className="pt-2">
         <h3
-          className={`text-[15px] font-semibold text-ink ${
+          className={`hyphens-auto text-[15px] font-semibold text-ink [overflow-wrap:break-word] ${
             locked ? "select-none blur-[5px]" : ""
           }`}
         >
           {locked ? "••••• •••" : title}
         </h3>
+        {/* Immer der ganze Satz, nie „…" (Anton 15.12.2026): lieber eine Zeile mehr als ein halber Satz. Ohne
+            Silbentrennung („Hausber-ge" sah schlimm aus), nur ein Notumbruch für ein Wort breiter als die Karte. */}
         {shortDesc && !locked && (
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
+          <p className="mt-0.5 text-[13px] leading-snug text-muted [overflow-wrap:break-word]">
             {shortDesc}
           </p>
         )}

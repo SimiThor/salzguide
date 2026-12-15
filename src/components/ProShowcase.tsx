@@ -80,7 +80,7 @@ export default function ProShowcase({ data }: { data: ProShowcaseData }) {
                     // KEIN text-balance: Der verteilt Text auf gleich lange Zeilen und ist für
                     // Überschriften gedacht. Bei zwei, drei Wörtern machte er aus „Randonnée en
                     // montagne" vier Zeilen statt zwei.
-                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pt-6 pb-2 text-[12px] font-semibold leading-tight break-words hyphens-auto text-white">
+                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pt-6 pb-2 text-[12px] font-semibold leading-tight break-words text-white">
                       {tile.label}
                     </figcaption>
                   )

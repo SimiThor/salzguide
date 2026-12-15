@@ -64,6 +64,8 @@ export default async function RegionPage({ params }: { params: Params }) {
       coverSlug: r.coverSlug,
       slugs: r.slugs,
       lockedCount: r.lockedCount,
+      teaserSlugs: r.teaserSlugs ?? [],
+      tileSlug: r.tileSlug ?? null,
     };
   const data: Record<Season, ListSeason> = { summer: toList(found.summer), winter: toList(found.winter) };
   const main = (found.summer ?? found.winter) as HomeRegion;
@@ -96,8 +98,8 @@ export default async function RegionPage({ params }: { params: Params }) {
           spots={found.spots}
           from="explore_region"
           secretsLabel={{
-            summer: t("regionSecrets", { count: found.summer?.lockedCount ?? 0 }),
-            winter: t("regionSecrets", { count: found.winter?.lockedCount ?? 0 }),
+            summer: t("regionSecrets", { count: (found.summer?.lockedCount ?? 0) - (found.summer?.teaserSlugs?.length ?? 0) }),
+            winter: t("regionSecrets", { count: (found.winter?.lockedCount ?? 0) - (found.winter?.teaserSlugs?.length ?? 0) }),
           }}
         />
       </ExploreShell>

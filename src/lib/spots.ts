@@ -335,16 +335,30 @@ export async function getExploreData(locale: string): Promise<ExploreData> {
 // Exportiert für die App-API (/api/app/v1): Sie entscheidet den Betrachter selbst (Bearer statt
 // Cookie) und ruft diese Funktion mit dem fertigen Wert. Die Betrachter-Prüfung muss weiterhin
 // AUSSERHALB von unstable_cache bleiben (siehe oben).
-export const loadExploreData = (locale: string, canSeePro: boolean): Promise<ExploreData> =>
+export const loadExploreData = async (locale: string, canSeePro: boolean): Promise<ExploreData> =>
+  (await loadExploreCatalog(locale, canSeePro)).data;
+
+/**
+ * Nur für den Server (Entdecken-Startseite): der Katalog plus, für jeden getarnten Eintrag, die echte Spot-ID
+ * (`locked-N` -> id). Aus DERSELBEN Momentaufnahme wie der Katalog, darum stimmen die Nummern immer. Die Zuordnung
+ * geht nie hinaus: loadExploreData gibt nur `data` weiter, die App-API bekommt nur das.
+ */
+export const loadExploreCatalog = (
+  locale: string,
+  canSeePro: boolean,
+): Promise<{ data: ExploreData; lockedIds: Record<string, string> }> =>
   unstable_cache(
     () => queryExploreData(locale, canSeePro),
     // Beide Werte gehören in den Schlüssel: Sonst bekäme ein Ausgeloggter die Fassung
     // eines Pro-Kunden — also echte Titel und exakte Koordinaten der Geheimtipps.
-    ["explore", locale, canSeePro ? "pro" : "public"],
+    ["explore-catalog", locale, canSeePro ? "pro" : "public"],
     { tags: [SPOTS_TAG], revalidate: EXPLORE_REVALIDATE },
   )();
 
-async function queryExploreData(locale: string, canSeePro: boolean): Promise<ExploreData> {
+async function queryExploreData(
+  locale: string,
+  canSeePro: boolean,
+): Promise<{ data: ExploreData; lockedIds: Record<string, string> }> {
   // Service-Client: sieht auch Pro-Spots (für die gesperrten Teaser-Pins). Pro-Inhalte
   // werden unten für Nicht-Pro-Betrachter geschwärzt, bevor irgendetwas zum Client geht.
   const supabase = createServiceClient();
@@ -456,7 +470,11 @@ async function queryExploreData(locale: string, canSeePro: boolean): Promise<Exp
     };
   });
 
-  return { spots, categories };
+  const lockedIds: Record<string, string> = {};
+  spots.forEach((x, i) => {
+    if (x.locked) lockedIds[x.slug] = String(roh[i].id);
+  });
+  return { data: { spots, categories }, lockedIds };
 }
 
 // ---- Ähnliche Spots ---------------------------------------------------------
@@ -575,12 +593,19 @@ async function queryRelatedSpots(
   const self = rows.find((r) => r.slug === slug);
   if (!self) return [];
 
-  const winners = rows
+  const ranked = rows
     .filter((r) => r.slug !== slug)
     .map((r) => ({ r, score: similarity(self, r) }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, RELATED_COUNT)
     .map((x) => x.r);
+  // Gäste: zuerst offene Spots, höchstens EIN Geheimtipp, an dritter Stelle (Prüfung 15.12.2026). Eine Reihe nur aus
+  // Schlössern hatte für Gratis-Nutzer keinen nächsten Schritt; der Pro-Hinweis steht oben schon bei „Geheimtipps in
+  // der Nähe". Gleiche Regel wie das Raster der Regionen (nach zwei offenen ein Geheimtipp). App-API nutzt dieselbe.
+  const free = ranked.filter((r) => !r.is_pro).slice(0, RELATED_COUNT - 1);
+  const bestPro = ranked.find((r) => r.is_pro);
+  const winners = canSeePro
+    ? ranked.slice(0, RELATED_COUNT)
+    : bestPro ? [...free.slice(0, 2), bestPro, ...free.slice(2)] : free;
   if (winners.length === 0) return [];
 
   // Schritt 2: die vollen Daten NUR für die Gewinner.

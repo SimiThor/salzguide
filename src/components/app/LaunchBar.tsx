@@ -90,14 +90,15 @@ export default function LaunchBar() {
         <AppIcon size={44} className="md:hidden" />
         <AppIcon size={34} className="hidden md:block" />
         <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2">
-          <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+          <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-ink max-[359px]:text-[14px] md:truncate">
             {t("barTitle")}
           </p>
           {/* Zwei Fassungen, gewählt an derselben Grenze wie das übrige Layout: Am Handy reicht
               die Zeile neben Icon und Knopf nur für eine kurze Aussage (gemessen ab 375 px in
               allen Sprachen), am Computer steht der ganze Satz. Kein Messen im Browser, also
               kein Springen. */}
-          <p className="truncate text-[13px] leading-tight text-muted max-md:mt-0.5 md:hidden">{t("barTextShort")}</p>
+          {/* Unter 360 px reicht die Zeile nicht für beides: dann nur der Titel, nie abgeschnitten (Anton 15.12.2026). */}
+          <p className="text-[13px] leading-tight text-muted max-md:mt-0.5 max-[359px]:hidden md:hidden">{t("barTextShort")}</p>
           <p className="hidden truncate text-[13px] leading-tight text-muted md:block">{t("barText")}</p>
         </div>
         <a

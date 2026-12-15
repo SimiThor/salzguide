@@ -283,7 +283,7 @@ export default function ExploreHead({
                               >
                                 {c.emoji ?? "📍"}
                               </span>
-                              <span className="w-full truncate text-center text-[12px] font-medium leading-tight text-ink">{shortTitle(c)}</span>
+                              <span className="w-full text-center text-[12px] font-medium leading-tight text-ink [overflow-wrap:break-word]">{shortTitle(c)}</span>
                             </button>
                           ))}
                         </div>
@@ -336,8 +336,8 @@ export default function ExploreHead({
                               )}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[15px] font-medium text-ink">{s.title}</span>
-                              {hit?.snippet && <span className="block truncate text-[13px] text-muted">{hit.snippet}</span>}
+                              <span className="block hyphens-auto text-[15px] font-medium leading-snug text-ink [overflow-wrap:break-word]">{s.title}</span>
+                              {hit?.snippet && <span className="mt-0.5 block text-[13px] leading-snug text-muted [overflow-wrap:break-word]">{hit.snippet}</span>}
                             </span>
                           </Link>
                         );
@@ -355,8 +355,8 @@ export default function ExploreHead({
                         <Link key={e.id} href={`/events?e=${encodeURIComponent(e.id)}`} onClick={remember} className={row}>
                           <RowIcon emoji={e.emoji || "📅"} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[15px] font-medium text-ink">{e.title}</span>
-                            <span className="block truncate text-[13px] text-muted">
+                            <span className="block hyphens-auto text-[15px] font-medium leading-snug text-ink [overflow-wrap:break-word]">{e.title}</span>
+                            <span className="mt-0.5 block text-[13px] leading-snug text-muted">
                               {[eventWhen(e, locale), e.locationName].filter(Boolean).join(" · ")}
                             </span>
                           </span>

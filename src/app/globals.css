@@ -466,6 +466,13 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
+/* Karten als <button> (Geheimtipps) oben bündig, überall gleich (Anton 15.12.2026: „nie komisch versetzt").
+   Ein <button> zentriert seinen Inhalt senkrecht, wenn das Raster ihn auf Zeilenhöhe streckt. Neben einer offenen
+   Karte mit zweizeiliger Beschreibung rutschte das Bild des Geheimtipps darum um ~40 px nach unten. Links (<a>)
+   tun das nicht. Hier statt an jeder Karte, damit keine neue Karte die Regel vergessen kann. Nicht in @layer. */
+button.sg-tap-card {
+  align-self: start;
+}
 /* Gedrückt-Feedback (leichtes Einsinken) NUR am echten Zeiger (Desktop/Maus). Am Touch
    liegen die Foto-Karten im Scroll-Weg des Karussells: :active feuert dort schon beim
    Berühren, also blitzte die Karte bei jedem Scroll-Wisch auf, ohne dass man wirklich

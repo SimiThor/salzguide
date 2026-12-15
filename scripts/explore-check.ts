@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import facts from "@/lib/facts-i18n.json" with { type: "json" };
 import { EMPTY_SEARCH, isEmptySearch, matchSearchEvents, normalizeQuery, parseSearchResult, pickText, searchCacheKey, searchMissKey } from "@/lib/explore-home-shape";
-import { buildExploreHome, MAX_IDEAS } from "@/lib/explore-feed";
+import { buildExploreHome, MAX_IDEAS, MAX_TEASERS } from "@/lib/explore-feed";
 
 let fehler = 0;
 const pruefe = (ok: boolean, was: string) => {
@@ -161,6 +161,29 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   ] });
   pruefe(rang.summer.regions.find((r) => r.key === "salzkammergut")?.slugs.join() === "berg-b,see-a",
     "Rang: beste Position über alle Regale, gleichauf nach Slug");
+  // Kein Titelbild doppelt: Der Erste Besuch zeigt berg-b als Karte, die Region nimmt darum ihren anderen Spot,
+  // auch wenn berg-b als Titelbild eingetragen ist.
+  const ohneErst = { ...config, ideas: config.ideas.filter((i) => i.key !== "first-visit"),
+    regions: config.regions.map((r) => (r.key === "salzkammergut" ? { ...r, coverSummer: "b" } : r)) };
+  pruefe(buildExploreHome({ config: ohneErst, facts, shelves, cards, canSeePro: false }).summer.regions[0]?.coverSlug === "berg-b",
+    "Titelbild: eingetragenes Bild, solange es nirgends sonst steht");
+  const fv = buildExploreHome({ config: { ...ohneErst, ideas: [{ ...config.ideas[0], spotIds: ["b", "f", "x"] }, ...ohneErst.ideas] }, facts: [...facts, fact("x", "drei", "Golling an der Salzach")], shelves, cards: new Set([...cards, "drei"]), canSeePro: false });
+  pruefe(fv.summer.firstVisit?.slugs.join() === "berg-b,einzeln,drei" && fv.summer.regions.find((r) => r.key === "salzkammergut")?.coverSlug === "see-a"
+    && fv.summer.ideas.find((i) => i.key === "wasser")?.coverSlug === "see-a",
+    "Titelbild: nie der Spot einer Karte im Ersten Besuch; nur wenn kein anderer bleibt, doppelt");
+  // Geheimtipps als getarnte Einträge: nur ohne Pro, nur mit Tarnung aus dem Katalog, nie der echte Slug.
+  const tarn = buildExploreHome({ config, facts, shelves, cards, canSeePro: false, lockedTokens: new Map([["c", "locked-7"], ["d", "locked-9"]]) });
+  pruefe(tarn.summer.regions.find((r) => r.key === "salzkammergut")?.teaserSlugs.join() === "locked-7"
+    && tarn.summer.ideas.find((i) => i.key === "wasser")?.teaserSlugs[0] === "locked-7"
+    && !/pro-c|pro-d/.test(JSON.stringify(tarn)), "Gast: Geheimtipps nur als Tarnung (locked-N) in Region und Idee");
+  const wasserTarn = tarn.summer.ideas.find((i) => i.key === "wasser");
+  pruefe(wasserTarn != null && wasserTarn.teaserSlugs.length <= Math.min(MAX_TEASERS, wasserTarn.slugs.length) && wasserTarn.lockedCount === 2,
+    "Gast: nie mehr Geheimtipps im Raster als offene Spots daneben (höchstens 3), die Zahl zählt alle");
+  pruefe(tarn.summer.ideas.every((i) => i.tileSlug == null || !i.teaserSlugs.includes(i.tileSlug))
+    && tarn.summer.regions.every((r) => r.tileSlug == null || !r.teaserSlugs.includes(r.tileSlug)),
+    "Gast: das Bild der Kachel am Ende steht nicht schon im Raster");
+  pruefe(buildExploreHome({ config, facts, shelves, cards, canSeePro: true, lockedTokens: new Map([["c", "locked-7"]]) })
+    .summer.regions.every((r) => r.teaserSlugs.length === 0), "Pro: keine Tarnung, die Spots stehen offen in slugs");
   const viele = { ...config, ideas: Array.from({ length: 7 }, (_, n) => ({ ...config.ideas[3], key: `t${n}` })) };
   pruefe(buildExploreHome({ config: viele, facts, shelves, cards, canSeePro: false }).summer.ideas.length === MAX_IDEAS, "höchstens 4 Ideen");
 }

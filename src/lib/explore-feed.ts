@@ -18,6 +18,9 @@ export const FEED_SEASONS: readonly Season[] = ["summer", "winter"];
 export const MAX_IDEAS = 4;
 /** "Für deinen ersten Besuch" erscheint erst ab so vielen Spots der Saison. */
 export const MIN_FIRST_VISIT = 3;
+/** Höchstens so viele Geheimtipps stehen verschwommen in einer Region- oder Ideen-Liste, der Rest steckt in der
+ *  Kachel am Ende (Prüfung 15.12.2026: alle 23 hintereinander wirkten wie eine Wand aus Schlössern). */
+export const MAX_TEASERS = 3;
 
 /** Was der Server über jeden veröffentlichten Spot weiß. Enthält Pro-Spots: verlässt den Server nie roh. */
 export interface FeedSpotFact {
@@ -48,6 +51,13 @@ export interface HomeRegion {
   slugs: string[];
   /** Geheimtipps der Region in dieser Saison, die der Betrachter nicht öffnen darf. */
   lockedCount: number;
+  /** Dieselben Geheimtipps als getarnte Katalog-Einträge (`locked-N`), beste zuerst: unscharfe Vorschau, öffnen
+   *  den Pro-Hinweis. Nie Slug, Titel oder Foto. Mit Pro leer (dann stehen sie in `slugs`). Neu am 15.12.2026,
+   *  darum ein eigenes Feld: Ältere App-Fassungen lesen `slugs` und bekommen dort weiterhin nur offene Spots. */
+  teaserSlugs: string[];
+  /** Vorschau für die Kachel „+N weitere" am Ende: ein getarnter Eintrag, der NICHT im Raster steht, damit dasselbe
+   *  verschwommene Bild nicht zweimal auf der Seite steht. null, wenn es keinen gibt (dann ohne Bild). */
+  tileSlug: string | null;
 }
 
 export interface HomeIdea {
@@ -59,6 +69,10 @@ export interface HomeIdea {
   /** Nur bei kind "spots": die Spots der Idee in dieser Saison. */
   slugs: string[];
   lockedCount: number;
+  /** Wie HomeRegion.teaserSlugs. */
+  teaserSlugs: string[];
+  /** Wie HomeRegion.tileSlug. */
+  tileSlug: string | null;
 }
 
 export interface HomeSeason {
@@ -97,8 +111,10 @@ export function buildExploreHome(input: {
   /** Slugs der offenen Karten im Katalog (/explore). Nur sie dürfen im Feed stehen, sonst fehlt der App die Karte. */
   cards: Set<string>;
   canSeePro: boolean;
+  /** Ohne Pro: Spot-ID -> getarnter Katalog-Eintrag (`locked-N`) aus derselben Katalog-Fassung. */
+  lockedTokens?: Map<string, string>;
 }): ExploreHome {
-  const { config, facts, shelves, cards, canSeePro } = input;
+  const { config, facts, shelves, cards, canSeePro, lockedTokens } = input;
   const byId = new Map(facts.map((f) => [f.id, f]));
   const out = {} as ExploreHome;
 
@@ -121,6 +137,42 @@ export function buildExploreHome(input: {
       return f && !f.isPro && f.seasons.includes(season) && cards.has(f.slug) ? f.slug : null;
     };
 
+    // „Für deinen ersten Besuch" zuerst: Seine Spots stehen als eigene Karten im Feed. Kein Titelbild einer Region
+    // oder Idee darf denselben Spot zeigen, und keine zwei Kacheln dasselbe (Anton 15.12.2026: Flachgau und gleich
+    // darunter der Fuschlsee, zweimal dasselbe Foto). Wer zuerst kommt, behält sein Bild; die anderen nehmen den
+    // nächsten eigenen Spot. Gibt es keinen freien mehr, bleibt das gewählte Bild (lieber doppelt als keines).
+    let firstVisit: HomeSeason["firstVisit"] = null;
+    for (const idea of config.ideas) {
+      if (idea.placement !== "first_visit" || firstVisit || !idea.seasons.includes(season)) continue;
+      const slugs = idea.spotIds.map(freeSlug).filter((s): s is string => s !== null);
+      if (slugs.length >= MIN_FIRST_VISIT) firstVisit = { title: idea.title, slugs };
+    }
+    const taken = new Set<string>(firstVisit?.slugs ?? []);
+    const coverOf = (preferred: string | null, pool: string[]): string | null => {
+      const pick = (preferred && !taken.has(preferred) ? preferred : pool.find((s) => !taken.has(s))) ?? preferred ?? pool[0] ?? null;
+      if (pick) taken.add(pick);
+      return pick;
+    };
+
+    // Geheimtipps als getarnte Einträge, in der Rangfolge des Katalogs (er rankt sie unter ihrer Tarnung). Höchstens
+    // MAX_TEASERS und nie mehr als offene Spots daneben stehen: Bei einem offenen Spot (Tennengau im Winter) wären
+    // es sonst drei Schlösser neben einem Bild. Die übrigen zählt die Kachel am Ende.
+    const teasers = (list: FeedSpotFact[], openCount: number): { teaserSlugs: string[]; tileSlug: string | null } => {
+      if (canSeePro || !lockedTokens) return { teaserSlugs: [], tileSlug: null };
+      const tokens = ordered(list.filter((f) => f.isPro).flatMap((f) => {
+        const token = lockedTokens.get(f.id);
+        return token ? [{ ...f, slug: token }] : [];
+      })).map((f) => f.slug);
+      const n = Math.min(MAX_TEASERS, openCount);
+      return { teaserSlugs: tokens.slice(0, n), tileSlug: tokens[n] ?? null };
+    };
+    const sameRegion = (id: string | null): string[] => {
+      const area = id ? byId.get(id)?.area : null;
+      const key = area ? config.areaRegion[area] : undefined;
+      if (!key) return [];
+      return ordered(inSeason.filter((f) => !f.isPro && f.area && config.areaRegion[f.area] === key && open(f))).map((f) => f.slug);
+    };
+
     const regions: HomeRegion[] = [];
     for (const r of config.regions) {
       const members = inSeason.filter((f) => f.area && config.areaRegion[f.area] === r.key);
@@ -129,20 +181,20 @@ export function buildExploreHome(input: {
       // Eine Region ohne einen einzigen offenen Spot wäre für Gäste eine Seite nur aus Schlössern.
       if (visible.length === 0 || members.length < r.minSpots) continue;
       const slugs = visible.map((f) => f.slug);
-      const cover = freeSlug(season === "winter" ? r.coverWinter : r.coverSummer)
-        ?? visible.find((f) => !f.isPro)?.slug ?? null;
-      regions.push({ key: r.key, name: r.name, line: r.line, driveMinutes: r.driveMinutes, coverSlug: cover, slugs, lockedCount });
+      const cover = coverOf(
+        freeSlug(season === "winter" ? r.coverWinter : r.coverSummer),
+        visible.filter((f) => !f.isPro).map((f) => f.slug),
+      );
+      regions.push({
+        key: r.key, name: r.name, line: r.line, driveMinutes: r.driveMinutes, coverSlug: cover, slugs, lockedCount,
+        ...teasers(members, slugs.length),
+      });
     }
 
     const ideas: HomeIdea[] = [];
-    let firstVisit: HomeSeason["firstVisit"] = null;
     for (const idea of config.ideas) {
-      if (!idea.seasons.includes(season)) continue;
+      if (!idea.seasons.includes(season) || idea.placement === "first_visit") continue;
       const slugs = idea.spotIds.map(freeSlug).filter((s): s is string => s !== null);
-      if (idea.placement === "first_visit") {
-        if (!firstVisit && slugs.length >= MIN_FIRST_VISIT) firstVisit = { title: idea.title, slugs };
-        continue;
-      }
       if (idea.kind === "spots" && slugs.length === 0) continue;
       if (ideas.length >= MAX_IDEAS) continue;
       // Geheimtipps einer Idee = Pro-Spots ihrer Kategorien. Gäste sehen die Zahl, Pro sieht genau diese Spots
@@ -158,9 +210,12 @@ export function buildExploreHome(input: {
         kind: idea.kind,
         title: idea.title,
         line: idea.line,
-        coverSlug: freeSlug(idea.coverSpot) ?? slugs[0] ?? null,
+        // Touren und Events haben keine eigenen Spots: Ist ihr Bild schon vergeben, nehmen sie einen anderen offenen
+        // Spot aus derselben Region wie ihr eingetragenes Bild (Dom vergeben -> ein anderer Ort in der Stadt).
+        coverSlug: coverOf(freeSlug(idea.coverSpot), idea.kind === "spots" ? slugs : sameRegion(idea.coverSpot)),
         slugs: idea.kind === "spots" ? slugs : [],
         lockedCount,
+        ...(idea.kind === "spots" ? teasers(proOfIdea, slugs.length) : { teaserSlugs: [], tileSlug: null }),
       });
     }
 

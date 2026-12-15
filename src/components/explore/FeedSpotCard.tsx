@@ -16,12 +16,16 @@ export default function FeedSpotCard({
   grid = false,
   eager = false,
   from,
+  gate: context,
 }: {
   spot: SpotCardData;
   /** Im Raster füllt die Karte ihre Spalte, in einer Reihe hat sie eine feste Breite. */
   grid?: boolean;
   eager?: boolean;
   from: ProGateSurface;
+  /** Ort und Satz für den Pro-Hinweis, wenn die Karte auf einer Region- oder Ideen-Seite steht: „🤫 Tennengau" und
+   *  „Hier warten 10 Geheimtipps auf dich." statt des allgemeinen Satzes (Prüfung 15.12.2026). */
+  gate?: { label: string; subtitle: string };
 }) {
   const t = useTranslations("Explore");
   const gate = useProGate();
@@ -50,7 +54,14 @@ export default function FeedSpotCard({
     return (
       <button
         type="button"
-        onClick={() => gate.show({ previewUrl: spot.previewUrl, emoji: spot.emoji, label: t("lockedLabel"), from })}
+        onClick={() => gate.show({
+          previewUrl: spot.previewUrl,
+          emoji: spot.emoji,
+          label: context?.label ?? t("lockedLabel"),
+          subtitle: context?.subtitle,
+          from,
+        })}
+        // Oben bündig zur offenen Karte daneben hält button.sg-tap-card in globals.css, für alle Karten-Knöpfe.
         className={`sg-tap-card block cursor-pointer text-left ${width}`}
       >
         {card}
