@@ -29,7 +29,9 @@ import type { ExploreSelection } from "./ExploreShell";
 // Wie auf der bisherigen Karte: mittlere Stufe = erste Kartenreihe ganz im Bild, dann ganz auf.
 const DETENTS: Detent[] = [{ fits: '[data-sg="detent-anchor"]', fallback: 0.5 }, 1];
 const PEEK = { fits: '[data-sg="map-sheet-head"]', fallback: "calc(64px + var(--sg-nav-h))" };
-const FIT_GAP = 24;
+// Abstand der eingepassten Pins zur Sheet-Kante: halber Pin (18) + Zeile mit Mapbox-Logo und „i" (~26) + Luft.
+// Mit 24 lag ein Pin genau auf dem Logo (15.12.2026).
+const FIT_GAP = 52;
 // Salzburger Land [minLng, minLat, maxLng, maxLat]: Nur Pins darin bestimmen den Start-Ausschnitt.
 const LAND_BOX: [number, number, number, number] = [12.05, 46.93, 14.0, 48.06];
 

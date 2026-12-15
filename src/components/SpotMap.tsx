@@ -597,11 +597,12 @@ export default function SpotMap({
     map.on("moveend", recluster);
     map.on("resize", recluster);
     mapRef.current = map;
-    map.on("movestart", () => {
-      if (!autoFitting.current) lastAutoFit.current = null;
-    });
-    map.on("moveend", () => {
-      autoFitting.current = false;
+    // Die eigene Einpassung „verbraucht" die Markierung in ihrem movestart. Nicht erst bei moveend löschen: Bricht
+    // fitBounds eine laufende Bewegung ab, kommt deren moveend VOR dem neuen movestart (15.12.2026 gemessen).
+    map.on("movestart", (e) => {
+      const byHand = Boolean((e as { originalEvent?: unknown }).originalEvent);
+      if (autoFitting.current && !byHand) autoFitting.current = false;
+      else lastAutoFit.current = null;
     });
     return () => {
       clusterPool.current = [];
@@ -690,7 +691,10 @@ export default function SpotMap({
     reclusterRef.current();
     if (valid.length === 0 || skipFit) {
       if (valid.length) fittedOnce.current = true;
-      lastAutoFit.current = null;
+      // Nur leere Pins beenden das Nachpassen. Der wiederhergestellte Ausschnitt (skipFit) folgt direkt auf einen
+      // neuen Aufbau, dort ist lastAutoFit ohnehin leer; im Strict Mode (Doppel-Aufbau) stammt er von unserer eigenen
+      // Einpassung und soll mit dem gemessenen Rand nachgepasst werden.
+      if (valid.length === 0) lastAutoFit.current = null;
       return;
     }
     autoFitting.current = true;
