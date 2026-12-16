@@ -205,6 +205,9 @@ export default function BottomSheet({
     if (isDesktop || !vh) return;
     if (open) idxRef.current = initialDetent;
     const target = open ? snapY(steps[initialDetent]) : closedY;
+    // Vor der ersten Messung steht y auf dem Platzhalter 2000. Ein Sheet, das gleich offen erscheint, liefe von dort
+    // erst ein gutes Stück unsichtbar, bevor man etwas sieht (wie die Spot-Karte, 16.12.2026). Darum an der Unterkante starten.
+    if (y.get() > closedY) y.jump(closedY);
     // `live` schützt vor einem späten Fertig-Signal: Beim Öffnen hält das Aufräumen die Schließ-Animation an, und
     // deren onComplete kam danach noch und parkte das gerade aufgehende Sheet (unsichtbar, nur der verschwommene
     // Hintergrund blieb; live gemessen 15.12.2026 auf /events am Handy).
