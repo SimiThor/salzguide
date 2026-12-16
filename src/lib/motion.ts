@@ -10,7 +10,8 @@ export const SHEET_SPRING = { type: "spring" as const, duration: 0.42, bounce: 0
 /**
  * Übergabe zwischen zwei Sheets (Spot-Karte ↔ Ergebnisliste): Das kommende Sheet startet kurz nach dem gehenden.
  * Gemessen am Handy-Format (390 px, Prod-Bau, 15.12.2026): Schließen vorher 450 ms leere Karte und 1,06 s bis Ruhe,
- * jetzt 0 ms leer und ~0,55 s; Öffnen ~50 ms leer (Anlauf der Feder), ~0,49 s bis Ruhe. Größer macht eine Lücke,
+ * jetzt 0 ms leer und ~0,55 s; Öffnen 0 ms leer und ~0,48 s bis Ruhe, seit die Spot-Karte an der Unterkante startet
+ * statt am Platzhalter 2000 (16.12.2026, ohne Tab-Leiste auf der Karte gemessen). Größer macht eine Lücke,
  * kleiner lässt beide Sheets sichtbar aneinander vorbeifahren.
  */
 export const SHEET_HANDOFF_DELAY = 0.04;

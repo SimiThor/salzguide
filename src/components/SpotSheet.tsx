@@ -166,6 +166,10 @@ export default function SpotSheet({
     // sich ein Sheet, das man mitten im Rausfahren durch einen Marker-Tipp wieder
     // hochgeholt hat, nie mehr schließen.
     dismissed.current = false;
+    // Frisch geöffnet steht y noch auf dem Platzhalter von vor der Messung (2000). Von dort lief die Feder rund 190 ms
+    // unsichtbar unter dem Bildschirm, während das Ergebnis-Sheet schon weg war: ohne Tab-Leiste ein sichtbares Loch
+    // (16.12.2026). Darum an der Unterkante starten. Ein Spot-Wechsel (y steht schon oben) bleibt davon unberührt.
+    if (y.get() > closedY) y.jump(closedY);
     // Kurz nach dem Ergebnis-Sheet, das gerade Platz macht (Übergabe, lib/motion.ts).
     animate(y, restY, { ...TRANSITION, delay: SHEET_HANDOFF_DELAY });
     // eslint-disable-next-line react-hooks/exhaustive-deps
