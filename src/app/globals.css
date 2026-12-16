@@ -1602,10 +1602,16 @@ html[data-sg-os="desktop"] .sg-only-other {
 .sg-explore[data-season="winter"] [data-only="summer"] {
   display: none;
 }
-/* Karte am Handy offen: Die Seite darunter scrollt nicht mit. */
+/* Karte am Handy offen: Die Seite darunter scrollt nicht mit, und die Tab-Leiste ist weg, wie in der App
+   (Anton 16.12.2026). Zurück geht es über das X oben. --sg-nav-h schrumpft dafür auf den Home-Indicator: Sheet,
+   Peek-Messung und alles, was über der Leiste schwebt, rechnen mit diesem Wert und rücken so von selbst nach unten. */
 @media (max-width: 767px) {
   html:has(.sg-explore[data-view="map"]) {
     overflow: hidden;
+    --sg-nav-h: var(--sg-sab);
+  }
+  html:has(.sg-explore[data-view="map"]) [data-sg="bottom-nav"] {
+    display: none;
   }
 }
 /* Eine Reihe im Feed: am Handy zum Wischen (höchstens 8 Karten, Antons Regel gegen Überauswahl), ab md ein
