@@ -232,6 +232,11 @@ pruefe(isEmptySearch(EMPTY_SEARCH) && !isEmptySearch({ ...EMPTY_SEARCH, lockedCo
   pruefe(ids("adventzauber") === "e", "Event: deutscher Titel trifft auch in anderer Sprache");
   pruefe(ids("dom") === "d" && ids("am") === "d,a", "Event: kurze Wörter nur als Wortanfang, Highlight vorn");
   pruefe(ids("xyz") === "" && ids("") === "", "Event: nichts bei Unsinn");
+  // 0090-Etappe (Anton 17.12.2026): andere Namen für den Christkindlmarkt, nicht das Adventsingen.
+  pruefe(ids("weihnachtsmarkt") === "a,e" && ids("Weihnachtsmärkte") === "a,e", "Event: Weihnachtsmarkt findet Christkindlmarkt und Adventzauber");
+  pruefe(ids("christmas market") === "a,e" && ids("adventmarkt") === "a,e", "Event: Christmas market, Adventmarkt");
+  pruefe(ids("weihnachtsmarkt hellbrunn") === "e", "Event: Weihnachtsmarkt + Ort");
+  pruefe(parseEventQuery("weihnachtsmarkt heute", "de", "2026-12-14").pageFilter === null, "Seiten-Filter: Weihnachtsmarkt kann /events nicht filtern");
   const taeglich = [ev("m2", "Adventmarkt", { startsAt: "2026-12-16T09:00:00Z" }), ev("m1", "Adventmarkt", { startsAt: "2026-12-15T09:00:00Z" })];
   pruefe(matchSearchEvents(taeglich, "adventmarkt", 5, now).map((e) => e.id).join() === "m1", "Event: gleicher Titel nur einmal, der nächste Termin");
   pruefe(isEmptySearch({ ...EMPTY_SEARCH, events: [matchSearchEvents(list, "dom", 5, now)[0]] }) === false, "Event-Treffer zählt nicht als leer");

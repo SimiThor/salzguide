@@ -25,6 +25,8 @@ type Kind =
   | { t: "month"; from: string; to: string } // "MM-DD", hart
   | { t: "free" }
   | { t: "cat"; cat: EventCategory }
+  /** Andere Namen für dasselbe (weich): Ein Event passt, wenn EINES der Wörter darin steht. */
+  | { t: "alias"; anyOf: string[] }
   | { t: "intent" }
   | { t: "filler" };
 
@@ -43,6 +45,12 @@ const cat = (c: EventCategory): Kind => ({ t: "cat", cat: c });
 const XMAS: Kind = { t: "holiday", from: "12-24", to: "12-26" };
 const NYE: Kind = { t: "holiday", from: "12-31", to: "12-31" };
 const NEW_YEAR: Kind = { t: "holiday", from: "01-01", to: "01-01" };
+// Christkindlmarkt, Adventmarkt und Weihnachtsmarkt meinen dasselbe (Anton 17.12.2026: „weihnachtsmarkt“ fand die
+// Christkindlmärkte nicht). Gefaltet, als Teil des Titels oder Texts gesucht (hitShort/hitLong).
+const XMAS_MARKET: Kind = {
+  t: "alias",
+  anyOf: ["christkindlmarkt", "christkindlmarkte", "adventmarkt", "adventmarkte", "weihnachtsmarkt", "weihnachtsmarkte", "adventzauber", "sternadvent", "christmas market"],
+};
 
 /** Wörter je Sprache, schon gefaltet. Mehrwortige Wendungen mit Leerzeichen; CJK ohne, als Teil eines Wortes. */
 const WORDS: Record<string, [string[], Kind][]> = {
@@ -63,6 +71,7 @@ const WORDS: Record<string, [string[], Kind][]> = {
     [["sport", "sportlich"], cat("sport")],
     [["kinder", "kind", "kids", "familie", "familien", "familienfreundlich", "mit kindern"], cat("kids")],
     [["weihnachten", "heiligabend", "heilig abend", "christtag", "stefanitag"], XMAS],
+    [["weihnachtsmarkt", "weihnachtsmarkte", "weihnachtsmaerkte", "christkindlmarkt", "christkindlmarkte", "christkindlmaerkte", "adventmarkt", "adventmarkte", "adventmaerkte"], XMAS_MARKET],
     [["silvester", "jahreswechsel"], NYE],
     [["neujahr"], NEW_YEAR],
     [["event", "events", "veranstaltung", "veranstaltungen", "termine", "programm", "was ist los", "was geht", "was tun", "unternehmen"], INTENT],
@@ -84,6 +93,7 @@ const WORDS: Record<string, [string[], Kind][]> = {
     [["sport", "sports"], cat("sport")],
     [["kids", "children", "child", "family", "families", "family friendly"], cat("kids")],
     [["christmas", "xmas", "christmas eve", "christmas day", "boxing day"], XMAS],
+    [["christmas market", "christmas markets", "xmas market", "xmas markets", "advent market", "advent markets"], XMAS_MARKET],
     [["new years eve", "new year eve", "nye"], NYE],
     [["new years day", "new year"], NEW_YEAR],
     [["event", "events", "whats on", "what is on", "things to do", "what to do"], INTENT],
@@ -376,8 +386,9 @@ export interface EventQuery {
   /** Nur Events am Abend (ab 18 Uhr noch im Gang). */
   evening: boolean;
   free: boolean;
-  /** Weiche Wörter: Die Kategorie passt ODER eines der Wörter steht im Text. Alle müssen erfüllt sein. */
-  soft: { cats: EventCategory[]; range: DayRange | null; words: string[] }[];
+  /** Weiche Wörter: Die Kategorie passt ODER eines der Wörter steht im Text. Alle müssen erfüllt sein. Mit `anyOf`
+   *  (andere Namen für dasselbe) reicht eines dieser Wörter. */
+  soft: { cats: EventCategory[]; range: DayRange | null; words: string[]; anyOf?: string[] }[];
   /** Was als freier Text übrig bleibt (gefaltet), muss wie bisher im Event stehen. */
   rest: string[];
   /** Übrig für die Spot-Suche: ohne Zeit-, Event- und Füllwörter. Leer = für Spots nichts zu suchen. */
@@ -495,6 +506,12 @@ export function parseEventQuery(q: string, lang: string, todayKey: string): Even
         spotWords.push(phrase);
         pageCat = kind.cat;
         catCount++;
+        break;
+      case "alias":
+        soft.push({ cats: [], range: null, words: [], anyOf: kind.anyOf });
+        spotWords.push(phrase);
+        // /events kann danach nicht filtern: nie als Seiten-Filter anbieten.
+        hasSoftRange = true;
         break;
       case "intent":
       case "filler":
