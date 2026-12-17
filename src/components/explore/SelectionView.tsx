@@ -63,7 +63,11 @@ export default function SelectionView({
       </button>
       <h2 className="text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h2>
       <p className="mb-4 mt-1 text-[13px] font-medium text-muted">
-        {selection.kind === "search" && selection.pending ? "\u00a0" : t("resultCount", { count: spots.length })}
+        {/* Freie Spots und Geheimtipps getrennt, wie im Kopf der Karte und in der App (Anton 17.12.2026: „1 Spot · 5
+            Geheimtipps"): „6 Spots" versprach sechs offene, zu sehen ist einer. */}
+        {selection.kind === "search" && selection.pending
+          ? "\u00a0"
+          : `${t("resultCount", { count: openSpots.length })}${lockedSpots.length > 0 ? ` · ${t("secretsCount", { count: lockedSpots.length })}` : ""}`}
       </p>
       {selection.kind === "search" && selection.pending && (
         // Geteilter Link mit ?suche=: Die Treffer laden noch. Gerüst in der Form des Rasters, nie ein leerer Moment.
