@@ -75,6 +75,7 @@
     "push:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/push-check.ts",
     "osm:export": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/osm-pois-export.ts",
     "spot-create:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/spot-create-check.ts",
+    "search:words": "node scripts/search-words-check.mjs",
     "explore:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/explore-check.ts",
     "explore-api:check": "node --env-file=.env.local --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/lib/alias-hook.mjs scripts/explore-api-check.ts"
   },

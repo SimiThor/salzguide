@@ -302,7 +302,10 @@ export function searchEvents(
     const hit = (t: string) => hitShort(head, headWords, t) || hitLong(body, bodyWords, t);
     if (
       !query.soft.every(
-        (s) => s.cats.includes(e.category) || (s.range != null && overlaps(e, s.range)) || s.words.every(hit),
+        (s) =>
+          s.cats.includes(e.category) ||
+          (s.range != null && overlaps(e, s.range)) ||
+          (s.anyOf ? s.anyOf.some(hit) : s.words.every(hit)),
       )
     ) continue;
     if (!tokens.every(hit)) continue;
