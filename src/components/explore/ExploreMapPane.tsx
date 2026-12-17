@@ -9,7 +9,7 @@
 
 import { AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import type { Season } from "@/lib/season";
@@ -53,6 +53,7 @@ export default function ExploreMapPane({
   isPhone,
   onCloseMap,
   onOpenSearch,
+  spotRequest,
 }: {
   spots: ExploreSpot[];
   seasonSpots: ExploreSpot[];
@@ -71,6 +72,7 @@ export default function ExploreMapPane({
   onCloseMap: () => void;
   /** Suchfeld der Kartenansicht: Karte zu, Suche auf (mit dem Wort, das im Feld stand). */
   onOpenSearch: (q: string) => void;
+  spotRequest: { n: number; slug: string };
 }) {
   const t = useTranslations("Explore");
   const tc = useTranslations("Common");
@@ -113,6 +115,14 @@ export default function ExploreMapPane({
         .map((s) => ({ slug: s.slug, lat: s.lat as number, lng: s.lng as number, emoji: s.emoji, locked: s.locked, title: s.title })),
     [frozen, pinSpots],
   );
+
+  // Suche mit genau einem Treffer: dessen Vorschau öffnen (ExploreShell.requestSpot).
+  const handledSpot = useRef(spotRequest.n);
+  useEffect(() => {
+    if (spotRequest.n === handledSpot.current) return;
+    handledSpot.current = spotRequest.n;
+    openSpot(spotRequest.slug);
+  }, [spotRequest, openSpot]);
 
   // Karte am Handy zu: Vorschau mit schliessen, sonst stünde sie beim nächsten Öffnen noch da.
   useEffect(() => {
@@ -230,7 +240,12 @@ export default function ExploreMapPane({
     <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 px-4">
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{selectionTitle}</p>
-        <p className="mt-0.5 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+        {/* Freie Spots und Geheimtipps getrennt gezählt (Anton 17.12.2026): Auf der Karte stehen beide, „1 Spot" bei
+            sechs Pins verwirrte. */}
+        <p className="mt-0.5 text-[13px] font-medium text-muted">
+          {t("resultCount", { count: pinSpots.length - lockedPins.length })}
+          {lockedPins.length > 0 && ` · ${t("secretsCount", { count: lockedPins.length })}`}
+        </p>
       </div>
     </div>
   ) : (

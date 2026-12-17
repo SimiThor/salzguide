@@ -115,6 +115,9 @@ type ShellValue = {
   requestSearch: (q: string) => void;
   /** Die Karte liegt am Handy offen: Die Suche öffnet über ihr, Treffer bleiben auf der Karte. */
   onMap: boolean;
+  /** Einen Spot auf der Karte als Vorschau öffnen (Suche mit genau einem Treffer). `n` zählt hoch wie bei der Suche. */
+  spotRequest: { n: number; slug: string };
+  requestSpot: (slug: string) => void;
 };
 
 const Ctx = createContext<ShellValue | null>(null);
@@ -413,11 +416,18 @@ export default function ExploreShell({
     setSearchRequest((r) => ({ n: r.n + 1, q }));
   }, []);
 
+  // Genau ein Treffer und Suchen gedrückt: gleich die Vorschau dieses Spots auf der Karte, ohne Filter-Zwischenstufe
+  // „· 1 Spot" (Anton 17.12.2026, wie Apple Karten, App gleich).
+  const [spotRequest, setSpotRequest] = useState({ n: 0, slug: "" });
+  const requestSpot = useCallback((slug: string) => {
+    setSpotRequest((r) => ({ n: r.n + 1, slug }));
+  }, []);
+
   const showMap = mapView && isPhone;
 
   const value = useMemo<ShellValue>(
-    () => ({ season, setSeason, selection, select, openMap, searchRequest, requestSearch, onMap: showMap }),
-    [season, setSeason, selection, select, openMap, searchRequest, requestSearch, showMap],
+    () => ({ season, setSeason, selection, select, openMap, searchRequest, requestSearch, onMap: showMap, spotRequest, requestSpot }),
+    [season, setSeason, selection, select, openMap, searchRequest, requestSearch, showMap, spotRequest, requestSpot],
   );
 
   return (
@@ -469,6 +479,7 @@ export default function ExploreShell({
               isPhone={isPhone}
               onCloseMap={closeMap}
               onOpenSearch={requestSearch}
+              spotRequest={spotRequest}
             />
           )}
         </div>
