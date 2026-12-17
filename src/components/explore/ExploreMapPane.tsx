@@ -16,7 +16,7 @@ import type { Season } from "@/lib/season";
 import { SHEET_PEEK_VAR, useSheetPeek } from "@/lib/sheet-metrics";
 import { useViewportHeight } from "@/lib/viewport";
 import { useAi } from "@/components/ai/AiProvider";
-import { ChevronRight } from "@/components/icons";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import MobileSheet, { type Detent } from "@/components/MobileSheet";
 import SeasonPill from "@/components/SeasonPill";
 import SpotCard from "@/components/SpotCard";
@@ -73,6 +73,7 @@ export default function ExploreMapPane({
   onOpenSearch: (q: string) => void;
 }) {
   const t = useTranslations("Explore");
+  const tc = useTranslations("Common");
   const vh = useViewportHeight();
   const narrow = useNarrowMap();
   const sheetPeek = useSheetPeek();
@@ -172,6 +173,14 @@ export default function ExploreMapPane({
     return cat ? `${cat.emoji ? `${cat.emoji} ` : ""}${cat.title}` : "";
   }, [selection, categories, t]);
   const searchText = selection?.kind === "search" ? selection.q : "";
+  // Was im Suchfeld steht, wenn man aus dem Filter zurück in die Suche geht: das Suchwort bzw. der Kategoriename
+  // (ohne Emoji), wie in der App.
+  const filterTerm = useMemo(() => {
+    if (!selection) return "";
+    if (selection.kind === "search") return selection.q;
+    if (selection.kind === "list") return "";
+    return categories.find((c) => c.key === selection.key && c.season === selection.season)?.title ?? "";
+  }, [selection, categories]);
   const selectionKey = !selection ? "all" : selection.kind === "category" ? selection.key : selection.kind === "search" ? `q:${selection.q}` : "list";
 
   // Im Sheet zuerst die offenen Spots, die Geheimtipps danach: Die Karte zeigt alle, die Liste beginnt nie mit einer
@@ -211,6 +220,12 @@ export default function ExploreMapPane({
     closeSpot();
     onSelect(null);
   }, [closeSpot, onSelect]);
+  // Zurück in die Suche, mit dem Begriff im Feld (Tipp aufs Feld, und „‹" wenn der Filter auf der Karte entstand).
+  // Der Filter fällt dabei weg: Abbrechen führt auf die Karte ohne Filter (wie in der App).
+  const backToSearch = useCallback(() => {
+    clearSelection();
+    onOpenSearch(filterTerm);
+  }, [clearSelection, onOpenSearch, filterTerm]);
   const sheetHeader = selectionTitle != null ? (
     <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 px-4">
       <div className="min-w-0 flex-1">
@@ -255,27 +270,29 @@ export default function ExploreMapPane({
 
       {phoneMap && (
         <>
-          {/* Kopf der Kartenansicht wie in der App (Anton 15.12.2026, „Nur Suchfeld", „einheitlich"): X zurück zur Liste
-              und das Suchfeld, keine Kategorie-Leiste. Rechts bleibt Platz für die Karten-Knöpfe (Zoom, Standort). */}
+          {/* Kopf der Kartenansicht wie in der App (Anton 15.12.2026, „Nur Suchfeld", „einheitlich"): links X zurück
+              zur Liste, daneben das Suchfeld, keine Kategorie-Leiste. Mit Filter steht links „‹" statt X (sonst stünden
+              zwei × nebeneinander, Anton 17.12.2026, App gleich): zurück, woher der Filter kam, also in die Suche, oder
+              über „Karte" gekommen auf die Raster-Seite. Rechts bleibt Platz für die Karten-Knöpfe. */}
           <div className="pointer-events-none absolute left-3 right-14 top-[var(--sg-page-top)] z-10 flex items-center gap-2">
             <button
               type="button"
-              onClick={onCloseMap}
-              aria-label={t("showList")}
+              onClick={() => (selectionTitle != null && filterFromMap() ? backToSearch() : onCloseMap())}
+              aria-label={selectionTitle != null ? tc("back") : t("showList")}
               data-sg="map-list-button"
               className="sg-glass sg-native-tap pointer-events-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-transform active:scale-95"
             >
-              <CloseGlyph />
+              {selectionTitle != null ? <ChevronLeft className="h-6 w-6" /> : <CloseGlyph />}
             </button>
             {/* Suchfeld. Steht ein Filter, zeigt es ihn (Kategorie oder Suchwort) mit „×" daneben: × hebt ihn auf,
-                die Karte bleibt, wo sie ist. Ein Tipp aufs Feld öffnet die Suche (mit dem Suchwort, bei einer
-                Kategorie leer mit den Kategorien), Treffer bleiben auf der Karte. */}
+                die Karte bleibt, wo sie ist. Ein Tipp aufs Feld öffnet die Suche mit dem Begriff; neue Treffer bleiben
+                auf der Karte. */}
             <div
               className={`sg-glass pointer-events-auto flex h-11 min-w-0 flex-1 items-center rounded-full ${selectionTitle != null ? "pr-1" : ""}`}
             >
               <button
                 type="button"
-                onClick={() => onOpenSearch(searchText)}
+                onClick={selectionTitle != null ? backToSearch : () => onOpenSearch(searchText)}
                 aria-haspopup="dialog"
                 data-sg="map-search-field"
                 className={`sg-native-tap flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full pl-4 text-left text-[15px] transition active:opacity-60 ${selectionTitle != null ? "pr-1 font-medium text-ink" : "pr-4 text-muted"}`}
@@ -447,6 +464,12 @@ function subscribeNarrow(cb: () => void) {
 }
 function useNarrowMap() {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_MQ).matches, () => false);
+}
+
+/** Wurde der Filter auf der Karte gesetzt (ExploreShell merkt das im History-Eintrag)? Sonst kam man über „Karte"
+ *  von der Raster-Seite, und „‹" führt dorthin zurück. Beim Tipp gelesen, nicht beim Rendern. */
+function filterFromMap(): boolean {
+  return (window.history.state as { sgSelOnMap?: boolean } | null)?.sgSelOnMap === true;
 }
 
 /** Kleines „×" im grauen Kreis, wie das Löschen-Zeichen in iOS-Suchfeldern. */
