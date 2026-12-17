@@ -333,6 +333,7 @@
     "secretsLine": "Azok a helyek, amelyek mellett máskor csak elhajtanál. A Pro-val megmutatjuk őket.",
     "showMap": "Térkép",
     "showList": "Lista",
+    "clearFilter": "Szűrő törlése",
     "searchPlaceholder": "Mit keresel?",
     "searchCancel": "Mégse",
     "searchRecent": "Legutóbbi keresések",

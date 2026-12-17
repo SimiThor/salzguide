@@ -333,6 +333,7 @@
     "secretsLine": "Les spots devant lesquels tu passes sans les voir. Avec Pro, on te les montre.",
     "showMap": "Carte",
     "showList": "Liste",
+    "clearFilter": "Retirer le filtre",
     "searchPlaceholder": "Que cherches-tu ?",
     "searchCancel": "Annuler",
     "searchRecent": "Recherches récentes",

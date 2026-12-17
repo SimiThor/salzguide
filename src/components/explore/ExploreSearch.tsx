@@ -76,7 +76,10 @@ export default function ExploreHead({
 }) {
   const t = useTranslations("Explore");
   const locale = useLocale();
-  const { season, setSeason, select, searchRequest } = useExploreShell();
+  const { season, setSeason, select, searchRequest, onMap, requestSpot } = useExploreShell();
+  // Über der Karte geöffnet: Regionen und Ideen öffnen ihre Seite gleich als Karte, man bleibt in der Kartenansicht.
+  // Nur Seiten mit Entdecken-Karte (Region, Idee); Touren und Events haben ihre eigene Ansicht.
+  const mapHref = (href: string) => (onMap && /^\/(region|ideen)\//.test(href) ? `${href}?ansicht=karte` : href);
   const gate = useProGate();
   const ai = useAi();
   const [open, setOpen] = useState(false);
@@ -255,9 +258,31 @@ export default function ExploreHead({
   };
   const showAll = () => {
     remember();
-    select({ kind: "search", q: q.trim(), slugs: spotSlugs, lockedCount });
+    // Auf der Karte und genau ein Treffer: gleich seine Vorschau statt einer Karte mit einem einzigen Pin.
+    if (onMap && spotSlugs.length === 1) requestSpot(spotSlugs[0]);
+    else select({ kind: "search", q: q.trim(), slugs: spotSlugs, lockedCount });
     closeSearch();
   };
+  // Suchen-Taste, bevor die Treffer zum Feld da sind (schnell getippt): merken und wirken lassen, sobald sie kommen.
+  // Weitertippen hebt das auf. Sonst gälte die Taste den Treffern des halben Worts oder täte gar nichts.
+  const [enterFor, setEnterFor] = useState<string | null>(null);
+  const resultIsCurrent = (state.status === "done" || state.status === "offline") && searchCacheKey(state.q) === searchCacheKey(q.trim());
+  const submit = () => {
+    if (!resultIsCurrent) {
+      if (q.trim().length >= 2) setEnterFor(searchCacheKey(q.trim()));
+      return;
+    }
+    if (spotSlugs.length) showAll();
+  };
+  useEffect(() => {
+    if (enterFor == null || !resultIsCurrent) return;
+    const go = enterFor === searchCacheKey(q.trim()) && spotSlugs.length > 0;
+    void Promise.resolve().then(() => {
+      setEnterFor(null);
+      if (go) showAll();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur wenn die Treffer ankommen
+  }, [enterFor, resultIsCurrent]);
 
   const seasonLabels = {
     summer: t("summer"),
@@ -314,9 +339,12 @@ export default function ExploreHead({
                   autoComplete="off"
                   maxLength={60}
                   value={q}
-                  onChange={(e) => setQ(e.target.value)}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setEnterFor(null);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && spotSlugs.length) showAll();
+                    if (e.key === "Enter") submit();
                   }}
                   placeholder={t("searchPlaceholder")}
                   aria-controls={listId}
@@ -460,7 +488,7 @@ export default function ExploreHead({
                   {shownRegions.length > 0 && (
                     <Group title={t("searchRegions")}>
                       {shownRegions.map((r) => (
-                        <Link key={r.key} href={r.href} onClick={remember} className={row}>
+                        <Link key={r.key} href={mapHref(r.href)} onClick={remember} className={row}>
                           <RowIcon emoji="📍" />
                           <span className="text-[15px] font-medium text-ink">{r.name}</span>
                         </Link>
@@ -470,7 +498,7 @@ export default function ExploreHead({
                   {shownIdeas.length > 0 && (
                     <Group title={t("feedIdeas")}>
                       {shownIdeas.map((i) => (
-                        <Link key={i.key} href={i.href} onClick={remember} className={row}>
+                        <Link key={i.key} href={mapHref(i.href)} onClick={remember} className={row}>
                           <RowIcon emoji={i.emoji ?? "✨"} />
                           <span className="text-[15px] font-medium text-ink">{i.name}</span>
                         </Link>

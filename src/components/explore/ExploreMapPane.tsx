@@ -9,7 +9,7 @@
 
 import { AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@/i18n/navigation";
 import type { ExploreCategory, ExploreSpot } from "@/lib/spots";
 import type { Season } from "@/lib/season";
@@ -53,6 +53,7 @@ export default function ExploreMapPane({
   isPhone,
   onCloseMap,
   onOpenSearch,
+  spotRequest,
 }: {
   spots: ExploreSpot[];
   seasonSpots: ExploreSpot[];
@@ -71,8 +72,10 @@ export default function ExploreMapPane({
   onCloseMap: () => void;
   /** Suchfeld der Kartenansicht: Karte zu, Suche auf (mit dem Wort, das im Feld stand). */
   onOpenSearch: (q: string) => void;
+  spotRequest: { n: number; slug: string };
 }) {
   const t = useTranslations("Explore");
+  const tc = useTranslations("Common");
   const vh = useViewportHeight();
   const narrow = useNarrowMap();
   const sheetPeek = useSheetPeek();
@@ -112,6 +115,14 @@ export default function ExploreMapPane({
         .map((s) => ({ slug: s.slug, lat: s.lat as number, lng: s.lng as number, emoji: s.emoji, locked: s.locked, title: s.title })),
     [frozen, pinSpots],
   );
+
+  // Suche mit genau einem Treffer: dessen Vorschau öffnen (ExploreShell.requestSpot).
+  const handledSpot = useRef(spotRequest.n);
+  useEffect(() => {
+    if (spotRequest.n === handledSpot.current) return;
+    handledSpot.current = spotRequest.n;
+    openSpot(spotRequest.slug);
+  }, [spotRequest, openSpot]);
 
   // Karte am Handy zu: Vorschau mit schliessen, sonst stünde sie beim nächsten Öffnen noch da.
   useEffect(() => {
@@ -172,6 +183,14 @@ export default function ExploreMapPane({
     return cat ? `${cat.emoji ? `${cat.emoji} ` : ""}${cat.title}` : "";
   }, [selection, categories, t]);
   const searchText = selection?.kind === "search" ? selection.q : "";
+  // Was im Suchfeld steht, wenn man aus dem Filter zurück in die Suche geht: das Suchwort bzw. der Kategoriename
+  // (ohne Emoji), wie in der App.
+  const filterTerm = useMemo(() => {
+    if (!selection) return "";
+    if (selection.kind === "search") return selection.q;
+    if (selection.kind === "list") return "";
+    return categories.find((c) => c.key === selection.key && c.season === selection.season)?.title ?? "";
+  }, [selection, categories]);
   const selectionKey = !selection ? "all" : selection.kind === "category" ? selection.key : selection.kind === "search" ? `q:${selection.q}` : "list";
 
   // Im Sheet zuerst die offenen Spots, die Geheimtipps danach: Die Karte zeigt alle, die Liste beginnt nie mit einer
@@ -205,24 +224,28 @@ export default function ExploreMapPane({
   const lockedPins = useMemo(() => pinSpots.filter((s) => s.locked), [pinSpots]);
 
   // Kopf des Sheets. Ohne Auswahl: Anzahl und EIN Saison-Schalter (nie über der Karte, Anton 14.12.2026). Mit Auswahl
-  // (Kategorie oder Suche): „‹" und was gezeigt wird, wie eine Seite in der App. Keine Kategorie-Zeile mehr: Kategorien
-  // wählt man in der Suche, gewechselt wird über „‹" (Anton 15.12.2026, Web und App gleich, kein falsches „Alle").
+  // (Kategorie oder Suche): was gezeigt wird und wie viele. Aufgehoben wird sie EINMAL, im Suchfeld oben („×"), wie in
+  // Apple Karten (Anton 17.12.2026, Web und App gleich): kein zweiter Weg im Sheet.
+  const clearSelection = useCallback(() => {
+    closeSpot();
+    onSelect(null);
+  }, [closeSpot, onSelect]);
+  // Zurück in die Suche, mit dem Begriff im Feld (Tipp aufs Feld, und „‹" wenn der Filter auf der Karte entstand).
+  // Der Filter fällt dabei weg: Abbrechen führt auf die Karte ohne Filter (wie in der App).
+  const backToSearch = useCallback(() => {
+    clearSelection();
+    onOpenSearch(filterTerm);
+  }, [clearSelection, onOpenSearch, filterTerm]);
   const sheetHeader = selectionTitle != null ? (
-    <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 pl-2 pr-4">
-      <button
-        type="button"
-        aria-label={t("backToExplore")}
-        onClick={() => {
-          closeSpot();
-          onSelect(null);
-        }}
-        className="sg-hit flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-accent transition-transform active:scale-95"
-      >
-        <ChevronLeft className="h-6 w-6" />
-      </button>
+    <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 px-4">
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{selectionTitle}</p>
-        <p className="mt-0.5 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
+        {/* Freie Spots und Geheimtipps getrennt gezählt (Anton 17.12.2026): Auf der Karte stehen beide, „1 Spot" bei
+            sechs Pins verwirrte. */}
+        <p className="mt-0.5 text-[13px] font-medium text-muted">
+          {t("resultCount", { count: pinSpots.length - lockedPins.length })}
+          {lockedPins.length > 0 && ` · ${t("secretsCount", { count: lockedPins.length })}`}
+        </p>
       </div>
     </div>
   ) : (
@@ -262,28 +285,48 @@ export default function ExploreMapPane({
 
       {phoneMap && (
         <>
-          {/* Kopf der Kartenansicht wie in der App (Anton 15.12.2026, „Nur Suchfeld", „einheitlich"): X zurück zur Liste
-              und das Suchfeld, keine Kategorie-Leiste. Rechts bleibt Platz für die Karten-Knöpfe (Zoom, Standort). */}
+          {/* Kopf der Kartenansicht wie in der App (Anton 15.12.2026, „Nur Suchfeld", „einheitlich"): links X zurück
+              zur Liste, daneben das Suchfeld, keine Kategorie-Leiste. Mit Filter steht links „‹" statt X (sonst stünden
+              zwei × nebeneinander, Anton 17.12.2026, App gleich): zurück, woher der Filter kam, also in die Suche, oder
+              über „Karte" gekommen auf die Raster-Seite. Rechts bleibt Platz für die Karten-Knöpfe. */}
           <div className="pointer-events-none absolute left-3 right-14 top-[var(--sg-page-top)] z-10 flex items-center gap-2">
             <button
               type="button"
-              onClick={onCloseMap}
-              aria-label={t("showList")}
+              onClick={() => (selectionTitle != null && filterFromMap() ? backToSearch() : onCloseMap())}
+              aria-label={selectionTitle != null ? tc("back") : t("showList")}
               data-sg="map-list-button"
               className="sg-glass sg-native-tap pointer-events-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-transform active:scale-95"
             >
-              <CloseGlyph />
+              {selectionTitle != null ? <ChevronLeft className="h-6 w-6" /> : <CloseGlyph />}
             </button>
-            <button
-              type="button"
-              onClick={() => onOpenSearch(searchText)}
-              aria-haspopup="dialog"
-              data-sg="map-search-field"
-              className={`sg-glass sg-native-tap pointer-events-auto flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full px-4 text-left text-[15px] transition active:scale-[0.98] ${searchText ? "text-ink" : "text-muted"}`}
+            {/* Suchfeld. Steht ein Filter, zeigt es ihn (Kategorie oder Suchwort) mit „×" daneben: × hebt ihn auf,
+                die Karte bleibt, wo sie ist. Ein Tipp aufs Feld öffnet die Suche mit dem Begriff; neue Treffer bleiben
+                auf der Karte. */}
+            <div
+              className={`sg-glass pointer-events-auto flex h-11 min-w-0 flex-1 items-center rounded-full ${selectionTitle != null ? "pr-1" : ""}`}
             >
-              <SearchGlyph />
-              <span className="truncate">{searchText || t("searchPlaceholder")}</span>
-            </button>
+              <button
+                type="button"
+                onClick={selectionTitle != null ? backToSearch : () => onOpenSearch(searchText)}
+                aria-haspopup="dialog"
+                data-sg="map-search-field"
+                className={`sg-native-tap flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full pl-4 text-left text-[15px] transition active:opacity-60 ${selectionTitle != null ? "pr-1 font-medium text-ink" : "pr-4 text-muted"}`}
+              >
+                <SearchGlyph />
+                <span className="truncate">{selectionTitle || t("searchPlaceholder")}</span>
+              </button>
+              {selectionTitle != null && (
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  aria-label={t("clearFilter")}
+                  data-sg="map-filter-clear"
+                  className="sg-hit flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-transform active:scale-90"
+                >
+                  <ClearGlyph />
+                </button>
+              )}
+            </div>
           </div>
           <MobileSheet hide={previewSpot != null && !dismissing} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
             {rows.length > 0 ? (
@@ -436,6 +479,22 @@ function subscribeNarrow(cb: () => void) {
 }
 function useNarrowMap() {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_MQ).matches, () => false);
+}
+
+/** Wurde der Filter auf der Karte gesetzt (ExploreShell merkt das im History-Eintrag)? Sonst kam man über „Karte"
+ *  von der Raster-Seite, und „‹" führt dorthin zurück. Beim Tipp gelesen, nicht beim Rendern. */
+function filterFromMap(): boolean {
+  return (window.history.state as { sgSelOnMap?: boolean } | null)?.sgSelOnMap === true;
+}
+
+/** Kleines „×" im grauen Kreis, wie das Löschen-Zeichen in iOS-Suchfeldern. */
+function ClearGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden>
+      <circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.35" />
+      <path d="m9 9 6 6M15 9l-6 6" stroke="white" strokeWidth={1.8} strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function CloseGlyph() {
