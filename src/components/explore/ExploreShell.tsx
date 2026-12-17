@@ -9,8 +9,9 @@
 //   Die Pins folgen den Karten, die gerade im Bild stehen ([data-pins] im Feed).
 // - Eine Auswahl (Kategorie aus der Suche, alle Treffer einer Suche, eine ganze Reihe) steht in der Adresse
 //   (?kategorie=, ?suche=, ?liste=): Browser-Zurück und „‹" führen gleich zurück, ein geteilter Link öffnet dieselbe
-//   Ansicht. Wie in der App ist sie eine eigene Seite: Auf der Karte steht oben im Sheet, was gezeigt wird, mit „‹",
-//   keine Kategorie-Zeile daneben (Anton 15.12.2026, Web und App gleich).
+//   Ansicht. Die Suche bleibt, wo sie geöffnet wurde (Anton 17.12.2026, Web und App gleich): Aus der Liste zeigt eine
+//   Kategorie ihre Raster-Seite, auf der Karte bleibt die Karte stehen und zeigt nur noch die Treffer. Was gefiltert
+//   ist, steht dann im Suchfeld der Karte, mit „×" zum Aufheben.
 //
 // Die Saison wählt der Besucher. Der Server liefert BEIDE Saisonen aus, CSS blendet die andere aus
 // (data-season, globals.css „ENTDECKEN"). Welche zu sehen ist, weiss der Server schon (Cookie, initialSeason):
@@ -41,7 +42,8 @@ import SelectionView from "./SelectionView";
 
 /** Die Auswahl in der Adresse. Werte sind Schlüssel bzw. der Suchtext, nie Slugs (die stehen im History-Eintrag). */
 const SEL_PARAMS = ["kategorie", "suche", "liste"] as const;
-type HistoryState = { sgSel?: ExploreSelection | null; sgSelPushed?: boolean } | null;
+/** sgSelOnMap: Die Auswahl wurde auf der Karte gesetzt. „×" führt dann per Zurück auf die Karte ohne Filter. */
+type HistoryState = { sgSel?: ExploreSelection | null; sgSelPushed?: boolean; sgSelOnMap?: boolean } | null;
 
 function selectionUrl(sel: ExploreSelection | null): URL {
   const url = new URL(window.location.href);
@@ -59,7 +61,7 @@ function selectionUrl(sel: ExploreSelection | null): URL {
 type OwnState = NonNullable<HistoryState> & { sgMap?: boolean; sgMapFrom?: string };
 function ownState(extra: OwnState): OwnState {
   const cur = (window.history.state ?? {}) as OwnState;
-  return { sgSel: cur.sgSel, sgSelPushed: cur.sgSelPushed, sgMap: cur.sgMap, sgMapFrom: cur.sgMapFrom, ...extra };
+  return { sgSel: cur.sgSel, sgSelPushed: cur.sgSelPushed, sgSelOnMap: cur.sgSelOnMap, sgMap: cur.sgMap, sgMapFrom: cur.sgMapFrom, ...extra };
 }
 const selectionId = (sel: ExploreSelection | null) =>
   !sel ? "" : sel.kind === "category" ? `c:${sel.season}:${sel.key}` : sel.kind === "search" ? `s:${sel.q}:${sel.pending ? 1 : 0}` : `l:${sel.title}`;
@@ -111,6 +113,8 @@ type ShellValue = {
   /** Suche öffnen, von aussen (Suchfeld der Kartenansicht). `n` zählt hoch, damit jeder Tipp ankommt. */
   searchRequest: { n: number; q: string };
   requestSearch: (q: string) => void;
+  /** Die Karte liegt am Handy offen: Die Suche öffnet über ihr, Treffer bleiben auf der Karte. */
+  onMap: boolean;
 };
 
 const Ctx = createContext<ShellValue | null>(null);
@@ -258,11 +262,13 @@ export default function ExploreShell({
         setSeasonState(s.season);
         writeStoredSeason(s.season);
       }
+      const onMap = mapView && isPhone;
       if (s) {
         const url = selectionUrl(s);
         if (state.sgSel) window.history.replaceState(ownState({ sgSel: s }), "", url);
-        else window.history.pushState({ sgSel: s, sgSelPushed: true }, "", url);
-      } else if (state.sgSelPushed && !(mapView && isPhone)) {
+        else window.history.pushState({ sgSel: s, sgSelPushed: true, sgSelOnMap: onMap || undefined }, "", url);
+      } else if (state.sgSelPushed && (!onMap || state.sgSelOnMap)) {
+        // Auf der Karte gesetzt und auf der Karte aufgehoben: Der Eintrag davor ist die Karte ohne Filter.
         window.history.back();
       } else {
         window.history.replaceState(ownState({ sgSel: null, sgSelPushed: undefined }), "", selectionUrl(null));
@@ -399,22 +405,20 @@ export default function ExploreShell({
     return () => ro.disconnect();
   }, [mapReady]);
 
-  // Suchfeld der Kartenansicht (wie in der App, Anton 15.12.2026): Karte zu, Suche über der Liste auf.
+  // Suchfeld der Kartenansicht: Die Suche legt sich über die Karte, die Karte bleibt darunter stehen. Eine gewählte
+  // Kategorie oder „Alle zeigen" filtert dann die Pins, statt zur Liste zu wechseln (Anton 17.12.2026: „je nachdem,
+  // wo man sich gerade befindet"). Abbrechen führt auf die Karte zurück, nicht auf die Startseite.
   const [searchRequest, setSearchRequest] = useState({ n: 0, q: "" });
-  const requestSearch = useCallback(
-    (q: string) => {
-      closeMap();
-      setSearchRequest((r) => ({ n: r.n + 1, q }));
-    },
-    [closeMap],
-  );
-
-  const value = useMemo<ShellValue>(
-    () => ({ season, setSeason, selection, select, openMap, searchRequest, requestSearch }),
-    [season, setSeason, selection, select, openMap, searchRequest, requestSearch],
-  );
+  const requestSearch = useCallback((q: string) => {
+    setSearchRequest((r) => ({ n: r.n + 1, q }));
+  }, []);
 
   const showMap = mapView && isPhone;
+
+  const value = useMemo<ShellValue>(
+    () => ({ season, setSeason, selection, select, openMap, searchRequest, requestSearch, onMap: showMap }),
+    [season, setSeason, selection, select, openMap, searchRequest, requestSearch, showMap],
+  );
 
   return (
     <Ctx.Provider value={value}>

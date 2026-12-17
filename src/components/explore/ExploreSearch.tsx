@@ -76,7 +76,10 @@ export default function ExploreHead({
 }) {
   const t = useTranslations("Explore");
   const locale = useLocale();
-  const { season, setSeason, select, searchRequest } = useExploreShell();
+  const { season, setSeason, select, searchRequest, onMap } = useExploreShell();
+  // Über der Karte geöffnet: Regionen und Ideen öffnen ihre Seite gleich als Karte, man bleibt in der Kartenansicht.
+  // Nur Seiten mit Entdecken-Karte (Region, Idee); Touren und Events haben ihre eigene Ansicht.
+  const mapHref = (href: string) => (onMap && /^\/(region|ideen)\//.test(href) ? `${href}?ansicht=karte` : href);
   const gate = useProGate();
   const ai = useAi();
   const [open, setOpen] = useState(false);
@@ -460,7 +463,7 @@ export default function ExploreHead({
                   {shownRegions.length > 0 && (
                     <Group title={t("searchRegions")}>
                       {shownRegions.map((r) => (
-                        <Link key={r.key} href={r.href} onClick={remember} className={row}>
+                        <Link key={r.key} href={mapHref(r.href)} onClick={remember} className={row}>
                           <RowIcon emoji="📍" />
                           <span className="text-[15px] font-medium text-ink">{r.name}</span>
                         </Link>
@@ -470,7 +473,7 @@ export default function ExploreHead({
                   {shownIdeas.length > 0 && (
                     <Group title={t("feedIdeas")}>
                       {shownIdeas.map((i) => (
-                        <Link key={i.key} href={i.href} onClick={remember} className={row}>
+                        <Link key={i.key} href={mapHref(i.href)} onClick={remember} className={row}>
                           <RowIcon emoji={i.emoji ?? "✨"} />
                           <span className="text-[15px] font-medium text-ink">{i.name}</span>
                         </Link>

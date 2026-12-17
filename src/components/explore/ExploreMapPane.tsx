@@ -16,7 +16,7 @@ import type { Season } from "@/lib/season";
 import { SHEET_PEEK_VAR, useSheetPeek } from "@/lib/sheet-metrics";
 import { useViewportHeight } from "@/lib/viewport";
 import { useAi } from "@/components/ai/AiProvider";
-import { ChevronLeft, ChevronRight } from "@/components/icons";
+import { ChevronRight } from "@/components/icons";
 import MobileSheet, { type Detent } from "@/components/MobileSheet";
 import SeasonPill from "@/components/SeasonPill";
 import SpotCard from "@/components/SpotCard";
@@ -205,21 +205,14 @@ export default function ExploreMapPane({
   const lockedPins = useMemo(() => pinSpots.filter((s) => s.locked), [pinSpots]);
 
   // Kopf des Sheets. Ohne Auswahl: Anzahl und EIN Saison-Schalter (nie über der Karte, Anton 14.12.2026). Mit Auswahl
-  // (Kategorie oder Suche): „‹" und was gezeigt wird, wie eine Seite in der App. Keine Kategorie-Zeile mehr: Kategorien
-  // wählt man in der Suche, gewechselt wird über „‹" (Anton 15.12.2026, Web und App gleich, kein falsches „Alle").
+  // (Kategorie oder Suche): was gezeigt wird und wie viele. Aufgehoben wird sie EINMAL, im Suchfeld oben („×"), wie in
+  // Apple Karten (Anton 17.12.2026, Web und App gleich): kein zweiter Weg im Sheet.
+  const clearSelection = useCallback(() => {
+    closeSpot();
+    onSelect(null);
+  }, [closeSpot, onSelect]);
   const sheetHeader = selectionTitle != null ? (
-    <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 pl-2 pr-4">
-      <button
-        type="button"
-        aria-label={t("backToExplore")}
-        onClick={() => {
-          closeSpot();
-          onSelect(null);
-        }}
-        className="sg-hit flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-accent transition-transform active:scale-95"
-      >
-        <ChevronLeft className="h-6 w-6" />
-      </button>
+    <div data-sg="map-sheet-head" className="mb-3 flex items-center gap-1 px-4">
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{selectionTitle}</p>
         <p className="mt-0.5 text-[13px] font-medium text-muted">{t("resultCount", { count: pinSpots.length })}</p>
@@ -274,16 +267,34 @@ export default function ExploreMapPane({
             >
               <CloseGlyph />
             </button>
-            <button
-              type="button"
-              onClick={() => onOpenSearch(searchText)}
-              aria-haspopup="dialog"
-              data-sg="map-search-field"
-              className={`sg-glass sg-native-tap pointer-events-auto flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full px-4 text-left text-[15px] transition active:scale-[0.98] ${searchText ? "text-ink" : "text-muted"}`}
+            {/* Suchfeld. Steht ein Filter, zeigt es ihn (Kategorie oder Suchwort) mit „×" daneben: × hebt ihn auf,
+                die Karte bleibt, wo sie ist. Ein Tipp aufs Feld öffnet die Suche (mit dem Suchwort, bei einer
+                Kategorie leer mit den Kategorien), Treffer bleiben auf der Karte. */}
+            <div
+              className={`sg-glass pointer-events-auto flex h-11 min-w-0 flex-1 items-center rounded-full ${selectionTitle != null ? "pr-1" : ""}`}
             >
-              <SearchGlyph />
-              <span className="truncate">{searchText || t("searchPlaceholder")}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => onOpenSearch(searchText)}
+                aria-haspopup="dialog"
+                data-sg="map-search-field"
+                className={`sg-native-tap flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full pl-4 text-left text-[15px] transition active:opacity-60 ${selectionTitle != null ? "pr-1 font-medium text-ink" : "pr-4 text-muted"}`}
+              >
+                <SearchGlyph />
+                <span className="truncate">{selectionTitle || t("searchPlaceholder")}</span>
+              </button>
+              {selectionTitle != null && (
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  aria-label={t("clearFilter")}
+                  data-sg="map-filter-clear"
+                  className="sg-hit flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-transform active:scale-90"
+                >
+                  <ClearGlyph />
+                </button>
+              )}
+            </div>
           </div>
           <MobileSheet hide={previewSpot != null && !dismissing} peek={PEEK} detents={DETENTS} header={sheetHeader} contentKey={`${season}:${pinSlugs.length}:${selectionKey}`}>
             {rows.length > 0 ? (
@@ -436,6 +447,16 @@ function subscribeNarrow(cb: () => void) {
 }
 function useNarrowMap() {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_MQ).matches, () => false);
+}
+
+/** Kleines „×" im grauen Kreis, wie das Löschen-Zeichen in iOS-Suchfeldern. */
+function ClearGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden>
+      <circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.35" />
+      <path d="m9 9 6 6M15 9l-6 6" stroke="white" strokeWidth={1.8} strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function CloseGlyph() {
