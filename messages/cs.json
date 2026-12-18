@@ -344,6 +344,8 @@
     "searchRegions": "Regiony",
     "searchLocked": "{count, plural, one {# tajný tip sem pasuje} few {# tajné tipy sem pasují} other {# tajných tipů sem pasuje}}",
     "searchNone": "Nic jsme nenašli.",
+    "searchOtherSeason": "{season, select, summer {V létě k tomu najdeš spoty.} other {V zimě k tomu najdeš spoty.}}",
+    "searchShowSeason": "{season, select, summer {Zobrazit léto} other {Zobrazit zimu}}",
     "searchAskToni": "Zeptej se Toniho",
     "searchAll": "Zobrazit všech {count}",
     "searchResultsFor": "„{q}“",

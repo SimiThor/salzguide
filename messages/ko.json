@@ -344,6 +344,8 @@
     "searchRegions": "지역",
     "searchLocked": "{count, plural, other {어울리는 비밀 스팟 #개}}",
     "searchNone": "찾은 결과가 없어요.",
+    "searchOtherSeason": "{season, select, summer {여름에는 관련 스팟이 있어요.} other {겨울에는 관련 스팟이 있어요.}}",
+    "searchShowSeason": "{season, select, summer {여름 보기} other {겨울 보기}}",
     "searchAskToni": "Toni에게 물어보기",
     "searchAll": "{count}개 모두 보기",
     "searchResultsFor": "“{q}”",

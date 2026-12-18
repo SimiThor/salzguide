@@ -344,6 +344,8 @@
     "searchRegions": "Regioni",
     "searchLocked": "{count, plural, one {# spot segreto in tema} other {# spot segreti in tema}}",
     "searchNone": "Non abbiamo trovato nulla.",
+    "searchOtherSeason": "{season, select, summer {In estate ci sono spot per questo.} other {In inverno ci sono spot per questo.}}",
+    "searchShowSeason": "{season, select, summer {Mostra l'estate} other {Mostra l'inverno}}",
     "searchAskToni": "Chiedi a Toni",
     "searchAll": "Mostra tutti e {count}",
     "searchResultsFor": "«{q}»",

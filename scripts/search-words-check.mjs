@@ -10,7 +10,7 @@ const base = (process.argv.find((a) => a.startsWith("--base=")) ?? "--base=https
 
 // [Suchwort, Saison, Erwartung]. Erwartungen: cat (Kategorie dabei), region, idea, spots (mind. so viele freie Spots),
 // locked (mind. so viele Geheimtipps), hits (Spots ODER Geheimtipps), eventsLike (mind. so viele Events wie das
-// Vergleichswort, denn Events gibt es nur zu ihrer Zeit).
+// Vergleichswort, denn Events gibt es nur zu ihrer Zeit), otherSeason (leer, mit Hinweis auf die andere Saison).
 const CASES = [
   // Winter: Ski, Hütten, Wetter
   ["skifahren", "winter", { cat: "action" }],
@@ -28,6 +28,10 @@ const CASES = [
   ["geheimtipp", "winter", { locked: 1 }],
   ["geheimtipps", "winter", { locked: 1 }],
   ["weihnachtsmarkt", "winter", { eventsLike: "christkindlmarkt" }],
+  // Baden im Winter = Therme; was es nur im Sommer gibt, bietet den Sommer an (Anton 18.12.2026)
+  ["schwimmen", "winter", { spots: 1 }],
+  ["baden", "winter", { spots: 1 }],
+  ["badesee", "winter", { otherSeason: "summer" }],
   ["gastein", "winter", { region: "pongau" }],
   ["salzburg stadt", "winter", { region: "stadt" }],
   ["wasserfal", "winter", { spots: 1 }],
@@ -46,6 +50,7 @@ const CASES = [
   ["pinzgau", "summer", { region: "pinzgau" }],
   ["zell am see", "summer", { region: "pinzgau" }],
   ["geheimtipp", "summer", { locked: 1 }],
+  ["skifahren", "summer", { otherSeason: "winter" }],
   // Englisch in der deutschen Oberfläche
   ["lake", "summer", { cat: "lakes" }],
   ["hiking", "summer", { cat: "hike-ez" }],
@@ -76,6 +81,7 @@ for (const [q, season, want] of CASES) {
   if (want.idea && !r.ideas?.includes(want.idea)) problems.push(`Idee ${want.idea} fehlt`);
   if (want.spots && spots < want.spots) problems.push(`nur ${spots} Spots`);
   if (want.locked && locked < want.locked) problems.push(`nur ${locked} Geheimtipps`);
+  if (want.otherSeason && r.otherSeason !== want.otherSeason) problems.push(`kein Hinweis auf ${want.otherSeason}`);
   if (want.eventsLike) {
     const ref = (await search(want.eventsLike, season)).events?.length ?? 0;
     if ((r.events?.length ?? 0) < ref) problems.push(`${r.events?.length ?? 0} Events statt ${ref} wie „${want.eventsLike}“`);

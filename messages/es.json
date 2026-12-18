@@ -344,6 +344,8 @@
     "searchRegions": "Regiones",
     "searchLocked": "{count, plural, one {# lugar secreto encaja} other {# lugares secretos encajan}}",
     "searchNone": "No hemos encontrado nada.",
+    "searchOtherSeason": "{season, select, summer {Hay lugares para esto en verano.} other {Hay lugares para esto en invierno.}}",
+    "searchShowSeason": "{season, select, summer {Ver verano} other {Ver invierno}}",
     "searchAskToni": "Pregunta a Toni",
     "searchAll": "Ver los {count}",
     "searchResultsFor": "«{q}»",
