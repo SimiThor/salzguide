@@ -387,6 +387,8 @@
     "searchRegions": "Regionen",
     "searchLocked": "{count, plural, one {# Geheimtipp passt dazu} other {# Geheimtipps passen dazu}}",
     "searchNone": "Dazu haben wir nichts gefunden.",
+    "searchOtherSeason": "{season, select, summer {Dazu gibt es Spots im Sommer.} other {Dazu gibt es Spots im Winter.}}",
+    "searchShowSeason": "{season, select, summer {Sommer zeigen} other {Winter zeigen}}",
     "searchAskToni": "Frag Toni",
     "searchAll": "Alle {count} zeigen",
     "searchResultsFor": "„{q}“",

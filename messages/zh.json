@@ -344,6 +344,8 @@
     "searchRegions": "地区",
     "searchLocked": "{count, plural, other {另有 # 个秘密地点相符}}",
     "searchNone": "没有找到相关内容。",
+    "searchOtherSeason": "{season, select, summer {夏季有相关地点。} other {冬季有相关地点。}}",
+    "searchShowSeason": "{season, select, summer {查看夏季} other {查看冬季}}",
     "searchAskToni": "问问 Toni",
     "searchAll": "查看全部 {count} 个",
     "searchResultsFor": "“{q}”",

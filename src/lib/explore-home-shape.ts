@@ -93,6 +93,11 @@ export interface ExploreSearchResult {
   regions: string[];
   ideas: string[];
   categories: string[];
+  /**
+   * Nichts in der gewählten Saison, aber in der anderen (Anton 18.12.2026: „schwimmen“ im Winter). Dann bietet die
+   * Suche „☀️ Sommer zeigen“ an, statt leer zu enden. Nur bei ganz leerem Ergebnis, sonst fehlt es.
+   */
+  otherSeason?: Season | null;
 }
 
 export const EMPTY_SEARCH: ExploreSearchResult = {
