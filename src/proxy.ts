@@ -81,7 +81,16 @@ export default async function proxy(request: NextRequest) {
   // (HS256) fällt die Bibliothek von selbst auf getUser() zurück, das bliebe also korrekt.
   //
   // Sicherheit: gleichwertig. Beide Wege prüfen kryptografisch, nur eben hier statt dort.
-  await supabase.auth.getClaims();
+  const { data: session } = await supabase.auth.getClaims();
+
+  // Admin ohne Anmeldung: gar nicht erst rendern. Das ist nur die äußerste Tür; ob jemand
+  // wirklich Admin ist, prüfen jede Seite und jede Aktion selbst (lib/admin-guard.ts).
+  if (localeMatch && /^\/admin(\/|$)/.test(pathname.slice(localeMatch[0].length)) && !session?.claims) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${localeMatch[1]}/profil`;
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   return response;
 }

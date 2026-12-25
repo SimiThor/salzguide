@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { notFound } from "next/navigation";
 import { getPointForEdit, getAreaForEdit } from "@/lib/tour-pool";
 import PointForm from "@/components/admin/PointForm";
@@ -11,6 +12,7 @@ export default async function EditPointPage({
 }: {
   params: Promise<{ areaId: string; pointId: string }>;
 }) {
+  await guardAdminPage();
   const { areaId, pointId } = await params;
   const [point, area] = await Promise.all([getPointForEdit(pointId), getAreaForEdit(areaId)]);
   if (!point) notFound();

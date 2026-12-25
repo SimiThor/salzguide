@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { getAreasAdmin } from "@/lib/tour-pool";
 import { getDefaultVoice, getVoices } from "@/lib/tts-voices";
 import TourForm from "@/components/admin/TourForm";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60; // siehe tours/[id]/page.tsx
 
 export default async function NewTourPage() {
+  await guardAdminPage();
   const [areas, voices, defaultVoice] = await Promise.all([getAreasAdmin(), getVoices(), getDefaultVoice()]);
   return (
     <div className="space-y-4">

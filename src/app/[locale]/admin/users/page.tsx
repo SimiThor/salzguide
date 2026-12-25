@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import AdminNavCard from "@/components/admin/AdminNavCard";
 import {
@@ -28,6 +29,7 @@ export default async function AdminUsersPage({
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const { q, page } = await searchParams;

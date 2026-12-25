@@ -2,9 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import NewsCancelButton from "@/components/admin/NewsCancelButton";
 import PushTestButton from "@/components/admin/PushTestButton";
-import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { getAdminUserId } from "@/lib/admin-guard";
+import { guardAdminPage } from "@/lib/admin-guard";
 import { createServiceClient } from "@/lib/supabase/service";
 import { shiftDay, viennaDay } from "@/lib/vienna-day";
 import { pushLive } from "@/lib/push/run";
@@ -489,9 +488,9 @@ export default async function AdminPushPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
-  if (!(await getAdminUserId())) redirect(`/${locale}/profil`);
   const [{ conds, msgs, titles, truncated, incomplete }, status] = await Promise.all([load(), loadStatus()]);
   const now = status.now;
   const today = viennaDay(new Date(now));

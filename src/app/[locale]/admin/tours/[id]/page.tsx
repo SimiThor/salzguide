@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { notFound } from "next/navigation";
 import { getAreasAdmin, getAreaPoints } from "@/lib/tour-pool";
 import { getTourForEdit } from "@/lib/tours";
@@ -15,6 +16,7 @@ export default async function EditTourPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardAdminPage();
   const { id } = await params;
   const tour = await getTourForEdit(id);
   if (!tour) notFound();

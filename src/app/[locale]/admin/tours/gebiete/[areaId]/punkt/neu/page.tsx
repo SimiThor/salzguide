@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { getAreaForEdit, getVoiceDataForNewPoint } from "@/lib/tour-pool";
 import PointForm from "@/components/admin/PointForm";
 import BackButton from "@/components/BackButton";
@@ -10,6 +11,7 @@ export default async function NewPointPage({
 }: {
   params: Promise<{ areaId: string }>;
 }) {
+  await guardAdminPage();
   const { areaId } = await params;
   const [area, voice] = await Promise.all([getAreaForEdit(areaId), getVoiceDataForNewPoint()]);
   return (

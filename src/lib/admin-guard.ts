@@ -1,4 +1,7 @@
 import "server-only";
+import { cache } from "react";
+import { getLocale } from "next-intl/server";
+import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { logOps, opsSubject } from "./ops";
 
@@ -118,9 +121,30 @@ async function gate(loud: boolean): Promise<AdminGate> {
  * nimmt `requireAdmin` und dessen Session-Client — sonst fällt die zweite Schlossprüfung
  * durch RLS weg.
  */
-export async function getAdminUserId(): Promise<string | null> {
+export const getAdminUserId = cache(async (): Promise<string | null> => {
   // `false` = leise: Wer hier abgewiesen wird, hat eine SEITE geöffnet, nicht geschrieben.
-  // Siehe die Begründung an `gate()`.
+  // Siehe die Begründung an `gate()`. cache(): Layout, Seite und Lesefunktionen fragen in
+  // derselben Anfrage alle nach, geprüft (und gemeldet) wird einmal.
   const result = await gate(false);
   return result.ok ? result.userId : null;
+});
+
+/**
+ * Wächter für JEDE Admin-Seite, als erste Zeile, vor dem ersten Datenzugriff.
+ *
+ * Das Layout allein genügt nicht: Next rendert Layout und Seite nebeneinander, eine
+ * Weiterleitung im Layout hält die Seite darunter nicht auf. scripts/admin-guard-check.mjs
+ * läuft vor jedem Build und lässt ihn scheitern, wenn eine Seite diese Zeile nicht hat.
+ */
+export async function guardAdminPage(): Promise<void> {
+  if (!(await getAdminUserId())) redirect(`/${await getLocale()}/profil`);
+}
+
+/**
+ * Zweites Schloss für Lesefunktionen, die am Zeilenschutz der Datenbank vorbei lesen
+ * (Service-Client). Wirft, statt leer zu antworten: Wer hier ohne Admin ankommt, hat den
+ * Wächter der Seite vergessen, und das soll auffallen.
+ */
+export async function assertAdminRead(): Promise<void> {
+  if (!(await getAdminUserId())) throw new Error("Nur für Admins.");
 }

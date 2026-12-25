@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { notFound } from "next/navigation";
 import {
   getCategoriesAll,
@@ -20,6 +21,7 @@ export default async function EditSpotPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardAdminPage();
   const { id } = await params;
   const [data, categories, locals] = await Promise.all([
     getSpotForEdit(id),

@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import BackButton from "@/components/BackButton";
 import AnalyticsFilters from "@/components/admin/AnalyticsFilters";
@@ -709,6 +710,7 @@ export default async function AnalyticsPage({
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const sp = await searchParams;

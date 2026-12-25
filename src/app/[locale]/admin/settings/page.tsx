@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import AdminNavCard from "@/components/admin/AdminNavCard";
 import ToniAvatarSettings from "@/components/admin/ToniAvatarSettings";
@@ -19,6 +20,7 @@ export default async function AdminSettingsPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const [toniAvatar, categories, locals, home, socialPosts, voices] = await Promise.all([

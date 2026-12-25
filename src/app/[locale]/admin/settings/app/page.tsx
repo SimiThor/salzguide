@@ -4,8 +4,7 @@ import AppPromoSettings from "@/components/admin/AppPromoSettings";
 import { getAppPromoConfig } from "@/lib/app-promo-config";
 import { IPHONE_LINK_SOURCES, appCampaign, type AppPromoPlacement } from "@/lib/app-promo";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getAdminUserId } from "@/lib/admin-guard";
-import { redirect } from "next/navigation";
+import { guardAdminPage } from "@/lib/admin-guard";
 
 // Die App-Werbung auf der Website (lib/app-promo.ts): drei Schalter und je Stelle, wie oft der
 // Hinweis gezeigt und angetippt wurde. Downloads je Stelle zeigt nur Apple (App Store Connect ›
@@ -60,9 +59,9 @@ export default async function AdminAppPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
-  if (!(await getAdminUserId())) redirect(`/${locale}`);
   const [config, stats] = await Promise.all([getAppPromoConfig(), counts()]);
 
   return (
