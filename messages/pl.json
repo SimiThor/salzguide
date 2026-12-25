@@ -344,6 +344,8 @@
     "searchRegions": "Regiony",
     "searchLocked": "{count, plural, one {# sekretny spot pasuje} few {# sekretne spoty pasują} many {# sekretnych spotów pasuje} other {# sekretnego spotu pasuje}}",
     "searchNone": "Nic takiego nie znaleźliśmy.",
+    "searchOtherSeason": "{season, select, summer {Latem są do tego spoty.} other {Zimą są do tego spoty.}}",
+    "searchShowSeason": "{season, select, summer {Pokaż lato} other {Pokaż zimę}}",
     "searchAskToni": "Zapytaj Toniego",
     "searchAll": "Pokaż wszystkie {count}",
     "searchResultsFor": "„{q}”",

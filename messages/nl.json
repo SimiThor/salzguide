@@ -344,6 +344,8 @@
     "searchRegions": "Regio’s",
     "searchLocked": "{count, plural, one {# geheime tip past erbij} other {# geheime tips passen erbij}}",
     "searchNone": "Daar hebben we niets voor gevonden.",
+    "searchOtherSeason": "{season, select, summer {Hiervoor zijn er spots in de zomer.} other {Hiervoor zijn er spots in de winter.}}",
+    "searchShowSeason": "{season, select, summer {Zomer tonen} other {Winter tonen}}",
     "searchAskToni": "Vraag Toni",
     "searchAll": "Toon alle {count}",
     "searchResultsFor": "“{q}”",
