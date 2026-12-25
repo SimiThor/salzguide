@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { getAreaForEdit, getAreaPoints } from "@/lib/tour-pool";
@@ -12,6 +13,7 @@ export default async function EditAreaPage({
 }: {
   params: Promise<{ areaId: string }>;
 }) {
+  await guardAdminPage();
   const { areaId } = await params;
   const [area, points] = await Promise.all([getAreaForEdit(areaId), getAreaPoints(areaId)]);
   if (!area) notFound();

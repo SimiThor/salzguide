@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import NewsComposer, { type NewsOption } from "@/components/admin/NewsComposer";
-import { getAdminUserId } from "@/lib/admin-guard";
+import { guardAdminPage } from "@/lib/admin-guard";
 import { NEWS_SCHEDULING_READY } from "@/lib/push/news-config";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -46,9 +45,9 @@ async function loadOptions(): Promise<{ events: NewsOption[]; spots: NewsOption[
 }
 
 export default async function AdminPushNewsPage({ params }: { params: Promise<{ locale: string }> }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
-  if (!(await getAdminUserId())) redirect(`/${locale}/profil`);
   const { events, spots } = await loadOptions();
   return (
     <div className="space-y-6 pb-12">

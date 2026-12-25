@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { Link } from "@/i18n/navigation";
 import { getAdminEvents, getResearchLog } from "@/lib/events";
 import { getAdminAnchors } from "@/lib/anchors";
@@ -35,6 +36,7 @@ export default async function AdminEventsPage({
   // Zustand im Client durchgereicht und darf nichts anderes bedeuten können.
   searchParams: Promise<{ status?: string }>;
 }) {
+  await guardAdminPage();
   const { status } = await searchParams;
   const initialStatus: StatusFilter =
     status === "draft" || status === "published" ? status : "all";

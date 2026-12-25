@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceClient } from "./supabase/service";
+import { assertAdminRead } from "./admin-guard";
 import {
   cleanVoiceSettings,
   elevenIdOf,
@@ -72,6 +73,7 @@ export function elevenIdForVoice(v: VoiceRow): string | null {
 
 /** Wo jede Stimme in Gebrauch ist. Zwei kleine Tabellen, deshalb einmal lesen und zaehlen. */
 export async function voiceUsageAll(): Promise<Record<string, VoiceUsage>> {
+  await assertAdminRead();
   const db = createServiceClient();
   // nav_prompt_files (0077) zaehlt als Dateien mit: Die ElevenLabs-ID einer Stimme mit
   // Ansagen ist genauso unveraenderlich, und sie laesst sich nicht loeschen. Fehlt die Tabelle

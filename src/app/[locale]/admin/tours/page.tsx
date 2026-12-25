@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { Link } from "@/i18n/navigation";
 import { getToursAdmin } from "@/lib/tours";
 import { getAreasAdmin } from "@/lib/tour-pool";
@@ -8,6 +9,7 @@ import { STATUS_NEUTRAL } from "@/lib/ui";
 export const dynamic = "force-dynamic";
 
 export default async function AdminToursPage() {
+  await guardAdminPage();
   const [tours, areas] = await Promise.all([getToursAdmin(), getAreasAdmin()]);
   const points = areas.reduce((n, a) => n + a.pointCount, 0);
 

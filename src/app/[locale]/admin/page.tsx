@@ -1,9 +1,11 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { Link } from "@/i18n/navigation";
 import { getAdminSpots } from "@/lib/admin";
 import BulkTranslateButton from "@/components/admin/BulkTranslateButton";
 import AdminSpotList from "@/components/admin/AdminSpotList";
 
 export default async function AdminPage() {
+  await guardAdminPage();
   const spots = await getAdminSpots();
   // Noch nicht vollständig übersetzte Spots (für den Sammel-Übersetzen-Button oben).
   const incomplete = spots

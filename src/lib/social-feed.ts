@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createServiceClient } from "./supabase/service";
+import { assertAdminRead } from "./admin-guard";
 // Typ und Anzahl liegen in social.ts, weil der Admin-Block (Client) sie ebenfalls
 // braucht und diese Datei server-only ist. Siehe Kommentar dort.
 import { SOCIAL_FEED_SIZE, type SocialPost } from "./social";
@@ -80,6 +81,7 @@ export const getSocialPosts = cache(async function getSocialPosts(
  * siebte nie und wundert sich über den Speicherverbrauch.
  */
 export async function getSocialPostsAdmin(): Promise<SocialPost[]> {
+  await assertAdminRead();
   try {
     const { data, error } = await createServiceClient()
       .from("social_posts")

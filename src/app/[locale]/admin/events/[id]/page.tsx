@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { notFound } from "next/navigation";
 import { getEventForEdit } from "@/lib/events";
 import { utcIsoToViennaWall } from "@/lib/events-format";
@@ -9,6 +10,7 @@ export default async function EditEventPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardAdminPage();
   const { id } = await params;
   const row = await getEventForEdit(id);
   if (!row) notFound();

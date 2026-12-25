@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import BackButton from "@/components/BackButton";
 import { getIntroRenderList } from "@/lib/admin";
@@ -17,6 +18,7 @@ export default async function IntroVideosPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const renderList = await getIntroRenderList();

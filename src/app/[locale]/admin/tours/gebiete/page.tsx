@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { Link } from "@/i18n/navigation";
 import { getAreasAdmin } from "@/lib/tour-pool";
 import BackButton from "@/components/BackButton";
@@ -5,6 +6,7 @@ import BackButton from "@/components/BackButton";
 export const dynamic = "force-dynamic";
 
 export default async function AreasPage() {
+  await guardAdminPage();
   const areas = await getAreasAdmin();
   return (
     <div className="space-y-4 pb-12">

@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { getCategoriesAll } from "@/lib/admin";
 import SpotCreateFlow from "@/components/admin/SpotCreateFlow";
 
@@ -7,6 +8,7 @@ import SpotCreateFlow from "@/components/admin/SpotCreateFlow";
 export const maxDuration = 60;
 
 export default async function NewSpotPage() {
+  await guardAdminPage();
   const categories = await getCategoriesAll();
   // Der Zurück-Knopf sitzt im Ablauf selbst: Ab dem zweiten Schritt geht er eine Frage zurück.
   return <SpotCreateFlow categories={categories} />;

@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import BackButton from "@/components/BackButton";
@@ -15,6 +16,7 @@ export default async function AdminSupportPage({
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ status?: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const { status } = await searchParams;

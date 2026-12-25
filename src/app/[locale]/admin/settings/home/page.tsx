@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import BackButton from "@/components/BackButton";
 import HomeContentManager from "@/components/admin/HomeContentManager";
@@ -21,6 +22,7 @@ export default async function AdminHomePage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const [homeContent, homeSpots] = await Promise.all([

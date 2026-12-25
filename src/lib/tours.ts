@@ -1,4 +1,5 @@
 import { createServiceClient } from "./supabase/service";
+import { assertAdminRead } from "./admin-guard";
 import { viewerCanSeePro } from "./spots";
 import { cleanRouteGeo, cleanRouteVia, chainKeys, reconcileVia, type ViaLeg } from "./tour-route";
 import { translationStatus } from "./spot-hash";
@@ -460,6 +461,7 @@ export type AdminTourRow = {
 };
 
 export async function getToursAdmin(): Promise<AdminTourRow[]> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   const targets = routing.locales.filter((l) => l !== DE);
   const cols = "id, slug, region, status, is_pro, tour_stops(id)";
@@ -541,6 +543,7 @@ export type TourEditData = {
 };
 
 export async function getTourForEdit(id: string): Promise<TourEditData | null> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   // source_hash (0060) und die Route-Spalten (0061) mit Fallback abfragen, damit das
   // Admin-Formular auch vor den Migrationen aufgeht (Muster: getAreaForEdit).

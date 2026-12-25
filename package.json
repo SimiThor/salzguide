@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/admin-guard-check.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

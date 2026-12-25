@@ -1,4 +1,5 @@
 import { createServiceClient } from "./supabase/service";
+import { assertAdminRead } from "./admin-guard";
 import { routing } from "@/i18n/routing";
 import { countVoicedLangs, requiredVoiceIds, type VoiceRow } from "./tts-rules";
 import { spokenSourceHash } from "./spoken-rules";
@@ -17,6 +18,7 @@ export type AdminAreaRow = {
 };
 
 export async function getAreasAdmin(): Promise<AdminAreaRow[]> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   const { data } = await supabase
     .from("tour_areas")
@@ -51,6 +53,7 @@ export type AreaEditData = {
 };
 
 export async function getAreaForEdit(id: string): Promise<AreaEditData | null> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   const cols = "id, emoji, cover_url, start_lat, start_lng, status";
   // source_hash existiert erst nach Migration 0031 -> mit Fallback abfragen (robust).
@@ -118,6 +121,7 @@ export type AdminPointRow = {
 };
 
 export async function getAreaPoints(areaId: string): Promise<AdminPointRow[]> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   const targets = routing.locales.filter((l) => l !== "de");
   const { data } = await supabase
@@ -207,6 +211,7 @@ export type PointEditData = {
 
 /** Stimmen-Daten für einen NEUEN Punkt (noch keine Dateien, keine Runden). */
 export async function getVoiceDataForNewPoint(): Promise<PointVoiceData> {
+  await assertAdminRead();
   const voices = await getVoices();
   return {
     voices,
@@ -218,6 +223,7 @@ export async function getVoiceDataForNewPoint(): Promise<PointVoiceData> {
 }
 
 export async function getPointForEdit(id: string): Promise<PointEditData | null> {
+  await assertAdminRead();
   const supabase = createServiceClient();
   const base = "id, area_id, lat, lng, kind, tags, weight, emoji, image_url, status";
   // Spalten, die es je nach Migrationsstand noch nicht gibt, werden der Reihe nach

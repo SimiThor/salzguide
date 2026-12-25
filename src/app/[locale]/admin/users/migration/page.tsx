@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import BackButton from "@/components/BackButton";
 import { getProMigrations } from "@/lib/admin";
@@ -25,6 +26,7 @@ export default async function ProMigrationPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const [list, noticeOn, mailTexts] = await Promise.all([

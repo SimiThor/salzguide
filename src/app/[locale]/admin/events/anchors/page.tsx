@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import BackButton from "@/components/BackButton";
 import { getAdminAnchors, defaultAnchorCount } from "@/lib/anchors";
 import AnchorManager from "@/components/admin/AnchorManager";
@@ -9,6 +10,7 @@ import AnchorManager from "@/components/admin/AnchorManager";
 // vielleicht zweimal im Jahr an. Ein Reiter in der Hauptnavigation kostet dagegen bei JEDEM
 // Blick Aufmerksamkeit. Gleiches Muster wie Einstellungen -> Startseite.
 export default async function AdminAnchorsPage() {
+  await guardAdminPage();
   const anchors = await getAdminAnchors();
   return (
     <div className="space-y-4 pb-12">

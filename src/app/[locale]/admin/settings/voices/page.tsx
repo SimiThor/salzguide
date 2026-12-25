@@ -1,3 +1,4 @@
+import { guardAdminPage } from "@/lib/admin-guard";
 import { setRequestLocale } from "next-intl/server";
 import BackButton from "@/components/BackButton";
 import VoiceManager from "@/components/admin/VoiceManager";
@@ -14,6 +15,7 @@ export default async function AdminVoicesPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  await guardAdminPage();
   const { locale } = await params;
   setRequestLocale(locale);
   const [voices, usage, navVoiceId] = await Promise.all([getVoices(), voiceUsageAll(), getNavVoiceId()]);
