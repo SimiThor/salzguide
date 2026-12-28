@@ -50,6 +50,13 @@ export async function saveVoice(input: VoiceSaveInput): Promise<VoiceActionResul
     const usage = await voiceUsage(existing.id);
     if (usage.files > 0) return { ok: false, error: "voice_has_files" };
   }
+  const s = cleanVoiceSettings(input.settings);
+  // Dasselbe fuer das Modell (0092): Eine Runde mit v2-Dateien wuerde sonst ab dem naechsten
+  // Vertonen v4 mischen, und "Pruefen" saehe es nicht (der Hash ist nur der Text).
+  if (existing && s.model !== existing.settings.model) {
+    const usage = await voiceUsage(existing.id);
+    if (usage.files > 0) return { ok: false, error: "voice_has_files_model" };
+  }
   // Nur pruefen, was neu ist. Kostet keine Zeichen, faengt aber den Tippfehler, der sonst
   // erst beim 98-Dateien-Lauf auffiele. Darf der Schluessel Stimmen nicht lesen
   // (`unverified`, fehlende Berechtigung voices_read), wird trotzdem gespeichert:
@@ -61,7 +68,6 @@ export async function saveVoice(input: VoiceSaveInput): Promise<VoiceActionResul
     verified = v.ok;
   }
 
-  const s = cleanVoiceSettings(input.settings);
   const row = {
     name,
     kind,
@@ -72,10 +78,21 @@ export async function saveVoice(input: VoiceSaveInput): Promise<VoiceActionResul
     style: s.style,
     speed: s.speed,
     speaker_boost: s.speakerBoost,
+    model: s.model,
+    clone_strength: s.cloneStrength,
   };
+  // Ohne Migration 0092 gibt es die beiden Spalten noch nicht. Eine v2-Stimme ohne Clone
+  // Strength ist dann genau der alte Stand und wird ohne sie gespeichert; v4 geht erst danach.
+  const columnMissing = (e: { code?: string } | null) => e?.code === "42703" || e?.code === "PGRST204";
+  const legacyOk = s.model === "eleven_multilingual_v2" && s.cloneStrength === null;
+  const legacyRow = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "model" && k !== "clone_strength"));
   let id = existing?.id;
   if (id) {
-    const { error } = await supabase.from("tts_voices").update(row).eq("id", id);
+    let { error } = await supabase.from("tts_voices").update(row).eq("id", id);
+    if (columnMissing(error)) {
+      if (!legacyOk) return { ok: false, error: "model_needs_migration" };
+      ({ error } = await supabase.from("tts_voices").update(legacyRow).eq("id", id));
+    }
     if (error) return { ok: false, error: "db" };
   } else {
     const used = new Set((await getVoices()).map((v) => v.key));
@@ -83,18 +100,20 @@ export async function saveVoice(input: VoiceSaveInput): Promise<VoiceActionResul
     let key = base;
     for (let n = 2; used.has(key); n++) key = `${base}-${n}`;
     const isFirst = used.size === 0;
-    const { data, error } = await supabase
-      .from("tts_voices")
-      .insert({ ...row, key, is_default: isFirst, sort_order: used.size })
-      .select("id")
-      .single();
+    const insert = (r: object) =>
+      supabase.from("tts_voices").insert({ ...r, key, is_default: isFirst, sort_order: used.size }).select("id").single();
+    let { data, error } = await insert(row);
+    if (columnMissing(error)) {
+      if (!legacyOk) return { ok: false, error: "model_needs_migration" };
+      ({ data, error } = await insert(legacyRow));
+    }
     if (error || !data) return { ok: false, error: (error as { code?: string } | null)?.code === "23505" ? "key_taken" : "db" };
     id = (data as { id: string }).id;
   }
   await logOps("admin_action", {
     message: existing ? "Stimme geändert" : "Stimme angelegt",
     group: "voices",
-    detail: { key: existing?.key ?? slugifyKey(name), kind, idVerified: verified },
+    detail: { key: existing?.key ?? slugifyKey(name), kind, model: s.model, idVerified: verified },
   });
   return { ok: true, id };
 }

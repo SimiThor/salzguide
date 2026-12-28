@@ -14,7 +14,10 @@ import {
   ELEVEN_DEFAULT_SETTINGS,
   VOICE_KINDS,
   VOICE_SETTING_RANGE,
+  TTS_MODELS,
   cleanVoiceSettings,
+  modelHasStyleAndSpeed,
+  type TtsModel,
   type VoiceKind,
   type VoiceRow,
   type VoiceSettings,
@@ -43,23 +46,39 @@ const labelCls = "mb-1 block text-[13px] font-medium text-muted";
 // eins zu eins uebernehmen kann. Schrittweite 0,01: ElevenLabs liefert zwei Nachkommastellen
 // (Toni: 0,79 / 0,91 / 0,48), und mit 0,05 verweigerte der Browser das Absenden
 // ("Gueltigen Wert eingeben"), obwohl der Wert gueltig war.
-const SETTING_FIELDS: { key: keyof Omit<VoiceSettings, "speakerBoost">; label: string; step: number }[] = [
+type SliderKey = "stability" | "similarity" | "style" | "speed";
+type FormSettings = Record<SliderKey, string> & { speakerBoost: boolean };
+// v2Only: v4 kennt Stil und Tempo nicht (tts-rules.ts), die Felder verschwinden dort.
+const SETTING_FIELDS: { key: SliderKey; label: string; step: number; v2Only?: boolean }[] = [
   { key: "stability", label: "Stabilität", step: 0.01 },
   { key: "similarity", label: "Ähnlichkeit", step: 0.01 },
-  { key: "style", label: "Stil", step: 0.01 },
-  { key: "speed", label: "Tempo", step: 0.01 },
+  { key: "style", label: "Stil", step: 0.01, v2Only: true },
+  { key: "speed", label: "Tempo", step: 0.01, v2Only: true },
 ];
+const MODEL_LABEL: Record<TtsModel, string> = { eleven_multilingual_v2: "Multilingual v2", eleven_v4: "Eleven v4" };
+const toForm = (s: VoiceSettings): FormSettings => ({
+  stability: String(s.stability),
+  similarity: String(s.similarity),
+  style: String(s.style),
+  speed: String(s.speed),
+  speakerBoost: s.speakerBoost,
+});
 const settingsLine = (s: VoiceSettings) =>
-  `Stabilität ${s.stability} · Ähnlichkeit ${s.similarity} · Stil ${s.style} · Tempo ${s.speed}${s.speakerBoost ? "" : " · ohne Boost"}`;
+  modelHasStyleAndSpeed(s.model)
+    ? `${MODEL_LABEL[s.model]} · Stabilität ${s.stability} · Ähnlichkeit ${s.similarity} · Stil ${s.style} · Tempo ${s.speed}${s.speakerBoost ? "" : " · ohne Boost"}`
+    : `${MODEL_LABEL[s.model]} · Stabilität ${s.stability} · Ähnlichkeit ${s.similarity}${s.cloneStrength === null ? "" : ` · Clone Strength ${s.cloneStrength}`}`;
 
 function VoiceForm({
   initial,
   envVoiceId,
+  hasFiles = false,
   onDone,
   onCancel,
 }: {
   initial?: VoiceRow;
   envVoiceId: string | null;
+  /** Mit dieser Stimme gibt es schon Dateien: Modell gesperrt (saveVoice, voice_has_files_model). */
+  hasFiles?: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -71,10 +90,13 @@ function VoiceForm({
     initial?.elevenVoiceId ?? (initial?.isDefault ? (envVoiceId ?? "") : ""),
   );
   // Als Text im Formular, damit "0." tippbar bleibt; cleanVoiceSettings zwingt beim Speichern.
-  const [settings, setSettings] = useState<Record<keyof VoiceSettings, string | boolean>>(() => {
-    const s = initial?.settings ?? ELEVEN_DEFAULT_SETTINGS;
-    return { stability: String(s.stability), similarity: String(s.similarity), style: String(s.style), speed: String(s.speed), speakerBoost: s.speakerBoost };
-  });
+  const [settings, setSettings] = useState<FormSettings>(() => toForm(initial?.settings ?? ELEVEN_DEFAULT_SETTINGS));
+  const [model, setModel] = useState<TtsModel>(initial?.settings.model ?? ELEVEN_DEFAULT_SETTINGS.model);
+  // Leer = Clone Strength nicht schicken; 0 ist ein echter Wert.
+  const [cloneStrength, setCloneStrength] = useState(
+    initial?.settings.cloneStrength == null ? "" : String(initial.settings.cloneStrength),
+  );
+  const v2 = modelHasStyleAndSpeed(model);
   const [fetching, setFetching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -86,6 +108,8 @@ function VoiceForm({
     style: Number(settings.style),
     speed: Number(settings.speed),
     speakerBoost: Boolean(settings.speakerBoost),
+    model,
+    cloneStrength: cloneStrength.trim() === "" ? null : Number(cloneStrength),
   });
 
   async function onRecommend() {
@@ -96,8 +120,7 @@ function VoiceForm({
     try {
       const r = await recommendedVoiceSettings(elevenVoiceId);
       if (r.ok && r.settings) {
-        const s = r.settings;
-        setSettings({ stability: String(s.stability), similarity: String(s.similarity), style: String(s.style), speed: String(s.speed), speakerBoost: s.speakerBoost });
+        setSettings(toForm(r.settings));
         setNote("Empfehlung von ElevenLabs übernommen, noch nicht gespeichert.");
       } else setErr(adminErrorText(r.error));
     } catch {
@@ -178,8 +201,24 @@ function VoiceForm({
       </div>
       {kind !== "human" && (
         <div className="space-y-2 rounded-[12px] border border-black/10 p-3">
+          <div className="sm:w-1/4">
+            <label className={labelCls}>Modell</label>
+            <select
+              className={inputCls}
+              value={model}
+              onChange={(e) => setModel(e.target.value as TtsModel)}
+              disabled={hasFiles}
+              title={hasFiles ? "Mit dieser Stimme gibt es schon Dateien; für ein anderes Modell eine neue Stimme anlegen." : undefined}
+            >
+              {TTS_MODELS.map((m) => (
+                <option key={m} value={m}>
+                  {MODEL_LABEL[m]}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            {SETTING_FIELDS.map((f) => (
+            {SETTING_FIELDS.filter((f) => v2 || !f.v2Only).map((f) => (
               <div key={f.key}>
                 <label className={labelCls}>{f.label}</label>
                 <input
@@ -189,22 +228,39 @@ function VoiceForm({
                   max={VOICE_SETTING_RANGE[f.key][1]}
                   step={f.step}
                   className={inputCls}
-                  value={String(settings[f.key])}
+                  value={settings[f.key]}
                   onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))}
                 />
               </div>
             ))}
+            {!v2 && (
+              <div>
+                <label className={labelCls}>Clone Strength</label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={VOICE_SETTING_RANGE.cloneStrength[0]}
+                  max={VOICE_SETTING_RANGE.cloneStrength[1]}
+                  step={0.01}
+                  className={inputCls}
+                  value={cloneStrength}
+                  onChange={(e) => setCloneStrength(e.target.value)}
+                />
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-[13px] text-ink">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[#cc2924]"
-                checked={Boolean(settings.speakerBoost)}
-                onChange={(e) => setSettings((s) => ({ ...s, speakerBoost: e.target.checked }))}
-              />
-              Speaker Boost
-            </label>
+            {v2 && (
+              <label className="flex items-center gap-2 text-[13px] text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[#cc2924]"
+                  checked={settings.speakerBoost}
+                  onChange={(e) => setSettings((s) => ({ ...s, speakerBoost: e.target.checked }))}
+                />
+                Speaker Boost
+              </label>
+            )}
             <button
               type="button"
               onClick={onRecommend}
@@ -216,8 +272,8 @@ function VoiceForm({
             <button
               type="button"
               onClick={() => {
-                const s = ELEVEN_DEFAULT_SETTINGS;
-                setSettings({ stability: String(s.stability), similarity: String(s.similarity), style: String(s.style), speed: String(s.speed), speakerBoost: s.speakerBoost });
+                setSettings(toForm(ELEVEN_DEFAULT_SETTINGS));
+                setCloneStrength("");
                 setNote("ElevenLabs-Standardwerte gesetzt, noch nicht gespeichert.");
               }}
               className="cursor-pointer rounded-full bg-black/5 px-3 py-1.5 text-[12px] font-semibold text-ink transition active:scale-95"
@@ -358,6 +414,7 @@ export default function VoiceManager({
               key={v.id}
               initial={v}
               envVoiceId={envVoiceId}
+              hasFiles={(usage[v.id]?.files ?? 0) > 0}
               onDone={done}
               onCancel={() => setEditingId(null)}
             />

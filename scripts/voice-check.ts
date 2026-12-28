@@ -185,5 +185,38 @@ console.log("\n10. Dauer aus der Dateigröße (96 kbit/s CBR)");
   expect("nie 0", durationFromBytes(10), 1);
 }
 
+console.log("\n11. Modell je Stimme (0092): v2 unverändert, v4 nur mit dem, was es kennt");
+{
+  // Die echte Anfrage aus lib/tts.ts, kein Nachbau. Dynamisch, weil tts.ts den Service-Client
+  // mitzieht; die Funktionen selbst rufen nichts auf.
+  const { elevenRequestBody, ttsProfile } = await import("@/lib/tts");
+  const toni = cleanVoiceSettings({ stability: 0.55, similarity: 0.75, style: 0, speed: 0.9, speakerBoost: true });
+  // Wörtlich die Anfrage vor 0092 (Toni-Werte aus 0069). Ändert sich hier ein Zeichen,
+  // klingt der Bestand anders als neue Dateien.
+  expect(
+    "v2: exakt dieselbe Anfrage wie vorher",
+    elevenRequestBody("Servus.", toni),
+    '{"text":"Servus.","model_id":"eleven_multilingual_v2","voice_settings":{"stability":0.55,"similarity_boost":0.75,"style":0,"use_speaker_boost":true,"speed":0.9}}',
+  );
+  expect("v2: dasselbe Profil wie vorher", ttsProfile(toni), "eleven_multilingual_v2|0.55|0.75|0|1|0.9");
+  expect("Standard ohne Angabe: v2", cleanVoiceSettings({}).model, "eleven_multilingual_v2");
+  expect("unbekanntes Modell: v2", cleanVoiceSettings({ model: "eleven_v9" }).model, "eleven_multilingual_v2");
+  expect("v2 schickt nie Clone Strength", cleanVoiceSettings({ model: "eleven_multilingual_v2", cloneStrength: 1 }).cloneStrength, null);
+
+  const anton = cleanVoiceSettings({ model: "eleven_v4", stability: 0.5, similarity: 0.75, cloneStrength: 1, style: 0.3, speed: 0.9 });
+  expect(
+    "v4 (Anton): nur Stabilität, Ähnlichkeit und Clone Strength 1, kein Stil, kein Tempo",
+    elevenRequestBody("Servus.", anton),
+    '{"text":"Servus.","model_id":"eleven_v4","voice_settings":{"stability":0.5,"similarity_boost":0.75,"clone_strength":1}}',
+  );
+  expect("v4 (Anton): Profil nennt Modell und Werte", ttsProfile(anton), "eleven_v4|0.5|0.75|cs1");
+  const leer = cleanVoiceSettings({ model: "eleven_v4", cloneStrength: "" });
+  expect("v4 ohne Clone Strength: Feld fehlt in der Anfrage", elevenRequestBody("x", leer).includes("clone_strength"), false);
+  expect("v4 ohne Clone Strength: Profil ohne cs", ttsProfile(leer), "eleven_v4|0.5|0.75");
+  expect("Clone Strength 0 bleibt 0 (echter Wert, nicht leer)", cleanVoiceSettings({ model: "eleven_v4", cloneStrength: 0 }).cloneStrength, 0);
+  expect("Clone Strength gedeckelt auf 1", cleanVoiceSettings({ model: "eleven_v4", cloneStrength: "1.7" }).cloneStrength, 1);
+  expect("Clone Strength Unsinn: nicht schicken", cleanVoiceSettings({ model: "eleven_v4", cloneStrength: "abc" }).cloneStrength, null);
+}
+
 console.log(failed ? `\n${failed} Prüfung(en) FEHLGESCHLAGEN` : "\nAlles in Ordnung.");
 process.exit(failed ? 1 : 0);
