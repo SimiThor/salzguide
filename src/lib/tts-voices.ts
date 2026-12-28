@@ -20,6 +20,14 @@ const BASE_COLS = "id, key, name, kind, eleven_voice_id, person_name, is_default
 // Sprech-Einstellungen je Stimme (0069). Fehlen die Spalten noch, greift der zweite Versuch
 // ohne sie, und die Stimme bekommt die ElevenLabs-Standardwerte (cleanVoiceSettings).
 const SETTING_COLS = "stability, similarity, style, speed, speaker_boost";
+// Modell je Stimme (0092). Fehlt die Migration noch, faellt die Abfrage auf 0069 zurueck, und
+// jede Stimme spricht wie bisher eleven_multilingual_v2.
+const MODEL_COLS = "model, clone_strength";
+const COLS_TRIES = [`${BASE_COLS}, ${SETTING_COLS}, ${MODEL_COLS}`, `${BASE_COLS}, ${SETTING_COLS}`, BASE_COLS];
+// Nur eine FEHLENDE Spalte schaltet auf die naechste Liste. Ein Aussetzer (Zeitueberschreitung,
+// 5xx) darf nicht still auf "ohne model" fallen: Antons v4-Stimme spraeche dann bezahlte,
+// dauerhafte v2-Dateien, die kein Hash je als veraltet erkennt.
+const columnMissing = (e: { code?: string } | null) => e?.code === "42703" || e?.code === "PGRST204";
 
 export function toVoiceRow(r: Record<string, unknown>): VoiceRow {
   return {
@@ -37,6 +45,8 @@ export function toVoiceRow(r: Record<string, unknown>): VoiceRow {
       style: r.style,
       speed: r.speed,
       speakerBoost: r.speaker_boost,
+      model: r.model,
+      cloneStrength: r.clone_strength,
     }),
   };
 }
@@ -49,8 +59,12 @@ export async function getVoices(): Promise<VoiceRow[]> {
   const db = createServiceClient();
   const q = (cols: string) =>
     db.from("tts_voices").select(cols).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
-  let { data, error } = await q(`${BASE_COLS}, ${SETTING_COLS}`);
-  if (error) ({ data, error } = await q(BASE_COLS));
+  let data: unknown = null;
+  for (const cols of COLS_TRIES) {
+    const r = await q(cols);
+    data = r.data;
+    if (!columnMissing(r.error)) break;
+  }
   return ((data as unknown as Record<string, unknown>[] | null) ?? []).map(toVoiceRow);
 }
 
@@ -61,8 +75,12 @@ export async function getDefaultVoice(): Promise<VoiceRow | null> {
 export async function getVoiceById(id: string): Promise<VoiceRow | null> {
   if (!id) return null;
   const db = createServiceClient();
-  let { data, error } = await db.from("tts_voices").select(`${BASE_COLS}, ${SETTING_COLS}`).eq("id", id).maybeSingle();
-  if (error) ({ data, error } = await db.from("tts_voices").select(BASE_COLS).eq("id", id).maybeSingle());
+  let data: unknown = null;
+  for (const cols of COLS_TRIES) {
+    const r = await db.from("tts_voices").select(cols).eq("id", id).maybeSingle();
+    data = r.data;
+    if (!columnMissing(r.error)) break;
+  }
   return data ? toVoiceRow(data as unknown as Record<string, unknown>) : null;
 }
 

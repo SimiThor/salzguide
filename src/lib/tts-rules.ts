@@ -27,7 +27,33 @@ export type VoiceSettings = {
   style: number;
   speed: number;
   speakerBoost: boolean;
+  /** Das ElevenLabs-Modell dieser Stimme (Migration 0092). */
+  model: TtsModel;
+  /**
+   * Nur eleven_v4 mit einem Profi-Klon, der auf v4 trainiert ist (0..1). null = nicht
+   * mitschicken. ElevenLabs empfiehlt 0; Antons Stimme spricht mit 1 (Hoervergleich 28.12.2026).
+   */
+  cloneStrength: number | null;
 };
+
+/**
+ * Das Modell gehoert zur STIMME, nicht zum ganzen System (Migration 0092). Toni ist Standard-
+ * und Navi-Stimme mit hunderten fertigen v2-Dateien; eine globale Umstellung haette alte und
+ * neue Dateien in einer Runde hoerbar gemischt. Bestehende Stimmen bleiben auf v2, bis Anton
+ * nach einer Hoerprobe umstellt.
+ *
+ * eleven_v4 kennt nur Stabilitaet und Aehnlichkeit (dazu Clone Strength bei Profi-Klonen);
+ * Stil, Tempo und SSML gibt es dort nicht. Die Werte bleiben in der Zeile stehen, werden fuer
+ * v4 aber nicht geschickt.
+ */
+export type TtsModel = "eleven_multilingual_v2" | "eleven_v4";
+export const TTS_MODELS: readonly TtsModel[] = ["eleven_multilingual_v2", "eleven_v4"];
+export const TTS_MODEL_DEFAULT: TtsModel = "eleven_multilingual_v2";
+
+/** Kennt das Modell Stil, Tempo und Speaker Boost? (v4 nicht.) */
+export function modelHasStyleAndSpeed(model: TtsModel): boolean {
+  return model === "eleven_multilingual_v2";
+}
 
 /** ElevenLabs' Standard fuer neue Stimmen. Tempo 1,0 = so, wie die Stimme wirklich spricht. */
 export const ELEVEN_DEFAULT_SETTINGS: VoiceSettings = {
@@ -36,6 +62,8 @@ export const ELEVEN_DEFAULT_SETTINGS: VoiceSettings = {
   style: 0,
   speed: 1.0,
   speakerBoost: true,
+  model: TTS_MODEL_DEFAULT,
+  cloneStrength: null,
 };
 
 export const VOICE_SETTING_RANGE = {
@@ -43,6 +71,7 @@ export const VOICE_SETTING_RANGE = {
   similarity: [0, 1],
   style: [0, 1],
   speed: [0.7, 1.2],
+  cloneStrength: [0, 1],
 } as const;
 
 const clamp = (v: unknown, fallback: number, [lo, hi]: readonly [number, number]) => {
@@ -53,13 +82,24 @@ const clamp = (v: unknown, fallback: number, [lo, hi]: readonly [number, number]
 /** Eingaben (Formular, DB, ElevenLabs-Antwort) in gueltige Einstellungen zwingen. */
 export function cleanVoiceSettings(raw: Partial<Record<keyof VoiceSettings, unknown>> | null | undefined): VoiceSettings {
   const d = ELEVEN_DEFAULT_SETTINGS;
+  const model = TTS_MODELS.includes(raw?.model as TtsModel) ? (raw?.model as TtsModel) : d.model;
   return {
     stability: clamp(raw?.stability, d.stability, VOICE_SETTING_RANGE.stability),
     similarity: clamp(raw?.similarity, d.similarity, VOICE_SETTING_RANGE.similarity),
     style: clamp(raw?.style, d.style, VOICE_SETTING_RANGE.style),
     speed: clamp(raw?.speed, d.speed, VOICE_SETTING_RANGE.speed),
     speakerBoost: typeof raw?.speakerBoost === "boolean" ? raw.speakerBoost : d.speakerBoost,
+    model,
+    // Nur v4 kennt Clone Strength; bei v2 bleibt die Anfrage exakt die alte.
+    cloneStrength: model === "eleven_v4" ? cleanCloneStrength(raw?.cloneStrength) : null,
   };
+}
+
+/** Leer heisst "nicht schicken" (null), nicht 0: 0 ist ein echter Wert (ElevenLabs' Empfehlung). */
+function cleanCloneStrength(v: unknown): number | null {
+  if (v === null || v === undefined || (typeof v === "string" && !v.trim())) return null;
+  const n = clamp(v, NaN, VOICE_SETTING_RANGE.cloneStrength);
+  return Number.isFinite(n) ? n : null;
 }
 
 export type VoiceRow = {

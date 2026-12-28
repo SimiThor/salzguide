@@ -50,11 +50,14 @@ const ADMIN_ERRORS: Record<string, string> = {
   missing_text: "Für diese Ansage fehlt der Text in der Sprachdatei.",
   voice_has_files:
     "Die ElevenLabs-ID lässt sich nicht mehr ändern, weil mit dieser Stimme schon Dateien entstanden sind. Neue Stimme anlegen.",
+  voice_has_files_model:
+    "Das Modell lässt sich nicht mehr ändern, weil mit dieser Stimme schon Dateien entstanden sind. Neue Stimme anlegen.",
   bad_voice_id: "Diese ElevenLabs-ID gibt es in unserem Konto nicht.",
   voice_not_synthesizable:
     "Für diese Stimme fehlt die ElevenLabs-ID, unter Einstellungen → Stimmen eintragen.",
   no_voice: "Es ist keine Stimme angelegt. Erst unter Einstellungen → Stimmen eine anlegen.",
   save_first: "Zuerst speichern, dann vertonen.",
+  model_needs_migration: "Für eleven_v4 fehlt noch Migration 0092 in der Datenbank.",
   person_required: "Bei einer geklonten oder echten Stimme braucht es den Namen der Person.",
   unverified:
     "Der ElevenLabs-Schlüssel darf Stimmen nicht lesen (Berechtigung voices_read fehlt). Werte von Hand eintragen oder die Berechtigung am Schlüssel ergänzen.",

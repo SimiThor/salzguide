@@ -31,7 +31,8 @@ import { LOUDNESS_TARGET_LUFS, normalizeSpeechMp3 } from "./loudness";
 // zieht die halbe Server-Welt nach. Gemeldet wird in der Action-Schicht (tts-actions.ts).
 
 const ELEVEN_API = "https://api.elevenlabs.io/v1";
-const ELEVEN_MODEL = "eleven_multilingual_v2"; // EINE Stimme spricht ALLE Sprachen, auch Klone
+// Das Modell steht seit Migration 0092 an der STIMME (settings.model), nicht mehr hier fest.
+// Bis dahin sprach alles eleven_multilingual_v2; das ist weiter der Standard (tts-rules.ts).
 // 96 kbps statt 128: für gesprochene Stimme nicht unterscheidbar, ein Viertel weniger
 // Storage und Datenverkehr pro Guide-Punkt. Der Bestand wurde am 10.08.2026 auf 80 kbps
 // mono umkodiert; neue Dateien kommen mit diesem Format schon sparsam an. Konstante
@@ -77,8 +78,18 @@ export async function storeSpeech(path: string, bytes: Uint8Array): Promise<bool
  * ElevenLabs direkt, wo jede Stimme ihre eigene Empfehlung hat. Der leere-String-Fehler
  * der alten ENV-Werte (`Number("")` ist 0) ist damit Geschichte; cleanVoiceSettings zwingt.
  */
-function elevenVoiceSettings(s: VoiceSettings) {
+// v2: dieselben Felder in derselben Reihenfolge wie vor 0092, damit eine v2-Stimme exakt die
+// alte Anfrage schickt. v4: nur, was das Modell kennt (Stabilitaet, Aehnlichkeit, bei Profi-
+// Klonen Clone Strength), so wie Antons Hoerproben vom 28.12.2026 entstanden sind.
+export function elevenVoiceSettings(s: VoiceSettings): Record<string, number | boolean> {
   const c = cleanVoiceSettings(s);
+  if (c.model === "eleven_v4") {
+    return {
+      stability: c.stability,
+      similarity_boost: c.similarity,
+      ...(c.cloneStrength === null ? {} : { clone_strength: c.cloneStrength }),
+    };
+  }
   return {
     stability: c.stability,
     similarity_boost: c.similarity,
@@ -88,13 +99,23 @@ function elevenVoiceSettings(s: VoiceSettings) {
   };
 }
 
+/** Der Rumpf einer Vertonung. Eigene Funktion, damit voice:check die echte Anfrage prueft. */
+export function elevenRequestBody(text: string, settings: VoiceSettings): string {
+  const c = cleanVoiceSettings(settings);
+  return JSON.stringify({ text, model_id: c.model, voice_settings: elevenVoiceSettings(c) });
+}
+
 /**
  * Modell und Settings als eine Zeile. Steht informativ an jeder Datei (tts_profile), damit
  * man spaeter weiss, womit sie entstand. BEWUSST keine Veraltet-Regel: siehe tts-rules.ts.
  */
 export function ttsProfile(settings: VoiceSettings = ELEVEN_DEFAULT_SETTINGS): string {
-  const s = elevenVoiceSettings(settings);
-  return [ELEVEN_MODEL, s.stability, s.similarity_boost, s.style, s.use_speaker_boost ? 1 : 0, s.speed].join("|");
+  const c = cleanVoiceSettings(settings);
+  // v4: Modell, Stabilitaet, Aehnlichkeit und (falls geschickt) cs<Clone Strength>. Stil und
+  // Tempo stehen nicht drin, weil v4 sie nicht kennt.
+  if (c.model === "eleven_v4")
+    return [c.model, c.stability, c.similarity, ...(c.cloneStrength === null ? [] : [`cs${c.cloneStrength}`])].join("|");
+  return [c.model, c.stability, c.similarity, c.style, c.speakerBoost ? 1 : 0, c.speed].join("|");
 }
 
 /**
@@ -155,7 +176,7 @@ export async function elevenSpeak(input: {
       {
         method: "POST",
         headers: { "xi-api-key": key, "content-type": "application/json", accept: "audio/mpeg" },
-        body: JSON.stringify({ text, model_id: ELEVEN_MODEL, voice_settings: elevenVoiceSettings(input.settings) }),
+        body: elevenRequestBody(text, input.settings),
         signal: AbortSignal.timeout(60000),
       },
     );
