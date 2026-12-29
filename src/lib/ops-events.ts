@@ -778,15 +778,30 @@ export const OPS_EVENTS = {
     quietMinutes: 60,
     hint: "push_news_fanout ist gescheitert (Admin-Knopf „Senden“ oder Zeitplan). Die Wetter-Tipps laufen weiter. Fehler unten lesen; meist fehlt Migration 0080 oder eine Neuigkeit hat kaputte Texte (Admin › Mitteilungen › Neuigkeiten).",
   },
+  push_expired: {
+    area: "app",
+    severity: "error",
+    title: "Mitteilungen verfallen",
+    alertAfter: 1,
+    quietMinutes: 1440,
+    hint: "Mitteilungen waren geplant, gingen aber nicht rechtzeitig hinaus (höchstens zwei Stunden nach der Sendezeit). Kam gleichzeitig „Mitteilungen: Apple lehnt ab“ oder „Wichtige Einstellung fehlt“, dann ist das die Ursache. Sonst den Fahrplan ansehen: Supabase › Integrations › Cron › salzguide-push › History (Migration 0093).",
+  },
+  push_plan_missing: {
+    area: "app",
+    severity: "error",
+    title: "Mitteilungen: Planung ausgeblieben",
+    alertAfter: 1,
+    quietMinutes: 600,
+    hint: "Zehn Minuten vor der Sendezeit war in dieser Tageshälfte noch keine Planung gelaufen. Fahrplan ansehen: Supabase › Integrations › Cron › salzguide-push › History (Migration 0093). Von Hand nachholen: GitHub › Actions › „Push notifications (manual)“ › push-plan.",
+  },
   push_weather_missing: {
     area: "app",
     severity: "warn",
     title: "Mitteilungen: kein Wetter",
-    // Einmal ausfallen ist egal (es geht dann eben nichts hinaus). Zwei Läufe hintereinander
-    // ohne Wetter heißt: GeoSphere hat die Schnittstelle geändert oder sperrt uns.
-    alertAfter: 2,
+    // Kommt nur, wenn alle Planungsläufe einer Tageshälfte ohne Vorhersage blieben (lib/push/schedule-watch.ts).
+    alertAfter: 1,
     quietMinutes: 1440,
-    hint: "GeoSphere Austria hat keine Vorhersage geliefert, darum wurde nichts geplant. Prüfen: https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km/metadata erreichbar? Grenzen 5 je Sekunde, 240 je Stunde.",
+    hint: "GeoSphere Austria hat keine Vorhersage geliefert, darum wurde nichts geplant. Meist eine Störung dort, die von selbst vergeht. Erst wenn die Meldung zwei Tage hintereinander kommt, prüfen: https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km/metadata erreichbar? Grenzen 5 je Sekunde, 240 je Stunde.",
   },
   config_missing: {
     area: "security",
@@ -961,17 +976,17 @@ export const OPS_JOBS: readonly OpsJob[] = [
   {
     job: "push-plan",
     label: "Mitteilungen planen",
-    // 04:15/05:15 und 15:15/16:15 UTC: morgens der Tipp, nachmittags „morgen lohnt sich". Zweimal
-    // je Hälfte, weil der zweite Lauf nachholt, was der erste nicht geschafft hat (wiederholbar).
-    // Fahrplan auf GitHub (.github/workflows/push-cron.yml), nicht in vercel.json: Vercels Gratis-Tarif erlaubt
-    // keine Läufe öfter als einmal am Tag. Pausiert GitHub den Fahrplan, meldet sich dieser Job nach 26 Stunden.
-    schedule: "täglich 04:15, 05:15, 15:15, 16:15 UTC (GitHub)",
-    overdueHours: 26,
+    // Fahrplan in der Datenbank (Migration 0093, pg_cron), nicht in vercel.json: Vercels Gratis-Tarif erlaubt nur
+    // einen Lauf am Tag. Dreimal je Tageshälfte, weil der nächste nachholt, was am Wetter scheiterte (wiederholbar).
+    // 14 Stunden: Über Nacht liegen rund 13 zwischen zwei Läufen. Ein ausgefallener Abend schlägt hier an, ein
+    // ausgefallener Vormittag nicht; den meldet der Versand (lib/push/schedule-watch.ts).
+    schedule: "täglich 07:10, 07:40, 08:10 und 17:10, 17:40, 18:10 Wiener Zeit (Supabase)",
+    overdueHours: 14,
   },
   {
     job: "push-send",
     label: "Mitteilungen versenden",
-    schedule: "alle 10 Minuten 06 bis 08 und 16 bis 18 UTC (GitHub)",
-    overdueHours: 26,
+    schedule: "alle 10 Minuten von 8:00 bis 20:50 Wiener Zeit (Supabase)",
+    overdueHours: 14,
   },
 ] as const;

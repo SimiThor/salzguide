@@ -15,9 +15,10 @@
 //      Längen, Seename, snowCm, cleanLake.
 //   5. device-input: parseDeviceInput, validDay, parseInstallationId, parseMessageId.
 //   6. apns: classify, apnsBody, apnsConfig, apnsJwt (Signatur mit eigenem Wegwerf-Schlüssel geprüft).
+//   6b. Fahrplan: planTooLate, planProblem, Einmal-Tickets im Cron-Wächter, Verfall-Meldung (runSend mit Fake-fetch).
 //   7. geosphere: parseGeoJson, forecastUrl, fetchForecast mit eingespeistem Fake-fetch.
 //
-// Nicht hier geprüft: src/lib/push/run.ts und das SQL aus 0079 (brauchen Supabase). Bewiesen am 05.12.2026 auf
+// Sonst nicht hier geprüft: src/lib/push/run.ts und das SQL aus 0079 und 0093 (brauchen eine Datenbank). Bewiesen am 05.12.2026 auf
 // einem lokalen Postgres mit allen Migrationen und 50.000 Geräten: Abfragen des Planungslaufs, push_claim mit zwei
 // Läufen gleichzeitig (jede Zeile genau einmal), push_mark_sent, push_admin_summary; Versand mit dem echten apns.ts
 // gegen einen nachgestellten Apple-Server. apns.ts wird hier per stripTypeScriptTypes(mode: "transform") geladen
@@ -27,7 +28,10 @@ import { readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dayWeather, dayWindow, evaluate, firstSunHour, RULES, windowStats, type ConditionKind } from "@/lib/push/conditions";
 import { parseDeviceInput, parseInstallationId, parseMessageId, validDay } from "@/lib/push/device-input";
-import { fetchForecast, forecastUrl, parseGeoJson, POINTS_PER_REQUEST, type HourSeries } from "@/lib/push/geosphere";
+import { planProblem } from "@/lib/push/schedule-watch";
+import { runSend } from "@/lib/push/run";
+import { guardCron } from "@/lib/cron-guard";
+import { FORECAST_BUDGET_MS, fetchForecast, forecastUrl, parseGeoJson, POINTS_PER_REQUEST, type HourSeries } from "@/lib/push/geosphere";
 import {
   conditionSpots,
   conditionsAudience,
@@ -44,7 +48,7 @@ import {
   type PlanContext,
   type SpotInfo,
 } from "@/lib/push/planner";
-import { apnsExpiry, inQuietHours, maybeDelivered } from "@/lib/push/timing";
+import { planTooLate, apnsExpiry, inQuietHours, maybeDelivered } from "@/lib/push/timing";
 import { checkNewsTexts, cleanNewsText, displayWidth, NEWS_LANGS } from "@/lib/push/news-config";
 import { areaPhrase, cleanLake, lakeName, PUSH_LANGS, pushText, snowCm, type PushKind, type TextInput } from "@/lib/push/texts";
 import { shiftDay, viennaDayEnd, viennaDayStart, viennaHour, viennaWallClock } from "@/lib/vienna-day";
@@ -894,6 +898,77 @@ abschnitt("6. apns");
   pruefe(!teile.join("").includes("="), "apnsJwt: base64url ohne Auffüllzeichen");
 }
 
+// ═══ 6b. Fahrplan (Migration 0093) ══════════════════════════════════════════════════════
+abschnitt("6b. Fahrplan und Einmal-Tickets");
+{
+  const abends = new Date("2026-12-29T17:30:00Z"); // 18:30 Wien
+  gleich([planTooLate(new Date("2026-12-29T17:10:00Z"), abends), planTooLate(new Date("2026-12-29T19:29:59Z"), abends)], [false, false], "planTooLate: bis zwei Stunden nach der Sendezeit wird geplant");
+  gleich([planTooLate(new Date("2026-12-29T19:30:00Z"), abends), planTooLate(new Date("2026-12-29T21:51:00Z"), abends)], [true, true], "planTooLate: danach nicht mehr (Lauf um 22:51 am 29.12.2026)");
+
+  // Nachfrage kurz vor der Sendezeit: Lief die Planung dieser Hälfte, und kam das Wetter?
+  const um = (z: string) => new Date(z);
+  const beat = (last: string, wetterUm: string | null = last) => ({ last_run_at: last, detail: { wetterUm } });
+  gleich(planProblem(um("2026-12-30T07:20:05Z"), beat("2026-12-30T07:10:09Z")), null, "planProblem: 8:20, Planung um 8:10 mit Wetter -> gut");
+  gleich(planProblem(um("2026-12-30T07:20:05Z"), beat("2026-12-30T07:12:00Z", "2026-12-30T06:10:30Z")), null, "planProblem: letzter Lauf ohne Wetter, der erste hatte es -> gut");
+  gleich(planProblem(um("2026-12-30T07:20:05Z"), beat("2026-12-29T17:10:00Z")), "missed", "planProblem: Vormittag ganz ausgefallen");
+  gleich(planProblem(um("2026-12-30T17:20:05Z"), beat("2026-12-30T07:10:00Z")), "missed", "planProblem: Abend ganz ausgefallen");
+  gleich(planProblem(um("2026-12-30T17:20:05Z"), beat("2026-12-30T17:13:00Z", "2026-12-30T07:10:00Z")), "no_weather", "planProblem: Abend dreimal ohne Wetter");
+  gleich(planProblem(um("2026-12-30T17:20:05Z"), beat("2026-12-30T17:13:00Z", null)), "no_weather", "planProblem: noch nie Wetter");
+  gleich([planProblem(um("2026-12-30T07:20:05Z"), null), planProblem(um("2027-07-15T06:20:00Z"), beat("2027-07-15T06:10:00Z"))], ["missed", null], "planProblem: noch nie gelaufen; Sommerzeit stimmt");
+  gleich(["2026-12-30T07:10:05Z", "2026-12-30T07:30:05Z", "2026-12-30T11:00:00Z", "2026-12-30T17:10:00Z", "2026-12-30T17:40:00Z"].map((z) => planProblem(um(z), null)), [null, null, null, null, null], "planProblem: fragt nur im einen Lauf vor der Sendezeit");
+
+  // Der Wächter: Ticket nur für die zwei Push-Läufe, nur in Ticketform, nur wenn die Datenbank ja sagt.
+  const vorher = { fetch: globalThis.fetch, env: { ...process.env } };
+  process.env.CRON_SECRET = "pruef-geheimnis";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://pruefung.invalid";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "pruef-schluessel";
+  const gefragt: unknown[] = [];
+  let antwortet: () => Response = () => new Response("false", { status: 200, headers: { "content-type": "application/json" } });
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    const adresse = String(url instanceof Request ? url.url : url);
+    if (!adresse.includes("/rpc/claim_cron_ticket")) return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    gefragt.push(JSON.parse(String(init?.body)));
+    return antwortet();
+  }) as typeof fetch;
+  const ja = () => new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+  const darf = async (job: string, token?: string) =>
+    (await guardCron(new Request(`https://x.invalid/api/cron/${job}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), job)).ok;
+  const ticket = "ab".repeat(32);
+  try {
+    gleich([await darf("push-plan", "pruef-geheimnis"), gefragt.length], [true, 0], "Wächter: CRON_SECRET gilt weiter, ohne die Datenbank zu fragen");
+    gleich([await darf("push-plan"), await darf("push-plan", "falsch"), await darf("push-plan", ticket.toUpperCase()), await darf("push-plan", ticket + "0"), gefragt.length], [false, false, false, false, 0], "Wächter: ohne Ticketform kein Zugang und keine Abfrage");
+    antwortet = ja;
+    gleich([await darf("cleanup", ticket), await darf("events", ticket), gefragt.length], [false, false, 0], "Wächter: Tickets öffnen nur die Push-Läufe");
+    gleich([await darf("push-send", ticket), gefragt], [true, [{ p_job: "push-send", p_ticket: ticket }]], "Wächter: gültiges Ticket öffnet genau seinen Lauf");
+    antwortet = () => new Response("false", { status: 200, headers: { "content-type": "application/json" } });
+    gleich(await darf("push-send", ticket), false, "Wächter: verbrauchtes Ticket wird abgelehnt");
+    antwortet = () => new Response(JSON.stringify({ code: "PGRST202", message: "fehlt" }), { status: 404, headers: { "content-type": "application/json" } });
+    gleich(await darf("push-send", ticket), false, "Wächter: fehlt die Migration, bleibt zu");
+    antwortet = () => { throw new Error("Netz weg"); };
+    gleich(await darf("push-send", ticket), false, "Wächter: Datenbank weg, bleibt zu");
+    antwortet = ja;
+    delete process.env.CRON_SECRET;
+    gleich(await darf("push-send", ticket), false, "Wächter: ohne CRON_SECRET kommt niemand durch, auch kein Ticket");
+
+    // Verfall wird gemeldet, auch wenn der Lauf danach wegen der Ruhezeit endet (22 Uhr).
+    process.env.PUSH_MODE = "live";
+    const zeilen: string[] = [];
+    const konsole = console.error;
+    console.error = (...a: unknown[]) => void zeilen.push(a.join(" "));
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      const adresse = String(url instanceof Request ? url.url : url);
+      const verfall = init?.method === "PATCH" && String(init.body).includes("expired");
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": verfall && adresse.includes("push_messages") ? "0-2/3" : "*/0" } });
+    }) as typeof fetch;
+    const lauf = await runSend(new Date("2026-12-29T21:00:00Z"));
+    console.error = konsole;
+    gleich([lauf.expired, lauf.outOfHours, zeilen.filter((z) => z.includes("app/push_expired")).length], [3, true, 1], "runSend: Verfall wird auch in der Ruhezeit gemeldet, genau einmal");
+  } finally {
+    globalThis.fetch = vorher.fetch;
+    process.env = vorher.env;
+  }
+}
+
 // ═══ 7. geosphere ════════════════════════════════════════════════════════════════════════
 abschnitt("7. geosphere");
 {
@@ -957,7 +1032,27 @@ abschnitt("7. geosphere");
   {
     const { f, urls } = mitZaehler(() => json({}, 500));
     const res = await fetchForecast(pts(2), f);
-    gleich([urls.length, res.series.size, res.missing], [2, 0, ["p0", "p1"]], "fetchForecast: zweimal 500 -> 2 Abrufe, beide Punkte in missing, wirft nicht");
+    gleich([urls.length, res.series.size, res.missing], [3, 0, ["p0", "p1"]], "fetchForecast: immer 500 -> 3 Abrufe, beide Punkte in missing, wirft nicht");
+  }
+  {
+    const { f, urls } = mitZaehler((n, url) => (n < 3 ? json({}, 503) : json(antwort(url))));
+    const res = await fetchForecast(pts(2), f);
+    gleich([urls.length, res.missing], [3, []], "fetchForecast: zweimal 503, dann Erfolg -> alles da");
+  }
+  {
+    // Zeitbudget: Antwortet niemand, endet der Lauf nach dem Budget und fragt nicht weiter.
+    const urls: string[] = [];
+    const haengt = (url: string, init?: RequestInit) => {
+      urls.push(url);
+      return new Promise<Response>((_, nein) => init?.signal?.addEventListener("abort", () => nein(new Error("Zeit um"))));
+    };
+    const t0 = Date.now();
+    const halt = setInterval(() => {}, 50); // AbortSignal.timeout allein hält Node nicht am Leben
+    const res = await fetchForecast(pts(POINTS_PER_REQUEST + 1), haengt, 300);
+    clearInterval(halt);
+    gleich([urls.length, res.missing.length], [1, POINTS_PER_REQUEST + 1], "fetchForecast: Budget um -> kein weiterer Abruf, alles in missing");
+    pruefe(Date.now() - t0 < 4_000, "fetchForecast: Budget begrenzt die Dauer");
+    pruefe(FORECAST_BUDGET_MS <= 200_000, "Budget lässt dem Planer Zeit (maxDuration 300 s)");
   }
   {
     const { f, urls } = mitZaehler(() => json({}, 400));

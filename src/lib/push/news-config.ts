@@ -9,8 +9,8 @@ export const NEWS_TITLE_LOCKSCREEN = 36;
 export const NEWS_HARD = { title: 50, body: 150 } as const;
 
 /**
- * Planen für später erst, wenn der Zeitplan verlässlich läuft (docs/43, Schritt 3). Der GitHub-Zeitplan ruft
- * push-send nur morgens und abends und fällt oft aus: Eine für 12 Uhr geplante Neuigkeit ginge nie hinaus.
+ * Planen für später erst, wenn der neue Zeitplan (Migration 0093, alle 10 Minuten von 8 bis 21 Uhr) sich live
+ * bewährt hat und die übrigen Punkte aus docs/43 erledigt sind (überfällige melden, Eingabe als Wiener Zeit).
  * Bis dahin gibt es nur „Sofort", das in der Admin-Aktion selbst verteilt und verschickt.
  */
 export const NEWS_SCHEDULING_READY = false;

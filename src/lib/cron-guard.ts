@@ -1,6 +1,7 @@
 import "server-only";
 import { secretMatches, bearerToken } from "./secret-compare";
 import { logOps, subjectFromRequest, writeHeartbeat } from "./ops";
+import { createServiceClient } from "./supabase/service";
 
 // Der Wächter für die Cron-Endpunkte. EINE Stelle, wie beim Admin-Wächter (lib/admin-guard.ts).
 //
@@ -18,6 +19,24 @@ import { logOps, subjectFromRequest, writeHeartbeat } from "./ops";
 // FAIL-CLOSED, unverändert: Fehlt CRON_SECRET, kommt NIEMAND durch. Das ist die richtige
 // Richtung — ein Cron, der nicht läuft, verzögert etwas; ein offener Cron-Endpunkt lässt
 // jeden im Netz unsere Recherche starten (die kostet bei Anthropic Geld).
+
+/** Läufe, die der Fahrplan in der Datenbank startet (Migration 0093), und die Form seiner Tickets. */
+const TICKET_JOBS = new Set(["push-plan", "push-send"]);
+const TICKET = /^[0-9a-f]{64}$/;
+
+/**
+ * Einmal-Ticket des Datenbank-Fahrplans einlösen. Es gilt fünf Minuten, einmal und nur für seinen Job; so liegt
+ * kein dauerhafter Schlüssel in der Datenbank. Jeder Fehler (Datenbank weg, Migration fehlt) heißt nein.
+ */
+async function claimTicket(job: string, token: string | null): Promise<boolean> {
+  if (!token || !TICKET_JOBS.has(job) || !TICKET.test(token)) return false;
+  try {
+    const { data, error } = await createServiceClient().rpc("claim_cron_ticket", { p_job: job, p_ticket: token });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
 
 export type CronGate = { ok: true } | { ok: false; response: Response };
 
@@ -44,7 +63,7 @@ export async function guardCron(req: Request, job: string): Promise<CronGate> {
 
   const header = req.headers.get("authorization");
   const token = bearerToken(req);
-  if (!secretMatches(token, secret)) {
+  if (!secretMatches(token, secret) && !(await claimTicket(job, token))) {
     await logOps("cron_unauthorized", {
       message: `Zugriff auf den Lauf „${job}" ohne gültiges Secret.`,
       path: `/api/cron/${job}`,

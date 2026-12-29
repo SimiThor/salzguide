@@ -10,6 +10,11 @@ export const SEND_TIME: Record<PlanMode, { hour: number; minute: number }> = {
 /** Wie lange eine geplante Mitteilung nach ihrer Sendezeit noch hinaus darf. Danach ist sie veraltet. */
 export const STALE_AFTER_MS = 2 * 3_600_000;
 
+/** Kommt ein Planungslauf erst jetzt, ginge nichts mehr rechtzeitig hinaus. */
+export function planTooLate(now: Date, sendAfter: Date): boolean {
+  return now.getTime() >= sendAfter.getTime() + STALE_AFTER_MS;
+}
+
 /** Ruhezeit 21:00 bis 8:00 Wiener Zeit: Dann geht nichts hinaus, auch kein Nachzügler. */
 export function inQuietHours(now: Date): boolean {
   const h = viennaHour(now);

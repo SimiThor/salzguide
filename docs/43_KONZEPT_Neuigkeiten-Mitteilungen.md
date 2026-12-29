@@ -65,14 +65,14 @@ Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · g
     eine Mitteilung: `on conflict do nothing` auf (device_id, local_date), die eine-pro-Tag-Regel bleibt hart.
 - **Versand** über dieselbe Warteschlange und denselben push-send wie die Wetter-Tipps (Ruhezeit, Ablauf, Abschalten
   abgelehnter Geräte gelten unverändert).
-  - „Jetzt senden“: Admin-Aktion verteilt und startet den Versand gleich selbst (hängt nicht am GitHub-Zeitplan).
+  - „Jetzt senden“: Admin-Aktion verteilt und startet den Versand gleich selbst (hängt nicht am Zeitplan).
   - Geplant: push-send verteilt fällige Neuigkeiten zuerst. Status-Wechsel `scheduled → sending` nur per
     `update … where status = 'scheduled'`: ein Doppelklick oder zwei Läufe verteilen nie zweimal.
-  - Geplante Neuigkeiten brauchen einen verlässlichen Zeitplan. Der GitHub-Zeitplan lief seit 09.12. kaum und ruft
-    push-send nur morgens und abends: Eine für 12 Uhr geplante Neuigkeit ginge nie hinaus. Darum ist „Später“ bis
-    dahin aus (`NEWS_SCHEDULING_READY` in `lib/push/news-config.ts`, Oberfläche und Server). Vor dem Einschalten:
-    Zeitplan alle 10 Minuten von 8 bis 21 Uhr (z. B. Aufruf vom Geo-Server), überfällige Neuigkeiten per logOps
-    melden, und die Eingabe im Admin als Wiener Zeit lesen (heute nimmt `datetime-local` die Zeitzone des Browsers).
+  - Geplante Neuigkeiten brauchen einen verlässlichen Zeitplan. Der GitHub-Zeitplan lief nur rund viermal am Tag
+    und Stunden zu spät, bis 29.12.2026 verfielen darum alle geplanten Mitteilungen. Seit Migration 0093 läuft er in
+    der Datenbank (pg_cron, alle 10 Minuten von 8 bis 21 Uhr). „Später“ bleibt vorerst aus
+    (`NEWS_SCHEDULING_READY` in `lib/push/news-config.ts`, Oberfläche und Server). Vor dem Einschalten: Der neue
+    Zeitplan hat sich live bewährt, überfällige Neuigkeiten per logOps melden, und die Eingabe im Admin als Wiener Zeit lesen (heute nimmt `datetime-local` die Zeitzone des Browsers).
   - Scheitert das Verteilen bei „Sofort“, wird die Neuigkeit abgesagt (nichts geht später still hinaus). Im Lauf
     von push-send wird ein Fehler nur gemeldet (`push_news_failed`), die Wetter-Tipps gehen weiter.
   - Probebetrieb (PUSH_MODE nicht live): Zeilen als `dry`, die zählen nicht zur 14-Tage-Pause, der Admin sieht
@@ -115,4 +115,4 @@ Die Liste darunter zeigt geplante und gesendete Neuigkeiten mit „gesendet · g
 1. Web: Migration + Server + Admin (ein PR). Anton spielt 0080 im SQL Editor ein, dann merge. Senden erreicht noch
    niemanden (kein Gerät hat wants_news).
 2. App 1.4: Schalter + Frage (eigener PR), TestFlight, Einreichung mit Antons Wort.
-3. Zeitplan verlässlich machen, dann erste Neuigkeit.
+3. Zeitplan verlässlich machen (Migration 0093), dann erste Neuigkeit.
