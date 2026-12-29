@@ -11,6 +11,7 @@ import { EVENT_CATEGORIES, startOfViennaDayIso, type EventCategory } from "./eve
 import {
   EMPTY_SEARCH,
   eventsPageFor,
+  isEmptySearch,
   searchEvents,
   toHits,
   type ExploreSearchResult,
@@ -39,16 +40,28 @@ export async function runExploreSearch(
     spotQ.length >= 2 ? searchExplore(lang, spotQ, season, canSeePro) : Promise.resolve(EMPTY_SEARCH),
     loadExploreHome(lang, canSeePro),
   ]);
-  const seasons = season ? [home[season]] : [home.summer, home.winter];
-  const regions = new Set(seasons.flatMap((x) => x.regions.map((r) => r.key)));
-  const ideas = new Set(seasons.flatMap((x) => x.ideas.map((i) => i.key)));
+  const shown = (r: ExploreSearchResult, s: Season | null): ExploreSearchResult => {
+    const seasons = s ? [home[s]] : [home.summer, home.winter];
+    const regions = new Set(seasons.flatMap((x) => x.regions.map((r) => r.key)));
+    const ideas = new Set(seasons.flatMap((x) => x.ideas.map((i) => i.key)));
+    return {
+      ...r,
+      regions: r.regions.filter((k) => regions.has(k)),
+      ideas: r.ideas.filter((k) => ideas.has(k)),
+    };
+  };
   const filtered: ExploreSearchResult = {
-    ...result,
+    ...shown(result, season),
     events: toHits(found.list),
     eventsPage: eventsPageFor(found),
-    regions: result.regions.filter((k) => regions.has(k)),
-    ideas: result.ideas.filter((k) => ideas.has(k)),
   };
+  // Leer in dieser Saison: Hat die andere etwas zu genau diesem Wort, bietet die Suche den Wechsel an. Kostet eine
+  // zweite Abfrage, aber nur bei leerem Ergebnis. Events gehören zu keiner Saison und zählen hier nicht mit.
+  if (season && spotQ.length >= 2 && isEmptySearch(filtered)) {
+    const other: Season = season === "summer" ? "winter" : "summer";
+    const there = shown(await searchExplore(lang, spotQ, other, canSeePro), other);
+    if (there.spots.length > 0 || there.lockedCount > 0) filtered.otherSeason = other;
+  }
   return filtered;
 }
 

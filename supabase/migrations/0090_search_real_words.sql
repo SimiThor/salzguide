@@ -12,12 +12,20 @@
 --     zeigen“). Gesperrte bleiben wie immer nur eine Zahl, nie Titel oder Text.
 -- Bewusst NICHT: rodeln, langlaufen, eislaufen, radtour. Dafür gibt es keinen passenden Spot; nie Scheintreffer.
 --
+-- Nach dem Review (17.12.2026, vor dem ersten Einspielen): Eine Idee zählt wie eine Kategorie („regen pinzgau“ nur
+-- Pinzgau); „Geheimtipp“ ändert für Gäste die Treffer nicht, zeigt nur zusätzlich die Zahl; das Wort selbst wird
+-- für Pro nicht im Titel gesucht; Zusammensetzungen erst ab 5 Zeichen („overview“ ist keine Aussicht).
+--
+-- Thermen (Anton 18.12.2026: „schwimmen“ im Winter fand nichts, die Alpentherme gibt es aber): Neues Ziel title,
+-- ein Suchbegriff zeigt auf ein Wort im Spot-Namen. baden, schwimmen, hallenbad … finden Spots mit „therm“ im Namen.
+-- Im Sommer bleiben die Seen vorn (gleiche Punkte wie eine Kategorie), im Winter ist die Therme die Antwort.
+--
 -- Reihenfolge: vor dem Merge des Codes (der Code ändert sich dafür nicht, nur das Prüf-Skript). Wiederholbar.
 
 -- ── Ziel „secrets“ erlauben ────────────────────────────────────────────────────────────────────────────
 alter table public.search_terms drop constraint if exists search_terms_target_kind_check;
 alter table public.search_terms add constraint search_terms_target_kind_check
-  check (target_kind in ('category', 'region', 'idea', 'secrets'));
+  check (target_kind in ('category', 'region', 'idea', 'secrets', 'title'));
 
 -- ── Neue Suchbegriffe ────────────────────────────────────────────────────────────────────────────────
 -- Aussicht in beiden Saisonen: was auf view zeigt, zeigt auch auf sights (Sommer). Jede Sprache.
@@ -41,10 +49,16 @@ from (values
   ('en', 'lunch', 'category', 'food'), ('en', 'dinner', 'category', 'food'), ('en', 'hut', 'category', 'food'),
   -- Drinnen = Regen-Idee
   ('de', 'drinnen', 'idea', 'regen'), ('de', 'indoor', 'idea', 'regen'), ('en', 'indoor', 'idea', 'regen'),
+  -- Thermen: Wort im Spot-Namen (Alpentherme, Felsentherme, Thermalbad)
+  ('de', 'baden', 'title', 'therm'), ('de', 'schwimmen', 'title', 'therm'), ('de', 'schwimmbad', 'title', 'therm'),
+  ('de', 'hallenbad', 'title', 'therm'), ('de', 'thermalbad', 'title', 'therm'), ('de', 'thermen', 'title', 'therm'),
+  ('de', 'therme', 'title', 'therm'), ('de', 'wellness', 'title', 'therm'), ('de', 'bodn', 'title', 'therm'),
+  ('en', 'swimming', 'title', 'therm'), ('en', 'swim', 'title', 'therm'), ('en', 'spa', 'title', 'therm'),
+  ('en', 'thermal', 'title', 'therm'), ('en', 'pool', 'title', 'therm'),
   -- Geheimtipps
   ('de', 'geheimtipp', 'secrets', 'pro'), ('de', 'geheimtipps', 'secrets', 'pro'), ('de', 'geheimtip', 'secrets', 'pro'),
-  ('de', 'insidertipp', 'secrets', 'pro'), ('de', 'insider', 'secrets', 'pro'),
-  ('en', 'secret', 'secrets', 'pro'), ('en', 'secrets', 'secrets', 'pro'), ('en', 'hidden', 'secrets', 'pro')
+  ('de', 'insidertipp', 'secrets', 'pro'), ('de', 'insidertipps', 'secrets', 'pro'),
+  ('en', 'secret', 'secrets', 'pro'), ('en', 'secrets', 'secrets', 'pro')
 ) as v(lang, term, kind, target)
 on conflict do nothing;
 
@@ -73,6 +87,8 @@ declare
   v_ideas   text[];
   v_idea_all text[];
   v_secrets boolean;
+  v_txt_tok text[];
+  v_title_words text[];
   v_spots   jsonb;
   v_locked  integer;
 begin
@@ -125,8 +141,9 @@ begin
   select coalesce(array_agg(distinct st.target_key) filter (where st.target_kind = 'category'), '{}'),
          v_regs || coalesce(array_agg(distinct st.target_key) filter (where st.target_kind = 'region'), '{}'),
          coalesce(array_agg(distinct st.target_key) filter (where st.target_kind = 'idea'), '{}'),
-         coalesce(bool_or(st.target_kind = 'secrets'), false)
-    into v_cats, v_regs, v_ideas, v_secrets
+         coalesce(bool_or(st.target_kind = 'secrets'), false),
+         coalesce(array_agg(distinct st.target_key) filter (where st.target_kind = 'title'), '{}')
+    into v_cats, v_regs, v_ideas, v_secrets, v_title_words
     from search_terms st
    where (st.lang = 'en' and v_lang <> 'en' and st.term = any (v_cat_tok))
       or (st.lang in (v_lang, '*')
@@ -142,12 +159,22 @@ begin
                          and left(st.term, 2) = left(tok, 2) and similarity(st.term, tok) >= 0.35)
                      -- 0090: zusammengesetztes Wort, das auf einen Suchbegriff endet: "almhütte", "berghütte" ->
                      -- "hütte", "winterwandern" -> "wandern". Der Begriff hat mindestens 4 Zeichen und davor stehen
-                     -- mindestens 3 ("bergsee" bleibt beim eigenen Begriff, "see" ist zu kurz).
+                     -- mindestens 3 ("bergsee" bleibt beim eigenen Begriff, "see" ist zu kurz). Ab 5 Zeichen: "park",
+                     -- "view", "rain" fänden sonst "tierpark", "overview", "terrain".
                      -- Nur, wenn das Wort nicht selbst ein Begriff ist: "salzburg" endet auf "burg", meint aber die Stadt.
-                     or (char_length(st.term) >= 4 and char_length(tok) >= char_length(st.term) + 3
+                     or (char_length(st.term) >= 5 and char_length(tok) >= char_length(st.term) + 3
                          and right(tok, char_length(st.term)) = st.term
                          and not exists (select 1 from search_terms own where own.term = tok))));
   v_secrets := coalesce(v_secrets, false);
+  -- Pro sucht "geheimtipp hintersee": Titel und Text nur mit "hintersee", das Wort Geheimtipp steht in keinem Titel.
+  -- Für Gäste bleibt jedes Wort, wie es ist (ein freier Spot darf "Geheimtipp" im Namen tragen).
+  select coalesce(array_agg(tok), '{}') into v_txt_tok
+    from unnest(v_tok) tok
+   where not (v_secrets and v_pro and exists (select 1 from search_terms st
+                                     where st.target_kind = 'secrets'
+                                       and (st.term = tok
+                                            or (char_length(tok) >= 4 and abs(char_length(st.term) - char_length(tok)) <= 2
+                                                and similarity(st.term, tok) >= 0.5))));
   v_regs := coalesce(v_regs, '{}');
 
   select coalesce(array_agg(distinct x), '{}') into v_regs
@@ -202,37 +229,40 @@ begin
   ), scored as (
     -- "not exists … where not" hört beim ersten fehlenden Wort auf (bool_and prüfte jedes Wort).
     select c.*,
-           not exists (select 1 from unnest(v_tok) tok where not public.sg_token_hit(c.f_title, tok)) as in_title,
-           not exists (select 1 from unnest(v_tok) tok
-                        where not (public.sg_token_hit(c.f_head, tok) or public.sg_token_in(c.f_body, tok))) as in_text,
+           cardinality(v_txt_tok) > 0
+             and not exists (select 1 from unnest(v_txt_tok) tok where not public.sg_token_hit(c.f_title, tok)) as in_title,
+           cardinality(v_txt_tok) > 0
+             and not exists (select 1 from unnest(v_txt_tok) tok
+                              where not (public.sg_token_hit(c.f_head, tok) or public.sg_token_in(c.f_body, tok))) as in_text,
            c.id in (select spot_id from cat_ids) as in_cat,
            c.id in (select spot_id from idea_ids) as in_idea,
+           exists (select 1 from unnest(v_title_words) w where position(w in c.f_title) > 0) as in_alias,
            exists (select 1 from explore_area_regions ar where ar.area = c.area and ar.region_key = any (v_regs)) as in_reg
       from cand c
   ), ranked as (
     -- Punkte addieren sich: ein See, der "See" auch im Text hat, steht vor einem Text, der nur "kein See" sagt.
     -- Kategorie UND Region gesucht ("wandern pongau"): ohne Treffer im Titel oder Text müssen beide passen, wie
     -- bei der Zahl der Geheimtipps unten. Sonst kämen Wanderungen aus der Stadt und Spots aus Pongau ohne Wanderung.
-    -- 0090: Spots einer Idee (von Hand ausgewählt) stehen vor einem Zufallstreffer im Text ("nach Regen rutschig").
-    -- "Geheimtipp" gesucht (Begriff mit Ziel secrets): für Pro-Betrachter nur die Geheimtipps, mit Kategorie oder
-    -- Region nur die passenden; für alle anderen bleibt es bei der Anzahl unten.
+    -- 0090: Spots einer Idee (von Hand ausgewählt) zählen wie eine Kategorie, auch mit Region nur die passenden, und
+    -- stehen vor einem Zufallstreffer im Text ("nach Regen rutschig").
+    -- "Geheimtipp" gesucht (Begriff mit Ziel secrets): Pro sieht nur die Geheimtipps, die zum Rest der Suche passen
+    -- (allein: alle der Saison). Für Gäste ändert das Wort die Treffer nicht, unten kommt nur die Zahl dazu.
     select s.*,
            case when s.in_title then 3.0 when s.in_text then 2.0 else 0 end
            + case when s.in_cat then 1.5 else 0 end
            + case when s.in_reg then 1.0 else 0 end
            + case when s.in_idea then 2.5 else 0 end
+           + case when s.in_alias then 1.5 else 0 end
            + case when s.lang = v_lang then 0.01 else 0 end as score,
-           case when v_secrets then
-                  s.is_pro
-                  and (case when cardinality(v_cats) > 0 and cardinality(v_regs) > 0 then s.in_cat and s.in_reg
-                            when cardinality(v_cats) > 0 then s.in_cat
-                            when cardinality(v_regs) > 0 then s.in_reg
-                            else true end)
-                else
-                  s.in_title or s.in_text or s.in_idea
-                    or (case when cardinality(v_cats) > 0 and cardinality(v_regs) > 0 then s.in_cat and s.in_reg
-                             else s.in_cat or s.in_reg end)
-           end as keep
+           (not (v_secrets and v_pro) or s.is_pro)
+           and (
+             (v_secrets and v_pro and cardinality(v_txt_tok) = 0)
+             or s.in_title or s.in_text
+             or (case when (cardinality(v_cats) > 0 or cardinality(v_idea_all) > 0 or cardinality(v_title_words) > 0)
+                           and cardinality(v_regs) > 0
+                        then (s.in_cat or s.in_idea or s.in_alias) and s.in_reg
+                      else s.in_cat or s.in_idea or s.in_alias or s.in_reg end)
+           ) as keep
       from scored s
   ), best as (
     select distinct on (id) * from ranked where keep order by id, score desc
@@ -242,7 +272,8 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'slug', t.slug,
            'match', case when t.in_title then 'title' when t.in_text then 'text'
-                         when t.in_cat or t.in_idea or v_secrets then 'category' else 'region' end,
+                         when t.in_cat or t.in_idea or t.in_alias or (v_secrets and not t.in_reg) then 'category'
+                         else 'region' end,
            'snippet', case when not t.in_title and t.in_text and t.lang = v_lang then
                         coalesce(public.sg_snippet(t.short_desc, v_long), public.sg_snippet(t.general, v_long),
                                  public.sg_snippet(t.section_a, v_long), public.sg_snippet(t.section_b, v_long),

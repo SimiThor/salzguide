@@ -344,6 +344,8 @@
     "searchRegions": "Régiók",
     "searchLocked": "{count, plural, one {# titkos hely illik hozzá} other {# titkos hely illik hozzá}}",
     "searchNone": "Nem találtunk semmit.",
+    "searchOtherSeason": "{season, select, summer {Nyáron vannak ehhez spotok.} other {Télen vannak ehhez spotok.}}",
+    "searchShowSeason": "{season, select, summer {Nyár mutatása} other {Tél mutatása}}",
     "searchAskToni": "Kérdezd Tonit",
     "searchAll": "Összes megmutatása ({count})",
     "searchResultsFor": "„{q}”",

@@ -221,6 +221,11 @@ export default function ExploreHead({
     [spotSlugs, eventHits, regionHits, ideaHits, catHits] as const,
   );
   const lockedCount = done?.lockedCount ?? 0;
+  // Aus der Antwort nur genau eine der beiden Saisonen übernehmen, nie die gewählte selbst.
+  const otherSeason =
+    (done?.otherSeason === "summer" || done?.otherSeason === "winter") && done.otherSeason !== season
+      ? done.otherSeason
+      : null;
   const nothing =
     (state.status === "done" || state.status === "offline") &&
     !spotSlugs.length &&
@@ -539,7 +544,23 @@ export default function ExploreHead({
                       </span>
                     </button>
                   )}
-                  {nothing && (
+                  {nothing && otherSeason && (
+                    // Leer in dieser Saison, aber nicht in der anderen (Anton 18.12.2026): EIN Knopf stellt dieselbe
+                    // Saison um wie die Pille oben, die Suche läuft mit demselben Wort neu. Gleich in der App.
+                    <div className="px-2 pt-4 text-center">
+                      <p className="text-[15px] text-ink">{t("searchOtherSeason", { season: otherSeason })}</p>
+                      <button
+                        type="button"
+                        data-sg="search-other-season"
+                        onClick={() => setSeason(otherSeason)}
+                        className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[15px] font-semibold text-white"
+                      >
+                        <span aria-hidden>{otherSeason === "summer" ? "☀️" : "❄️"}</span>
+                        {t("searchShowSeason", { season: otherSeason })}
+                      </button>
+                    </div>
+                  )}
+                  {nothing && !otherSeason && (
                     <div className="px-2 pt-4 text-center">
                       <p className="text-[15px] text-ink">{t("searchNone")}</p>
                       <button
