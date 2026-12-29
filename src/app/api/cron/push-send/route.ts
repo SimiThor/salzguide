@@ -1,7 +1,7 @@
 import { guardCron, finishCron } from "@/lib/cron-guard";
-import { runSend } from "@/lib/push/run";
+import { reportPlanProblem, runSend } from "@/lib/push/run";
 
-// Mitteilungen versenden (alle 10 Minuten in den beiden Sendefenstern, Fahrplan auf GitHub: .github/workflows/push-cron.yml). Holt fällige
+// Mitteilungen versenden (alle 10 Minuten von 8 bis 21 Uhr, Fahrplan in der Datenbank: Migration 0093, pg_cron). Holt fällige
 // Mitteilungen paketweise mit Sperre (push_claim), schickt sie an Apple und hält fest, was geschah.
 // Ruhezeit 21 bis 8 Uhr und veraltete Nachzügler regelt lib/push/run.ts › runSend.
 export const dynamic = "force-dynamic";
@@ -11,6 +11,8 @@ export async function GET(req: Request): Promise<Response> {
   const gate = await guardCron(req, "push-send");
   if (!gate.ok) return gate.response;
 
+  // Eigener Fangkorb: Die Nachfrage darf den Versand nie aufhalten.
+  await reportPlanProblem().catch(() => {});
   try {
     const r = await runSend();
     await finishCron("push-send", true, { ...r });

@@ -19,7 +19,8 @@ import {
   type PlanResult,
   type SpotInfo,
 } from "./planner";
-import { SEND_TIME, STALE_AFTER_MS, apnsExpiry, inQuietHours, maybeDelivered } from "./timing";
+import { SEND_TIME, STALE_AFTER_MS, apnsExpiry, inQuietHours, maybeDelivered, planTooLate } from "./timing";
+import { planProblem, type PlanBeat } from "./schedule-watch";
 import { ApnsSender, apnsConfig, apnsJwt, type ApnsEnv, type SendOutcome } from "./apns";
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
@@ -306,6 +307,8 @@ export type PlanRunResult = {
   devices: number;
   planned: number;
   skipped: PlanResult["skipped"];
+  /** Lauf kam erst, als die Sendezeit schon vorbei war: Wetter festgehalten, nichts geplant. */
+  tooLate: boolean;
 };
 
 /** Ein Planungslauf. Wirft bei Datenbankfehlern (der Cron meldet sie), nie bei fehlendem Wetter. */
@@ -360,9 +363,16 @@ export async function runPlan(now = new Date(), mode: PlanMode = modeFor(now)): 
     devices: 0,
     planned: 0,
     skipped: {},
+    tooLate: false,
   };
   // Ohne Wetter kein Plan: lieber eine Mitteilung weniger als eine falsche.
   if (!cond.referenceTime) return result;
+  // Viel zu spät gestartet: Die Zeilen verfielen sofort und belegten nur den Tagesplatz des Geräts.
+  const sendAfter = viennaWallClock(today, send.hour, send.minute);
+  if (planTooLate(now, sendAfter)) {
+    result.tooLate = true;
+    return result;
+  }
 
   for await (const devices of devicePages(mode, today)) {
     result.devices += devices.length;
@@ -375,7 +385,7 @@ export async function runPlan(now = new Date(), mode: PlanMode = modeFor(now)): 
       {
         mode,
         today,
-        sendAfter: viennaWallClock(today, send.hour, send.minute),
+        sendAfter,
         status: live ? "planned" : "dry",
         spots,
         candidates: cond.candidates,
@@ -526,6 +536,40 @@ async function settle(ids: string[], patch: Record<string, unknown>): Promise<vo
   }
 }
 
+/** Verfallen heißt: geplant, aber nie hinausgegangen. Bis 29.12.2026 verfielen so ALLE Mitteilungen, ohne dass es
+ *  jemand merkte, weil der Fahrplan zwar lief, aber Stunden zu spät. */
+async function reportLapsed(n: number): Promise<void> {
+  if (n === 0) return;
+  await logOps("push_expired", {
+    message: `Geplante Mitteilungen gingen nicht rechtzeitig hinaus und sind verfallen: ${n}.`,
+    group: "push:expired",
+    path: "/api/cron/push-send",
+    detail: { verfallen: n },
+  });
+}
+
+/** Lebenszeichen des Planungslaufs. null = noch nie gelaufen. */
+export async function loadPlanBeat(): Promise<PlanBeat | null> {
+  const { data, error } = await createServiceClient().from("ops_heartbeats").select("last_run_at, detail").eq("job", "push-plan").maybeSingle();
+  if (error) throw new Error(`ops_heartbeats: ${error.message}`);
+  return data as PlanBeat | null;
+}
+
+/** Kurz vor der Sendezeit nachsehen, ob in dieser Tageshälfte geplant wurde, und sonst melden. */
+export async function reportPlanProblem(now = new Date()): Promise<void> {
+  const problem = planProblem(now, await loadPlanBeat());
+  if (!problem) return;
+  await logOps(problem === "missed" ? "push_plan_missing" : "push_weather_missing", {
+    message:
+      problem === "missed"
+        ? "In dieser Tageshälfte lief keine Planung, darum gehen jetzt keine Mitteilungen hinaus."
+        : "Keine Vorhersage von GeoSphere Austria in allen Läufen dieser Tageshälfte, darum keine Mitteilungen geplant.",
+    group: problem === "missed" ? "push:plan" : "push:weather",
+    path: "/api/cron/push-plan",
+    detail: { tag: viennaDay(now), lauf: modeFor(now) },
+  });
+}
+
 export async function runSend(now = new Date()): Promise<SendRunResult> {
   const startedAt = Date.now();
   const service = createServiceClient();
@@ -554,6 +598,9 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
     .lt("send_after", staleBefore);
   if (expErr) throw new Error(`expire: ${expErr.message}`);
   res.expired = expired ?? 0;
+  // Sofort melden, nicht erst am Ende: Unten endet der Lauf an mehreren Stellen vorher (Ruhezeit, Schlüssel fehlt).
+  if (res.live) await reportLapsed(res.expired);
+  let lapsed = 0;
   // In „sending" hängen geblieben (Lauf abgebrochen): Ob Apple sie bekam, wissen wir nicht. Lieber
   // eine verlorene als eine doppelte Mitteilung mit Ton: nach zehn Minuten als gescheitert
   // festhalten, nie mehr schicken (push_claim holt nur „planned").
@@ -729,6 +776,7 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
       await settle(proLost, { status: "skipped", error: "pro_lost" });
       await settle(late, { status: "skipped", error: "expired" });
       res.expired += late.length;
+      lapsed += late.length;
       // Nach Grund gebündelt: wenige Abfragen auch bei vielen Fehlschlägen.
       const byReason = new Map<string, string[]>();
       for (const f of failed) byReason.set(f.reason, [...(byReason.get(f.reason) ?? []), f.id]);
@@ -761,6 +809,8 @@ export async function runSend(now = new Date()): Promise<SendRunResult> {
   } finally {
     sender.close();
   }
+
+  await reportLapsed(lapsed);
 
   const realFailures = res.failed - res.badTokens - waveFailed;
   if (realFailures > 0) {
